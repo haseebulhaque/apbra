@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261130-FOUNDRY-ISOLATED-COPY",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Bind the signed-in report demo for the admitted six-row case to the exact qualified isolated copy of the saved Foundry v10 configuration.",
+  "requirements": [
+    "Jira APBRA-160 comment 11177 records Haseeb's target selection, the exact protected base, the implementation paths and the separately checked governance issuance.",
+    "Use the exact private, independently verified project, agent, service-assigned version and equivalent saved definition. Bind those to the admitted case, actor, native session, membership, settings, source, context and each separately authorised purpose.",
+    "Require the signed copy pin in private operator admission, current provider profile, project Responses dispatch, actual returned version and immutable operation provenance. Reject another project, version, definition, expired proof or changed inputs before dispatch or retrieval.",
+    "Retain the complete original bytes and native citation only when independent evidence proves the file came from the same run during the released operation window. Preserve protected download, validation, case access, one-use spending and failure history.",
+    "Preserve the original saved v10 definition and active shared v7 route. This code-only contract can be verified with fixtures. Actual Azure isolation, writer and file-read rights, applicable cost coverage and Haseeb's deliberate live actions remain separate operational prerequisites."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Confluence 03.08 v30 (9404417), 03.07 v120 (8519682), 01.10 v94 (4063307) and 22.05 v10 (4391060) were refreshed for PLAN 11177.",
+    "The reviewed PR205 product is protected main cf867152b3b9fef3ccf865c5570cf67f7a5bca95 with tree a5768c8e712fbef4e79a4e5ccc2c1a3532bb3f7f. PR201 and PR205 remain the retained original-version transport and signed-in evidence."
+  ],
+  "allowed_paths": [
+    "apps/api/src/apbra_api/foundry_memory_handoff.py",
+    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+    "apps/api/src/apbra_api/foundry_v10_report_transport.py",
+    "apps/api/src/apbra_api/native_response_api.py",
+    "apps/api/tests/test_foundry_v10_demo_receiver.py",
+    "apps/api/tests/test_foundry_v10_report_transport.py",
+    "apps/api/tests/test_native_response_integration.py"
+  ],
+  "restricted_paths": [
+    ".github/**",
+    "docs/**",
+    "tasks/**",
+    "scripts/**",
+    "tests/bootstrap/**",
+    "apps/web/**",
+    "apps/api/alembic/**",
+    "packages/**",
+    "workers/**",
+    "infra/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Only the clean named seven-path product candidate becomes eligible after the three-path issuance is manually merged. Prior checked trees, exact histories, negative checks, and the v10 and v7 runtime behaviour retain their evidence.",
+    "Offline tests reject wrong project, name, actual version, definition, profile, case and stale scope. Verify exact copy acknowledgement and immutable provenance during well-bounded review and report flow, preserving original-file, audit, one-use and access controls.",
+    "Live acceptance requires the qualified copy and caller, independent file origin, effective cost scope, Haseeb's review and generation, authenticated original download and Power BI Desktop result checks."
+  ],
+  "verification_required": [
+    "Refresh actual main, Jira, source versions and caller after issuance merge. Test direct, GitHub checkout and ordinary release contexts. Retain historical and actual tree verification and all negative results.",
+    "Run required policy, canonical governance, bootstrap, API and web checks, browser, and pinned Linux secret scanning on applicable exact revisions. Obtain separately executed APBRA-SEC and APBRA-REVIEW and passing required GitHub Actions before Haseeb's manual merge."
+  ],
+  "out_of_scope": [
+    "Frontend selectors, unrelated application and dependency changes, migrations, public provider identifiers, shared v7 and original v10 changes, live provider calls during PR qualification, cloud provisioning without current authority, role and permission changes, production deployment and automated merge."
+  ],
+  "escalate_when": [
+    "The accepted definition, single case, provider origin proof, current authority or cost boundary cannot be qualified or a different path, scope, topology or paid capability is required."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex via GitHub haseebulhaque (30074430), logical APBRA-DEVOPS 0.1. Verify again in the product PLAN.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "cf867152b3b9fef3ccf865c5570cf67f7a5bca95",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-isolated-copy",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the ordinary manual merge of the qualified three-file issuance enables the seven-path product branch. Product CI, review and manual merge are separate from Azure qualification and live authorisation.",
+  "dependencies": [
+    "Owner target selection and finite PLAN 11177. Exact PR205 protected main and current Confluence sources.",
+    "Usable local passive case and separately verified copy, operator, provenance and cost boundary for a live demonstration."
+  ]
+}
