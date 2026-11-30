@@ -2818,3 +2818,265 @@ def metadata_browser_witness(root, checker, context, overlap, candidate, module,
 @historical_fixture_invocation
 def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
     return _before_historical_fixture_qualified(root, checker, identity, branch, paths, overlap, candidate)
+
+# APBRA-160 issue the isolated report copy on the actual PR205 release.
+ISOLATED_COPY_MARKER = b"\n# APBRA-160 issue the isolated report copy on the actual PR205 release.\n"
+ISOLATED_COPY_BASE = "cf867152b3b9fef3ccf865c5570cf67f7a5bca95"
+ISOLATED_COPY_BASE_TREE = "a5768c8e712fbef4e79a4e5ccc2c1a3532bb3f7f"
+ISOLATED_COPY_PRIOR_CHECKER = "67fff35f4a9149563239fdfeefd3f0f19f3c167d793cfc07704076ca8807389f"
+ISOLATED_COPY_CHECKER_SHA = "ec48a76acdcfff75e204d8ef781758d9378caa2f24b690b9576b6995fe302222"
+ISOLATED_COPY_PRODUCT = "agent/APBRA-DEVOPS/APBRA-160-foundry-isolated-copy"
+ISOLATED_COPY_ISSUER = ISOLATED_COPY_PRODUCT + "-issuance"
+ISOLATED_COPY_TASK = "tasks/APBRA-160-foundry-isolated-copy-20261130.json"
+ISOLATED_COPY_TEST = "tests/bootstrap/test_foundry_isolated_copy_scope.py"
+ISOLATED_COPY_ADDITIONS = frozenset({ISOLATED_COPY_TASK, ISOLATED_COPY_TEST})
+ISOLATED_COPY_PACKET = ISOLATED_COPY_ADDITIONS | {INVITATION_READBACK_WRAPPER}
+ISOLATED_COPY_PRODUCT_PATHS = V10_RESERVED | {
+    "apps/api/src/apbra_api/foundry_memory_handoff.py",
+    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+    "apps/api/src/apbra_api/native_response_api.py",
+    "apps/api/tests/test_foundry_v10_demo_receiver.py",
+    "apps/api/tests/test_native_response_integration.py",
+}
+ISOLATED_COPY_EXECUTION = "APBRA-160-20261130-FOUNDRY-ISOLATED-COPY"
+ISOLATED_COPY_PINS = {
+    ISOLATED_COPY_TASK: "4193a52825d9e0c2fcf8106374747c4d2a8a21272f069e980aab1befc9da2c27",
+    ISOLATED_COPY_TEST: "c5646b6a05e82e75c618c41d94c061f8777de16e682eb26eb33293b9af5345bb",
+}
+_before_isolated_copy_branch = issued_v7_branch
+_before_isolated_copy_sources = _v10_previous_sources
+_before_isolated_copy_fixture_packet = historical_fixture_packet
+_before_isolated_copy_stage = stage_authorities
+_before_isolated_copy_qualified = qualified_paths
+
+
+def issued_v7_branch(branch):
+    return branch in (ISOLATED_COPY_ISSUER, ISOLATED_COPY_PRODUCT) or _before_isolated_copy_branch(branch)
+
+
+def isolated_copy_present(root):
+    return any(os.path.lexists(root / path) for path in ISOLATED_COPY_ADDITIONS)
+
+
+def isolated_copy_prefix(root):
+    if not safe(root, INVITATION_READBACK_WRAPPER):
+        raise ValueError("Missing or unsafe isolated-copy checker")
+    source = (root / INVITATION_READBACK_WRAPPER).read_bytes()
+    if ISOLATED_COPY_MARKER not in source:
+        return None
+    declaration = ('ISOLATED_COPY_CHECKER_SHA = "' + ISOLATED_COPY_CHECKER_SHA + '"').encode()
+    normalized = declaration.replace(ISOLATED_COPY_CHECKER_SHA.encode(), b"0" * 64)
+    prior = source.partition(ISOLATED_COPY_MARKER)[0]
+    if (source.count(ISOLATED_COPY_MARKER) != 1 or source.count(declaration) != 1
+            or hashlib.sha256(prior).hexdigest() != ISOLATED_COPY_PRIOR_CHECKER
+            or hashlib.sha256(source.replace(declaration, normalized, 1)).hexdigest()
+            != ISOLATED_COPY_CHECKER_SHA):
+        raise ValueError("Isolated-copy checker or PR205 predecessor differs")
+    return prior
+
+
+def historical_fixture_packet(root):
+    prior = isolated_copy_prefix(root)
+    if prior is None:
+        return _before_isolated_copy_fixture_packet(root)
+    for path in HISTORICAL_FIXTURE_PATHS:
+        if not safe(root, path) or (root / path).stat().st_mode & 0o111:
+            raise ValueError("Missing or unsafe historical fixture: " + path)
+    for path, expected in HISTORICAL_FIXTURE_TEST_DIGESTS.items():
+        if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
+            raise ValueError("Historical fixture correction test bytes differ: " + path)
+    return prior.partition(HISTORICAL_FIXTURE_MARKER)[0]
+
+
+def isolated_copy_state(root, readback, metadata, raw):
+    """Authenticate actual scoped trees before offering a historical view."""
+    readback["require_checkout"](root, metadata)
+    git, ref = metadata["git"], metadata["ref"]
+    ancestor, changed, matches = metadata["ancestor"], metadata["changed"], metadata["matches_commit"]
+    parents, first_touch = readback["parents"], readback["first_touch"]
+    base = ISOLATED_COPY_BASE
+    main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
+    if (ref(root, base + "^{tree}") != ISOLATED_COPY_BASE_TREE
+            or parents(root, git, base) != [SIGNEDIN_PRODUCT_PARENT, SIGNEDIN_PR205_HEAD]
+            or not metadata["owner_merge"](root, base, SIGNEDIN_PRODUCT, SIGNEDIN_PATHS)
+            or not ancestor(root, base, main) or not ancestor(root, main, head)):
+        raise ValueError("Isolated-copy scope requires the actual protected PR205 release")
+    if isolated_copy_prefix(root) is None:
+        raise ValueError("Isolated-copy checker hook is absent")
+    for path in ISOLATED_COPY_PACKET | ISOLATED_COPY_PRODUCT_PATHS:
+        if not safe(root, path) or (root / path).stat().st_mode & 0o111:
+            raise ValueError("Missing or unsafe isolated-copy file: " + path)
+    for path, expected in ISOLATED_COPY_PINS.items():
+        if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
+            raise ValueError("Isolated-copy issuance packet differs: " + path)
+    issuer = first_touch(root, metadata, base, main, ISOLATED_COPY_PACKET)
+    product, physical = None, None
+    guarded = ISOLATED_COPY_PACKET | ISOLATED_COPY_PRODUCT_PATHS
+    if not issuer:
+        if main != base or not docs_checkout_candidate(
+            root, readback, metadata, raw, main, ISOLATED_COPY_ISSUER, ISOLATED_COPY_PACKET
+        ):
+            raise ValueError("Isolated-copy issuance requires its clean three-file PR205 child")
+        physical = ISOLATED_COPY_ISSUER
+    else:
+        if (parents(root, git, issuer)[0] != base
+                or not metadata["owner_merge"](root, issuer, ISOLATED_COPY_ISSUER, ISOLATED_COPY_PACKET)
+                or first_touch(root, metadata, issuer, main, ISOLATED_COPY_PACKET)
+                or not all(matches(root, ISOLATED_COPY_PACKET, commit, raw) for commit in (issuer, main, head))):
+            raise ValueError("Isolated-copy issuance requires its ordinary merge and continued exact packet")
+        product = first_touch(root, metadata, issuer, main, ISOLATED_COPY_PRODUCT_PATHS)
+        if product:
+            if (not metadata["owner_merge"](root, product, ISOLATED_COPY_PRODUCT, ISOLATED_COPY_PRODUCT_PATHS)
+                    or first_touch(root, metadata, product, main, ISOLATED_COPY_PRODUCT_PATHS)
+                    or not matches(root, ISOLATED_COPY_PRODUCT_PATHS, product, raw)):
+                raise ValueError("Isolated-copy product requires its ordinary seven-file merge")
+        if first_touch(root, metadata, main, head, guarded):
+            if product or not docs_checkout_candidate(
+                root, readback, metadata, raw, main, ISOLATED_COPY_PRODUCT, ISOLATED_COPY_PRODUCT_PATHS
+            ):
+                raise ValueError("Isolated-copy product requires its exact issued candidate")
+            physical = ISOLATED_COPY_PRODUCT
+        if not matches(root, ISOLATED_COPY_PRODUCT_PATHS, head, raw):
+            raise ValueError("Working isolated-copy product entries differ from Git")
+    return main, head, issuer, product, physical
+
+
+SIGNEDIN_PRODUCT_PARENT = "eff8d2274519c59b10885d53b9726703483ab9f2"
+SIGNEDIN_PR205_HEAD = "84395be12a056a443ec502b7f92404e2b27d815e"
+
+
+def checked_isolated_copy_state(root):
+    def verify():
+        readback, metadata, old = _before_isolated_copy_sources(root)
+        return isolated_copy_state(root, readback, metadata, old["raw"])
+
+    return historical_fixture_proof(root, "isolated-copy", verify)
+
+
+def _v10_previous_sources(root):
+    readback, metadata, old = _before_isolated_copy_sources(root)
+    if not isolated_copy_present(root) or not os.path.lexists(root / ".git"):
+        return readback, metadata, old
+    main, head, issuer, product, physical = checked_isolated_copy_state(root)
+    git, ref, changed = metadata["git"], metadata["ref"], metadata["changed"]
+    wrapper = frozenset({INVITATION_READBACK_WRAPPER})
+
+    # Only transitions already authenticated by isolated_copy_state contribute
+    # an overlay. Ordinary intervening releases inherit the same proved bytes.
+    projected = {}
+    paths = wrapper
+    if issuer:
+        through_main = git(
+            root, "rev-list", "--first-parent", "--reverse", issuer + ".." + main,
+        ).decode().splitlines()
+        for revision in (issuer, *through_main):
+            if revision == product:
+                paths = paths | ISOLATED_COPY_PRODUCT_PATHS
+            projected[revision] = paths
+    projected[head] = (paths | ISOLATED_COPY_PRODUCT_PATHS
+                       if physical == ISOLATED_COPY_PRODUCT else paths)
+
+    def overlay(revision):
+        if not re.fullmatch(r"[0-9a-f]{40}", revision):
+            revision = ref(root, revision)
+        return projected.get(revision, frozenset())
+
+    def prior_raw(origin, path):
+        if path in projected[head]:
+            return historical_fixture_proof(
+                root, "isolated-copy preimage " + path,
+                lambda: git(origin, "show", ISOLATED_COPY_BASE + ":" + path),
+            )
+        return old["raw"](origin, path)
+
+    def prior_changed(origin, lower, upper):
+        delta = changed(origin, lower, upper)
+        earlier, later = overlay(lower), overlay(upper)
+        # Both projected sides have the same immutable PR205 preimage.
+        delta -= earlier & later
+        for paths, start, finish in (
+            (earlier - later, ISOLATED_COPY_BASE, upper),
+            (later - earlier, lower, ISOLATED_COPY_BASE),
+        ):
+            if paths:
+                delta = (delta - paths) | (changed(origin, start, finish) & paths)
+        return delta
+
+    def prior_matches(origin, paths, revision, raw):
+        restored = paths & overlay(revision)
+        return (metadata["matches_commit"](origin, restored, ISOLATED_COPY_BASE, raw)
+                and metadata["matches_commit"](origin, paths - restored, revision, raw))
+
+    def entries(origin, sources, revision, paths):
+        restored = paths & overlay(revision)
+        if not restored:
+            return readback["entries"](origin, sources, revision, paths)
+        earlier = readback["entries"](origin, sources, ISOLATED_COPY_BASE, restored)
+        current = readback["entries"](origin, sources, revision, paths - restored) if paths - restored else b""
+        rows = (earlier + current).split(b"\0")[:-1]
+        return b"".join(row + b"\0" for row in sorted(rows, key=lambda row: row.split(b"\t", 1)[1]))
+
+    return (
+        dict(readback, entries=entries),
+        dict(metadata, changed=prior_changed, matches_commit=prior_matches),
+        dict(old, raw=prior_raw),
+    )
+
+
+@historical_fixture_invocation
+def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    selected = branch in (ISOLATED_COPY_ISSUER, ISOLATED_COPY_PRODUCT)
+    if not isolated_copy_present(root):
+        if selected:
+            return (), ["Isolated-copy scope has not been issued"]
+        return _before_isolated_copy_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+    try:
+        if isolated_copy_prefix(root) is None:
+            raise ValueError("Isolated-copy checker hook is absent")
+        for path, expected in ISOLATED_COPY_PINS.items():
+            if (not safe(root, path) or (root / path).stat().st_mode & 0o111
+                    or hashlib.sha256((root / path).read_bytes()).hexdigest() != expected):
+                raise ValueError("Missing, unsafe or changed isolated-copy issuance file: " + path)
+        task = json.loads((root / ISOLATED_COPY_TASK).read_bytes())
+        source = json.loads((root / V10_SOURCE).read_bytes())
+        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+        if (schema_errors(schema, task) or task_errors(task, catalog, source)
+                or (task["task_id"], task["assigned_agent"], task["execution_id"],
+                    task["base_commit"], task["branch"]) != (
+                    REPORT_DOCS_ISSUE, "APBRA-DEVOPS", ISOLATED_COPY_EXECUTION,
+                    ISOLATED_COPY_BASE, ISOLATED_COPY_PRODUCT,
+                ) or not ready(task) or frozenset(task["allowed_paths"]) != ISOLATED_COPY_PRODUCT_PATHS
+                or len(task["allowed_paths"]) != len(ISOLATED_COPY_PRODUCT_PATHS)):
+            raise ValueError("Isolated-copy task and accepted scope differ")
+        active_checkout = os.path.lexists(root / ".git")
+        if active_checkout:
+            main, _, _, product, physical = checked_isolated_copy_state(root)
+        else:
+            main, product, physical = ISOLATED_COPY_BASE, None, None
+        expected = ISOLATED_COPY_PACKET if branch == ISOLATED_COPY_ISSUER else ISOLATED_COPY_PRODUCT_PATHS
+        if selected and (identity != REPORT_DOCS_ISSUE or paths != expected or physical != branch):
+            raise ValueError("Isolated-copy scope requires its exact identity, path set and physical branch")
+        if not selected and paths and paths & ISOLATED_COPY_ADDITIONS:
+            raise ValueError("Isolated-copy issuance files require their selected branch")
+        authorities, faults = _before_isolated_copy_stage(
+            root, catalog, schema_errors, task_errors, identity, None if selected else branch,
+            None if selected else paths,
+        )
+        issuer = dict(task, branch=ISOLATED_COPY_ISSUER, execution_id=ISOLATED_COPY_EXECUTION + "-ISSUANCE",
+                      allowed_paths=sorted(ISOLATED_COPY_PACKET),
+                      restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**", ".env*", "local-data/**"])
+        authorities += ((issuer, ISOLATED_COPY_PACKET),)
+        if product or physical == ISOLATED_COPY_PRODUCT:
+            authorities += ((dict(task, base_commit=main), ISOLATED_COPY_PRODUCT_PATHS),)
+        return authorities, faults
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        return (), ["APBRA-160 isolated copy denied: " + str(error)]
+
+
+@historical_fixture_invocation
+def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
+    if (identity == REPORT_DOCS_ISSUE and branch == ISOLATED_COPY_PRODUCT
+            and paths == ISOLATED_COPY_PRODUCT_PATHS and set(overlap) <= ISOLATED_COPY_PRODUCT_PATHS
+            and isolated_copy_present(root) and checked_isolated_copy_state(root)[4] == branch):
+        return set(overlap)
+    return _before_isolated_copy_qualified(root, checker, identity, branch, paths, overlap, candidate)
