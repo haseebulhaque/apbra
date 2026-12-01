@@ -787,66 +787,116 @@ CATALOGUE_RECEIVER_EDITS = [
 # receiver revisions must select exactly the same immutable release bytes.
 _RELEASED_RECEIVER_SHA256 = "d5468cb421963cba6482cee13a6228a513537da0d908b8031955d33a84107a3f"
 _SIGNED_IN_RECEIVER_SHA256 = "8da32e812747898452988f3e7ddf8161e983b24b69f817b2cd25d85b9bd2711e"
+_RECEIVER_CHECKOUT = Path(__file__).resolve().parents[3]
 
 
-def _historical_receiver_source(source: str, *, root: Path | None = None) -> str:
-    accepted = {_RELEASED_RECEIVER_SHA256, _SIGNED_IN_RECEIVER_SHA256}
-    if hashlib.sha256(source.encode("utf-8")).hexdigest() not in accepted:
-        raise ValueError("Unrecognized receiver source")
-    if hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest() not in accepted:
-        raise ValueError("Unrecognized physical receiver bytes")
-    checkout = Path(__file__).resolve().parents[3] if root is None else root
+def _receiver_blob(checkout: Path, *, signed_in: bool = False) -> bytes:
+    options = dict(
+        cwd=checkout, stderr=subprocess.PIPE,
+        env={"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+             "GIT_CEILING_DIRECTORIES": str(checkout.parent)},
+    )
     try:
-        original = subprocess.check_output(
+        if signed_in:
+            return subprocess.check_output(
+                ["/usr/bin/git", "--no-replace-objects", "cat-file", "blob",
+                 "84395be12a056a443ec502b7f92404e2b27d815e:"
+                 "apps/api/src/apbra_api/foundry_memory_handoff.py"],
+                **options,
+            )
+        return subprocess.check_output(
             ["/usr/bin/git", "--no-replace-objects", "cat-file", "blob",
              "5c5611cd59a4f4597c473a1fd7cc3982eb7a698e:"
              "apps/api/src/apbra_api/foundry_memory_handoff.py"],
-            cwd=checkout, stderr=subprocess.PIPE,
-            env={"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-                 "GIT_CEILING_DIRECTORIES": str(checkout.parent)},
+            **options,
         )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ValueError("Historical receiver Git object unavailable") from exc
+
+
+def _historical_receiver_source(
+    source: str, *, physical: bytes, root: Path = _RECEIVER_CHECKOUT,
+) -> str:
+    accepted = {_RELEASED_RECEIVER_SHA256, _SIGNED_IN_RECEIVER_SHA256}
+    if hashlib.sha256(source.encode("utf-8")).hexdigest() not in accepted:
+        raise ValueError("Unrecognized receiver source")
+    if hashlib.sha256(physical).hexdigest() not in accepted:
+        raise ValueError("Unrecognized physical receiver bytes")
+    original = _receiver_blob(root)
     if hashlib.sha256(original).hexdigest() != _RELEASED_RECEIVER_SHA256:
         raise ValueError("Historical receiver content differs")
     return original.decode("utf-8")
 
 
-def test_historical_receiver_source_requires_exact_supplied_bytes(tmp_path: Path):
-    source = Path(m.__file__).read_text()
-    historical = _historical_receiver_source(source)
-    assert _historical_receiver_source(historical) == historical
+def _signed_in_receiver_bytes() -> bytes:
+    prior = _receiver_blob(_RECEIVER_CHECKOUT, signed_in=True)
+    if hashlib.sha256(prior).hexdigest() != _SIGNED_IN_RECEIVER_SHA256:
+        raise ValueError("Historical PR205 receiver content differs")
+    return prior
+
+
+@pytest.fixture
+def signed_in_receiver(tmp_path: Path) -> Path:
+    receiver = tmp_path / "pr205" / "foundry_memory_handoff.py"
+    receiver.parent.mkdir()
+    receiver.write_bytes(_signed_in_receiver_bytes())
+    return receiver
+
+
+def test_historical_receiver_source_requires_exact_supplied_bytes(tmp_path, signed_in_receiver):
+    source = signed_in_receiver.read_text()
+    physical = signed_in_receiver.read_bytes()
+    historical = _historical_receiver_source(source, physical=physical)
+    assert _historical_receiver_source(historical, physical=physical) == historical
     for original in (source, historical):
         for changed in (original[1:], original + original, original + "# unrelated edit\n"):
             with pytest.raises(ValueError, match="Unrecognized receiver source"):
-                _historical_receiver_source(changed, root=tmp_path)
+                _historical_receiver_source(changed, physical=physical, root=tmp_path)
     (tmp_path / ".git").write_text("gitdir: absent-object-database\n")
     with pytest.raises(ValueError, match="Historical receiver Git object unavailable"):
-        _historical_receiver_source(historical, root=tmp_path)
+        _historical_receiver_source(historical, physical=physical, root=tmp_path)
 
 
-def test_historical_receiver_source_rechecks_returned_object(tmp_path: Path, monkeypatch):
+def test_historical_receiver_source_rechecks_returned_object(
+    tmp_path: Path, monkeypatch, signed_in_receiver,
+):
     (tmp_path / ".git").mkdir()
     monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: b"incorrect object")
     with pytest.raises(ValueError, match="Historical receiver content differs"):
-        _historical_receiver_source(Path(m.__file__).read_text(), root=tmp_path)
+        _historical_receiver_source(
+            signed_in_receiver.read_text(), physical=signed_in_receiver.read_bytes(), root=tmp_path,
+        )
 
 
 @pytest.mark.parametrize("line_ending", [b"\r\n", b"\r"])
 def test_historical_receiver_source_checks_physical_line_endings(
-    tmp_path: Path, monkeypatch, line_ending: bytes,
+    tmp_path: Path, line_ending: bytes, signed_in_receiver,
 ):
-    original = Path(m.__file__).read_bytes()
+    original = signed_in_receiver.read_bytes()
     receiver = tmp_path / "foundry_memory_handoff.py"
     receiver.write_bytes(original.replace(b"\n", line_ending))
-    monkeypatch.setattr(m, "__file__", str(receiver))
     assert receiver.read_text().encode("utf-8") == original
     with pytest.raises(ValueError, match="Unrecognized physical receiver bytes"):
-        without_catalogue_receiver_changes(receiver.read_text())
+        without_catalogue_receiver_changes(receiver.read_text(), physical=receiver.read_bytes())
 
 
-def without_catalogue_receiver_changes(source):
-    historical = _historical_receiver_source(source)
+def without_catalogue_receiver_changes(source: str, *, physical: bytes | None = None) -> str:
+    if physical is None:
+        # The runtime factory test still calls the actual imported receiver.
+        # Only its historical inverse may use the separately checked fixture.
+        receiver = Path(m.__file__)
+        physical = receiver.read_bytes()
+        if physical == source.encode("utf-8") and hashlib.sha256(physical).hexdigest() not in {
+            _RELEASED_RECEIVER_SHA256, _SIGNED_IN_RECEIVER_SHA256,
+        }:
+            import runpy
+
+            checker_path = _RECEIVER_CHECKOUT / "scripts/check_recovered_native_registration.py"
+            checker = runpy.run_path(str(checker_path))
+            checker["verify_isolated_copy_receiver_fixture"](_RECEIVER_CHECKOUT, receiver)
+            physical = _signed_in_receiver_bytes()
+            source = physical.decode("utf-8")
+    historical = _historical_receiver_source(source, physical=physical)
     return _without_catalogue_stage(without_preview_receiver_changes(historical))
 
 
@@ -858,13 +908,12 @@ def _without_catalogue_stage(source):
     return source
 
 
-def test_catalogue_receiver_expansion_preserves_exact_previous_historical_guard():
-    import hashlib
-    from pathlib import Path
-
-    current = _historical_receiver_source(Path(m.__file__).read_text())
+def test_catalogue_receiver_expansion_preserves_exact_previous_historical_guard(signed_in_receiver):
+    physical = signed_in_receiver.read_bytes()
+    current = _historical_receiver_source(signed_in_receiver.read_text(), physical=physical)
+    restored = without_catalogue_receiver_changes(current, physical=physical)
     assert (
-        hashlib.sha256(without_catalogue_receiver_changes(current).encode()).hexdigest()
+        hashlib.sha256(restored.encode()).hexdigest()
         == "b2ca368368ff858174bb920ced15fee6d9f0b738e4f48fd11c933e37f2298559"
     )
     earlier = without_preview_receiver_changes(current)
@@ -1281,11 +1330,10 @@ def without_preview_receiver_changes(source):
     return source
 
 
-def test_preview_receiver_preserves_exact_previously_tested_receiver():
-    import hashlib
-    from pathlib import Path
-
-    current = _historical_receiver_source(Path(m.__file__).read_text())
+def test_preview_receiver_preserves_exact_previously_tested_receiver(signed_in_receiver):
+    current = _historical_receiver_source(
+        signed_in_receiver.read_text(), physical=signed_in_receiver.read_bytes(),
+    )
     assert hashlib.sha256(without_preview_receiver_changes(current).encode()).hexdigest() == (
         "c718043e596e154bb4c1e9ffc7b58be660cb376e564b54770fe4ab4c82b0bf60"
     )

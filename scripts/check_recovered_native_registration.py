@@ -3080,3 +3080,216 @@ def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
             and isolated_copy_present(root) and checked_isolated_copy_state(root)[4] == branch):
         return set(overlap)
     return _before_isolated_copy_qualified(root, checker, identity, branch, paths, overlap, candidate)
+
+# APBRA-160 bind the isolated-copy receiver history to its immutable fixture.
+COPY_FIXTURE_MARKER = b"\n# APBRA-160 bind the isolated-copy receiver history to its immutable fixture.\n"
+COPY_FIXTURE_BASE = "c5e7afe58640d68dc214aa9ed9230267ca7c7303"
+COPY_FIXTURE_BASE_TREE = "8656c796e94eeaea2ed5cf1b5913c1191c2943af"
+COPY_FIXTURE_ISSUER_HEAD = "5e88db5de7041646d88f2e026a35f1e52cc40c03"
+COPY_FIXTURE_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-isolated-copy-fixture-correction"
+COPY_FIXTURE_PATHS = frozenset({INVITATION_READBACK_WRAPPER, HISTORICAL_FIXTURE_RECEIVER_TEST})
+COPY_FIXTURE_PREVIOUS_CHECKER_SHA = "e162240f7a7bbf5bbb09e284d641b65b9c748dd2dd6dad0fd13f72f8b0fa6731"
+COPY_FIXTURE_CHECKER_SHA = "9d96381f8693b910ae5089e3a15c31e8240f9113b2fecd4d85afc95eb08092ca"
+COPY_FIXTURE_TEST_SHA = "830511770802f7d3caed99ddc6c7096936f690f47b8b7ba66ed7bfb852a506c9"
+COPY_FIXTURE_RECEIVER = "apps/api/src/apbra_api/foundry_memory_handoff.py"
+COPY_FIXTURE_RETAINED_RECEIVER_SHA = "130971426cc3f64552f52f898459b7022f32a3aec1d2b7b97c0cbe9c948cc31d"
+_before_copy_fixture_sources = _before_isolated_copy_sources
+_before_copy_fixture_prefix = isolated_copy_prefix
+_before_copy_fixture_packet = historical_fixture_packet
+_before_copy_fixture_branch = issued_v7_branch
+_before_copy_fixture_stage = stage_authorities
+
+
+def issued_v7_branch(branch):
+    return branch == COPY_FIXTURE_BRANCH or _before_copy_fixture_branch(branch)
+
+
+def copy_fixture_prefix(root):
+    if not safe(root, INVITATION_READBACK_WRAPPER):
+        raise ValueError("Missing or unsafe isolated-copy fixture checker")
+    source = (root / INVITATION_READBACK_WRAPPER).read_bytes()
+    if COPY_FIXTURE_MARKER not in source:
+        return None
+    declaration = ('COPY_FIXTURE_CHECKER_SHA = "' + COPY_FIXTURE_CHECKER_SHA + '"').encode()
+    normalized = declaration.replace(COPY_FIXTURE_CHECKER_SHA.encode(), b"0" * 64)
+    prior = source.partition(COPY_FIXTURE_MARKER)[0]
+    if (source.count(COPY_FIXTURE_MARKER) != 1 or source.count(declaration) != 1
+            or hashlib.sha256(prior).hexdigest() != COPY_FIXTURE_PREVIOUS_CHECKER_SHA
+            or hashlib.sha256(source.replace(declaration, normalized, 1)).hexdigest()
+            != COPY_FIXTURE_CHECKER_SHA):
+        raise ValueError("Isolated-copy fixture checker or retained PR206 checker bytes differ")
+    return prior
+
+
+def isolated_copy_prefix(root):
+    prior = historical_fixture_proof(root, "copy-fixture-prefix", lambda: copy_fixture_prefix(root))
+    if prior is None:
+        return _before_copy_fixture_prefix(root)
+    return prior.partition(ISOLATED_COPY_MARKER)[0]
+
+
+def copy_fixture_state(root):
+    """Authenticate the physical two-file transition before projecting any older bytes."""
+    def verify():
+        prior = historical_fixture_proof(root, "copy-fixture-prefix", lambda: copy_fixture_prefix(root))
+        if prior is None or not os.path.lexists(root / ".git"):
+            return None
+        readback, metadata, old = _before_copy_fixture_sources(root)
+        readback["require_checkout"](root, metadata)
+        git, ref, ancestor = metadata["git"], metadata["ref"], metadata["ancestor"]
+        try:
+            ref(root, COPY_FIXTURE_BASE + "^{commit}")
+        except subprocess.CalledProcessError:
+            # Immutable fixtures for the earlier stages do not contain PR206.
+            return None
+        main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
+        if not any(ancestor(root, COPY_FIXTURE_BASE, revision) for revision in (main, head)):
+            return None
+        parents = readback["parents"]
+        if (ref(root, COPY_FIXTURE_BASE + "^{tree}") != COPY_FIXTURE_BASE_TREE
+                or parents(root, git, COPY_FIXTURE_BASE) != [ISOLATED_COPY_BASE, COPY_FIXTURE_ISSUER_HEAD]
+                or not metadata["owner_merge"](root, COPY_FIXTURE_BASE,
+                                               ISOLATED_COPY_ISSUER, ISOLATED_COPY_PACKET)
+                or not ancestor(root, COPY_FIXTURE_BASE, main) or not ancestor(root, main, head)):
+            raise ValueError("Isolated-copy fixture correction requires actual protected PR206 history")
+        expected = {
+            INVITATION_READBACK_WRAPPER: COPY_FIXTURE_PREVIOUS_CHECKER_SHA,
+            HISTORICAL_FIXTURE_RECEIVER_TEST: HISTORICAL_FIXTURE_TEST_DIGESTS[HISTORICAL_FIXTURE_RECEIVER_TEST],
+        }
+        preimages = {path: git(root, "show", COPY_FIXTURE_BASE + ":" + path) for path in COPY_FIXTURE_PATHS}
+        if (not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
+                    for path in COPY_FIXTURE_PATHS)
+                or any(hashlib.sha256(content).hexdigest() != expected[path]
+                       for path, content in preimages.items())
+                or hashlib.sha256(old["raw"](root, HISTORICAL_FIXTURE_RECEIVER_TEST)).hexdigest()
+                != COPY_FIXTURE_TEST_SHA):
+            raise ValueError("Isolated-copy fixture packet or protected predecessor differs")
+        if main == COPY_FIXTURE_BASE:
+            if not docs_checkout_candidate(root, readback, metadata, old["raw"], main,
+                                           COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS):
+                raise ValueError("Isolated-copy fixture correction requires its clean two-file candidate")
+            return main, head, None, preimages, frozenset({head})
+        first_touch = readback["first_touch"]
+        release = first_touch(root, metadata, COPY_FIXTURE_BASE, main, COPY_FIXTURE_PATHS)
+        if (not release or parents(root, git, release)[0] != COPY_FIXTURE_BASE
+                or not metadata["owner_merge"](root, release, COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS)
+                or first_touch(root, metadata, release, main, COPY_FIXTURE_PATHS)
+                or first_touch(root, metadata, main, head, COPY_FIXTURE_PATHS)
+                or not all(metadata["matches_commit"](root, COPY_FIXTURE_PATHS, revision, old["raw"])
+                           for revision in {release, main, head})):
+            raise ValueError("Isolated-copy fixture correction requires its ordinary merge and exact entries")
+        successors = git(root, "rev-list", "--first-parent", release + ".." + main).decode().split()
+        return main, head, release, preimages, frozenset({release, head, *successors})
+
+    return historical_fixture_proof(root, "copy-fixture-correction", verify)
+
+
+def _before_isolated_copy_sources(root):
+    readback, metadata, old = _before_copy_fixture_sources(root)
+    proof = copy_fixture_state(root)
+    if proof is None:
+        return readback, metadata, old
+    _, _, _, preimages, successors = proof
+    ref, changed, matches = metadata["ref"], metadata["changed"], metadata["matches_commit"]
+
+    def affected(origin, revision):
+        return origin == root and ref(origin, revision) in successors
+
+    def historical_raw(origin, path):
+        if origin == root and path in preimages:
+            return preimages[path]
+        return old["raw"](origin, path)
+
+    def historical_changed(origin, lower, upper):
+        delta = changed(origin, lower, upper)
+        if affected(origin, lower):
+            delta -= COPY_FIXTURE_PATHS
+            if not affected(origin, upper):
+                delta |= changed(origin, COPY_FIXTURE_BASE, upper) & COPY_FIXTURE_PATHS
+        elif affected(origin, upper):
+            delta = (delta - COPY_FIXTURE_PATHS) | (changed(origin, lower, COPY_FIXTURE_BASE) & COPY_FIXTURE_PATHS)
+        return delta
+
+    def historical_matches(origin, paths, revision, raw):
+        restored = paths & COPY_FIXTURE_PATHS if affected(origin, revision) else frozenset()
+        return (matches(origin, restored, COPY_FIXTURE_BASE, raw)
+                and matches(origin, paths - restored, revision, raw))
+
+    def historical_entries(origin, sources, revision, paths):
+        entries = readback["entries"]
+        restored = paths & COPY_FIXTURE_PATHS if affected(origin, revision) else frozenset()
+        if not restored:
+            return entries(origin, sources, revision, paths)
+        earlier = entries(origin, sources, COPY_FIXTURE_BASE, restored)
+        current = entries(origin, sources, revision, paths - restored) if paths - restored else b""
+        rows = (earlier + current).split(b"\0")[:-1]
+        return b"".join(row + b"\0" for row in sorted(rows, key=lambda row: row.split(b"\t", 1)[1]))
+
+    return (dict(readback, entries=historical_entries),
+            dict(metadata, changed=historical_changed, matches_commit=historical_matches),
+            dict(old, raw=historical_raw))
+
+
+def historical_fixture_packet(root):
+    proof = copy_fixture_state(root)
+    preimages = {}
+    digests = HISTORICAL_FIXTURE_TEST_DIGESTS
+    if proof is None:
+        if os.path.lexists(root / ".git") or copy_fixture_prefix(root) is None:
+            return _before_copy_fixture_packet(root)
+        # Earlier schema tests copy today's files into static directories. They
+        # can validate the exact corrected bytes but gain no Git authority.
+        digests = dict(digests, **{HISTORICAL_FIXTURE_RECEIVER_TEST: COPY_FIXTURE_TEST_SHA})
+    else:
+        preimages = proof[3]
+    prior = isolated_copy_prefix(root)
+    for path in HISTORICAL_FIXTURE_PATHS:
+        if not safe(root, path) or (root / path).stat().st_mode & 0o111:
+            raise ValueError("Missing or unsafe historical fixture: " + path)
+    for path, expected in digests.items():
+        data = preimages[path] if path in preimages else (root / path).read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError("Historical fixture correction test bytes differ: " + path)
+    return prior.partition(HISTORICAL_FIXTURE_MARKER)[0]
+
+
+@historical_fixture_invocation
+def verify_isolated_copy_receiver_fixture(root, receiver):
+    """Let the shared historical inverse use PR205 only for the retained product receiver."""
+    path = root / COPY_FIXTURE_RECEIVER
+    if (receiver.resolve() != path.resolve() or receiver.is_symlink()
+            or not safe(root, COPY_FIXTURE_RECEIVER)
+            or hashlib.sha256(path.read_bytes()).hexdigest() != COPY_FIXTURE_RETAINED_RECEIVER_SHA):
+        raise ValueError("Unrecognized physical isolated-copy receiver bytes")
+    proof = copy_fixture_state(root)
+    if proof is None or proof[2] is None:
+        raise ValueError("Isolated-copy receiver fixture requires its ordinary correction merge")
+    _, _, _, released, physical = checked_isolated_copy_state(root)
+    if not released and physical != ISOLATED_COPY_PRODUCT:
+        raise ValueError("Isolated-copy receiver fixture requires the exact issued product checkout")
+
+
+@historical_fixture_invocation
+def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    if branch != COPY_FIXTURE_BRANCH:
+        return _before_copy_fixture_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+    try:
+        proof = copy_fixture_state(root)
+        if identity != REPORT_DOCS_ISSUE or paths != COPY_FIXTURE_PATHS or proof is None or proof[2]:
+            raise ValueError("Isolated-copy fixture correction requires its exact identity, paths and candidate")
+        authorities, faults = _before_copy_fixture_stage(
+            root, catalog, schema_errors, task_errors, identity, None, None,
+        )
+        task = dict(
+            json.loads((root / ISOLATED_COPY_TASK).read_bytes()),
+            branch=COPY_FIXTURE_BRANCH, base_commit=COPY_FIXTURE_BASE,
+            execution_id="APBRA-160-20261202-ISOLATED-COPY-FIXTURE-CORRECTION",
+            objective="Preserve the immutable receiver history while qualifying the issued isolated copy.",
+            allowed_paths=sorted(COPY_FIXTURE_PATHS),
+            restricted_paths=[".github/**", "docs/**", "tasks/**", "infra/**", "packages/**", "workers/**",
+                              ".env*", "**/.env", "local-data/**"],
+            actual_authenticated_actor="Codex through GitHub haseebulhaque (30074430), APBRA-DEVOPS 0.1.",
+        )
+        return authorities + ((task, COPY_FIXTURE_PATHS),), faults
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        return (), ["APBRA-160 isolated-copy fixture denied: " + str(error)]
