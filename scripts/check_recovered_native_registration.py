@@ -3298,16 +3298,18 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
 ORDER_MARKER = b"\n# APBRA-85 preserve the frozen invitation after the signed-in Foundry release.\n"
 ORDER_BASE = "e012351b34b49518319025207fa1a3a53fbf9afb"
 ORDER_PRIOR_HEAD = "8a41a59e2a67e0c78831957eb3a6a4057de6d30f"
+ORDER_FIRST_DRAFT = "6c2a4a41a61137147088c47c0934161fe601e151"
+ORDER_FIRST_TREE = "c766d3d12eef37651977cda928441167ea17cde0"
 ORDER_PRIOR_TREE = "04aaa75165def346b3a97bbf77f4bbaf00e2c959"
 ORDER_PRIOR_CHECKER = "6c3da6bb86a4106e7b3896ac54a800f0db1c573d42f623d8230f29a2810e427b"
-ORDER_CHECKER_SHA = "01140115f5faac96d4f990128baee0cfb0240d3646c6058e61ad4a40b4073600"
+ORDER_CHECKER_SHA = "dd942fa59451b48eb268aaa2bc529ced685f66897dfec0871b4120bbf0563c49"
 ORDER_BRANCH = "agent/APBRA-DEVOPS/APBRA-85-post-foundry-invitation-release"
 ORDER_TASK = "tasks/APBRA-85-post-foundry-invitation-release.json"
 ORDER_TEST = "tests/bootstrap/test_post_foundry_invitation_release.py"
 ORDER_PACKET = frozenset({INVITATION_READBACK_WRAPPER, ORDER_TASK, ORDER_TEST})
 ORDER_DIGESTS = {
     ORDER_TASK: "22a34e0a798d88f172844d8c7eb889871d0cca5464fdab4e625b5fa125dd9bc5",
-    ORDER_TEST: "020de6baccb55bf30768f9c876d544e3e486d70ba14ec69c444088ee9a6af09a",
+    ORDER_TEST: "ac1d2abdd523e6834f3d1c3a972d1a02871afcaad4f3566ab7b056bb89d8f00b",
 }
 ORDER_SERVER_MODULE_BLOB = "85264581df34b31bf486d70ed917abdf901da6c7"
 ORDER_CLIENT_MODULE_BLOB = "eebfc7f0458c3ce158922ec1d3a1cb37875e6bc4"
@@ -3318,6 +3320,7 @@ ORDER_COMPOSED = {
 _order_previous_branch = issued_v7_branch
 _order_previous_prefix = copy_fixture_prefix
 _order_previous_sources = _before_copy_fixture_sources
+_order_previous_copy_state = copy_fixture_state
 _order_previous_pager_head = pager_invitation_head
 _order_previous_signedin = _prior_signedin_state_for_pager
 _order_previous_context = invitation_readback_context
@@ -3416,30 +3419,71 @@ def order_invitation_candidate(root, reader, metadata, main, head, scope):
     return child
 
 
+def order_followup(root, reader, metadata, base, child):
+    """Accept the corrective commit only on the retained first public PR208 submission."""
+    git, ref = metadata["git"], metadata["ref"]
+    parents, delta = reader["parents"], metadata["changed"]
+    if parents(root, git, child) != [ORDER_FIRST_DRAFT]:
+        return False
+    return (base == ORDER_BASE and parents(root, git, ORDER_FIRST_DRAFT) == [base]
+            and ref(root, ORDER_FIRST_DRAFT + "^{tree}") == ORDER_FIRST_TREE
+            and delta(root, base, ORDER_FIRST_DRAFT) == ORDER_PACKET
+            and delta(root, ORDER_FIRST_DRAFT, child) == {INVITATION_READBACK_WRAPPER, ORDER_TEST}
+            and delta(root, base, child) == ORDER_PACKET)
+
+
+def order_issuer_candidate(root, reader, metadata, raw, base, head):
+    if docs_checkout_candidate(root, reader, metadata, raw, base, ORDER_BRANCH, ORDER_PACKET):
+        return head
+    git, ref = metadata["git"], metadata["ref"]
+    if not reader["actual_branch"](root, metadata, ORDER_BRANCH):
+        return False
+    attached = git(root, "branch", "--show-current").decode().strip()
+    if attached:
+        if (attached != ORDER_BRANCH or os.environ.get("PR_HEAD_SHA") not in (None, "", head)
+                or os.environ.get("GITHUB_BASE_REF") not in (None, "", "main")):
+            return False
+        child = head
+    else:
+        child = os.environ.get("PR_HEAD_SHA", "")
+        if (not re.fullmatch(r"[0-9a-f]{40}", child) or reader["parents"](root, git, head) != [base, child]
+                or ref(root, head + "^{tree}") != ref(root, child + "^{tree}")):
+            return False
+    return child if order_followup(root, reader, metadata, base, child) else None
+
+
+def order_issuer_release(root, reader, metadata, revision, pair):
+    if metadata["owner_merge"](root, revision, ORDER_BRANCH, ORDER_PACKET):
+        return True
+    if len(pair) != 2:
+        return False
+    base, child = pair
+    git, ref = metadata["git"], metadata["ref"]
+    stamp = git(root, "show", "-s", "--format=%cn <%ce>%n%s", revision).decode().splitlines()
+    return (stamp == ["GitHub <noreply@github.com>", "Merge pull request #208 from haseebulhaque/" + ORDER_BRANCH]
+            and ref(root, revision + "^{tree}") == ref(root, child + "^{tree}")
+            and order_followup(root, reader, metadata, base, child))
+
+
 def order_physical_state(root):
     if not os.path.lexists(root / ".git"):
         return None
-    prefix = historical_fixture_proof(root, "invitation-order-prefix", lambda: order_prefix(root))
-    if prefix is None:
-        return None
-    # Old source-only and real Git fixtures predate the immutable PR207 anchor.
+    # Older Git fixtures invoke today's validator against trees in which its file
+    # did not exist. Establish their revision before requiring the new wrapper.
     histories = [subprocess.run(["git", "--no-replace-objects", "-C", str(root), "merge-base",
                                  "--is-ancestor", ORDER_BASE, revision], stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, timeout=10).returncode
                  for revision in ("refs/remotes/origin/main", "HEAD")]
     if all(code != 0 for code in histories):
         return None
+    prefix = historical_fixture_proof(root, "invitation-order-prefix", lambda: order_prefix(root))
+    if prefix is None:
+        return None
     reader, metadata = order_git_inputs(root)
     reader["require_checkout"](root, metadata)
     git, ref, delta = metadata["git"], metadata["ref"], metadata["changed"]
     parents, ancestor = reader["parents"], metadata["ancestor"]
     main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
-    try:
-        ref(root, ORDER_BASE + "^{commit}")
-    except subprocess.CalledProcessError:
-        return None
-    if not any(ancestor(root, ORDER_BASE, revision) for revision in (main, head)):
-        return None
     if (parents(root, git, ORDER_BASE) != [COPY_FIXTURE_BASE, ORDER_PRIOR_HEAD]
             or ref(root, ORDER_BASE + "^{tree}") != ORDER_PRIOR_TREE
             or not metadata["owner_merge"](root, ORDER_BASE, COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS)
@@ -3470,7 +3514,7 @@ def order_physical_state(root):
         base = pair[0]
         changed = delta(root, base, revision)
         if changed == ORDER_PACKET and issuer is None and base == ORDER_BASE:
-            if not metadata["owner_merge"](root, revision, ORDER_BRANCH, ORDER_PACKET):
+            if not order_issuer_release(root, reader, metadata, revision, pair):
                 raise ValueError("Invitation-order governance requires its ordinary protected-main merge")
             issuer = revision
         elif changed == scope and issuer and release is None and len(pair) == 2:
@@ -3498,9 +3542,13 @@ def order_physical_state(root):
     selected = candidate = False
     proposed = delta(root, main, head)
     if not issuer:
-        if (main != ORDER_BASE or not docs_checkout_candidate(root, reader, metadata, raw, main,
-                                                             ORDER_BRANCH, ORDER_PACKET)):
-            raise ValueError("Invitation-order governance requires its clean three-file PR207 child")
+        guarded_child = order_issuer_candidate(root, reader, metadata, raw, main, head) if main == ORDER_BASE else None
+        if not guarded_child:
+            raise ValueError("Invitation-order governance requires its exact PR207-based proposal")
+        if parents(root, git, guarded_child) == [ORDER_FIRST_DRAFT]:
+            # The original receiver walks every commit between main and HEAD.
+            # Present the pre-PR208 wrapper at this one authenticated intermediate.
+            historical.add(ORDER_FIRST_DRAFT)
         selected = True
     elif not metadata["matches_commit"](root, ORDER_PACKET, issuer, raw):
         raise ValueError("Invitation-order released governance packet differs")
@@ -3579,6 +3627,15 @@ def _before_copy_fixture_sources(root):
         return b"".join(rows[path] + b"\t" + path.encode() + b"\0" for path in sorted(rows))
 
     def historical_first(origin, sources, lower, upper, paths):
+        interval = origin == root and (lower, upper) == (state["main"], state["head"])
+        if (interval and state["selected"] and ORDER_FIRST_DRAFT in state["historical"]
+                and paths in (HISTORICAL_FIXTURE_PATHS, COPY_FIXTURE_PATHS,
+                              ISOLATED_COPY_PACKET | ISOLATED_COPY_PRODUCT_PATHS)
+                and paths & ORDER_PACKET == wrapper
+                and metadata["changed"](origin, lower, upper) & paths == wrapper):
+            # Both physical steps have already been checked against the exact public
+            # first commit. Their only overlap with these earlier packets is this checker.
+            return None
         if (state["candidate"] and origin == root and (lower, upper) == (state["main"], state["head"])
                 and paths in (COPY_FIXTURE_PATHS, ISOLATED_COPY_PACKET | ISOLATED_COPY_PRODUCT_PATHS)
                 and not metadata["changed"](origin, lower, upper) & paths):
@@ -3589,6 +3646,17 @@ def _before_copy_fixture_sources(root):
     return (dict(reader, entries=historical_entries, first_touch=historical_first),
             dict(metadata, changed=historical_changed, matches_commit=historical_matches),
             dict(old, raw=historical_raw))
+
+
+def copy_fixture_state(root):
+    proof = _order_previous_copy_state(root)
+    order = post_foundry_order_state(root)
+    if proof and order and ORDER_FIRST_DRAFT in order["historical"]:
+        # The previous receiver projects the PR207 checker throughout its
+        # successors. Its first-parent walk also sees our verified draft commit.
+        main, head, release, preimages, successors = proof
+        return main, head, release, preimages, successors | {ORDER_FIRST_DRAFT}
+    return proof
 
 
 def pager_invitation_head(root, metadata, reader, base, child, scope, approved_style):

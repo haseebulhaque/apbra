@@ -181,3 +181,66 @@ class PostFoundryInvitationRelease(unittest.TestCase):
             restored = ordinary(root, modified, commit(root, {authority}, "Restored registered bytes"), 99974, branch)
             self.assertEqual(ref(root, restored + ":" + authority), ref(root, release + ":" + authority))
             self.assert_denied(root, checker)
+
+    def test_missing_and_unsafe_wrappers_are_denied_only_after_the_order_enters_scope(self):
+        with issuer_fixture() as (root, head, checker):
+            state = checker["pn"]["post_foundry_order_state"]
+            point_main(root, PIN)
+            self.assertEqual(git(root, "ls-tree", PIN, "--", WRAPPER), b"")
+            wrapper = root / WRAPPER
+            self.assertFalse(os.path.lexists(wrapper))
+            self.assertIsNone(state(root))
+
+            point_main(root, BASE)
+            git(root, "switch", ISSUER)
+            self.assertEqual(ref(root), head)
+            self.assertTrue(state(root)["selected"])
+            wrapper.unlink()
+            with self.assertRaisesRegex(ValueError, "Unsafe invitation-order checker"):
+                state(root)
+            wrapper.symlink_to("check_bootstrap.py")
+            self.assertTrue(wrapper.is_file())
+            with self.assertRaisesRegex(ValueError, "Unsafe invitation-order checker"):
+                state(root)
+            git(root, "restore", "--worktree", "--", WRAPPER)
+            self.assertTrue(state(root)["selected"])
+
+    def test_only_the_published_first_submission_can_parent_the_corrected_governance_tip(self):
+        first = "6c2a4a41a61137147088c47c0934161fe601e151"
+        first_tree = "c766d3d12eef37651977cda928441167ea17cde0"
+        with issuer_fixture() as (root, original, checker):
+            state = checker["pn"]["post_foundry_order_state"]
+            git(root, "fetch", "--no-tags", str(ROOT), first + ":refs/fixtures/pr208-first")
+            self.assertEqual(ref(root, first + "^{tree}"), first_tree)
+            self.assertEqual(git(root, "show", "-s", "--format=%P", first).decode().split(), [BASE])
+            tree = ref(root, original + "^{tree}")
+            tip = ancestry_commit(root, tree, [first], "Correct retained first submission", github=False)
+            expected = {WRAPPER, "tests/bootstrap/test_post_foundry_invitation_release.py"}
+            self.assertCountEqual(git(root, "diff", "--name-only", first, tip).decode().splitlines(), expected)
+            git(root, "switch", "-C", ISSUER, tip)
+            self.assertTrue(state(root)["selected"])
+            self.assert_allowed(root, checker)
+            hosted_checkout(root, BASE, tip)
+            with patch.dict(os.environ, GITHUB_HEAD_REF=ISSUER, GITHUB_BASE_REF="main", PR_HEAD_SHA=tip):
+                self.assertTrue(state(root)["selected"])
+                self.assert_allowed(root, checker)
+            merged = ordinary(root, BASE, tip, 208, ISSUER)
+            self.assertEqual(state(root)["issuer"], merged)
+            self.assertIsNone(state(root)["release"])
+            self.assert_allowed(root, checker)
+
+            point_main(root, BASE)
+            git(root, "switch", "-C", ISSUER, first)
+            (root / TASK).unlink()
+            withdrawn = commit(root, {TASK}, "Withdraw governance contract temporarily")
+            lookalike = ancestry_commit(root, first_tree, [BASE], "Alternate first submission", github=False)
+            self.assertNotEqual(lookalike, first)
+            for label, parent in (("same first tree", lookalike), ("reverted governance", withdrawn)):
+                with self.subTest(label=label):
+                    bad = ancestry_commit(root, tree, [parent], "Restore identical final files", github=False)
+                    git(root, "switch", "-C", ISSUER, bad)
+                    self.assertEqual(ref(root, bad + "^{tree}"), tree)
+                    self.assert_denied(root, checker)
+                    ordinary(root, BASE, bad, 208, ISSUER)
+                    self.assert_denied(root, checker)
+                    point_main(root, BASE)
