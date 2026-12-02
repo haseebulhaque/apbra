@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261202-NATIVE-DOWNLOAD",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Admit the observed saved-tool catalogue as inert metadata, verify the original file with explicit null service size, and recheck file-specific authority immediately before the protected original save commits.",
+  "requirements": [
+    "Keep the exact signed project, agent, service-assigned version, definition, admitted case, immutable receipt, independent exclusive-writer proof, byte ceiling and original-file custody.",
+    "Admit at most one documented, uninvoked catalogue for the verified saved MCP server. Bind the server label digest to the privately checked source and copy definitions and signed pin. Preserve existing pin serialization and digests when no catalogue is admitted.",
+    "Require a unique catalogue ID, expected label, documented tools list and bound output identity where emitted. Reject unknown fields outside the admitted shape, status, invocation or error, duplicates, other servers, ambiguous agent identity, actual MCP calls, approvals and continuations. A catalogue cannot establish version, analysis, authorization or file origin.",
+    "Continue to require valid, positive and bounded numeric metadata, or the one approved exception of an explicit null size. Validate the same authenticated 200 content response before its first body chunk. A null size requires exactly one positive decimal Content-Length within the existing cap and identity framing. Reject missing or ambiguous sizes, encodings, ranges, transfers, redirects, inconsistent counts, revocation, truncation and excess. Recheck the exact received byte length and digest.",
+    "Retain immutable binding to the operation, original receipt and digest, response, container, file, filename, output digest, exact copy and original deadline from successful retrieval through the protected save.",
+    "Use the current case and session in the existing save transaction. Require the exact file-specific affirmative writer proof after protected readback and flush immediately before commit. Recheck the lease and original deadline after that bounded host-only proof without opening a second application session.",
+    "On a known precommit failure roll back output and success audit and clean only the uniquely staged uncommitted object. Preserve the durable receive command, original receipt and spent opportunities. If commit outcome is uncertain preserve the original bytes for reconciliation. A replay must not issue or fetch again.",
+    "Preserve the two deliberately initiated operations, one-use authority, current time limits, operation-bound file and credential rights, retained responses and zero retries on failures."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 owner decision 11204 and registration PLAN 11206. Ordinary PR210 merge 2dcf6eaa2bf71cbc83b3fe14239df7c84a1e8e15 is the registration base.",
+    "03.08 - Model-Led Clarification, Flexible Generation & Delivery Contract (page 9404417, verified version 30) https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 - Business-User Self-Service Generation & Hosted Preview Direction (page 8519682, verified version 120) https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 - MVP Scope & Product Boundaries (page 4063307, verified version 94) https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 - GitHub Agent Branch, Commit & PR Governance (page 4391060, verified version 10) https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "apps/api/src/apbra_api/foundry_v10_report_transport.py",
+    "apps/api/tests/test_foundry_v10_report_transport.py",
+    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+    "apps/api/src/apbra_api/request_outputs.py",
+    "apps/api/tests/test_native_response_integration.py"
+  ],
+  "restricted_paths": [
+    "apps/web/**",
+    "apps/api/alembic/**",
+    "docs/**",
+    "scripts/**",
+    "tasks/**",
+    "tests/bootstrap/**",
+    ".github/**",
+    "infra/**",
+    "packages/**",
+    "workers/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Correctly accept fresh isolated synthetic analysis and report responses with the one admitted non-executing catalogue and preserve all exclusions and earlier serialized pins.",
+    "Retain exact raw receipt, provenance and original authenticated bytes through all positive numeric and explicit-null-size cases. No response body is consumed for a malformed, duplicate, conflicting or unavailable required header. Denied authority prevents any content read.",
+    "At the signed-in save boundary, prove late writer-only revocation, deadline or lease expiry, wrong or foreign evidence, rollback and ambiguous commit. Use a real native password-parent session. Check actual retained command, receipt, spent opportunities, protected bytes, output and success audit from a fresh transaction. Keep anonymous and other-tenant denials.",
+    "Exercise the ordinary signed-in synthetic browser journey with explicit confirmation and protected original download. Track live provider and Desktop outcomes separately."
+  ],
+  "verification_required": [
+    "Recheck actual base, source versions, independent reviewer receipts, historical regressions, physical tree and hash of the candidate. Exercise direct, hosted merge and ordinary release contexts, wrong topology, wrong path/mode/blob and checkout drift.",
+    "Cover valid legacy and fresh catalogue outputs, forbidden MCP invocations, approvals and continuations, duplicate records, version or label mismatches, incomplete reads, mismatched content or metadata, redirects, lost authority and one-use replay. Exercise complete governance, application, browser and pinned Linux scan, then separate security/release review and required hosted CI."
+  ],
+  "out_of_scope": [
+    "Azure setup, live model calls, shared v7, original v10, continuations, additional provider requests, wider file authority, public IDs, owner-data changes, automatic merges and production deployment."
+  ],
+  "escalate_when": [
+    "The five approved receiver paths or registered grant surface cannot preserve the existing signed scope, original-byte integrity or previous controls."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex via authenticated GitHub haseebulhaque, logical APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "2dcf6eaa2bf71cbc83b3fe14239df7c84a1e8e15",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-v10-native-download-compatibility",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the verified ordinary manual registration merge issues the five-file implementation. Product release, Azure admission and live evidence remain separate gates.",
+  "dependencies": [
+    "APBRA-160 owner decision 11204 for the catalogue, length and commit-time file proof, actual seven-file merge and three-file registration, verified source and copied definitions."
+  ]
+}
