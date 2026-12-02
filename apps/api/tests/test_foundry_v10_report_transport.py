@@ -13,7 +13,12 @@ import pytest
 
 from apbra_api.evidence import LocalEvidenceStore, parse_evidence
 from apbra_api.foundry_artifacts import GeneratedFile
-from apbra_api.foundry_v10_report_transport import V10Operation, V10ReportTransport, json_digest
+from apbra_api.foundry_v10_report_transport import (
+    V10CopyPin,
+    V10Operation,
+    V10ReportTransport,
+    json_digest,
+)
 from apbra_api.model_provider import (
     FoundryAccess,
     FoundryBearer,
@@ -28,6 +33,13 @@ from apbra_api.native_response_archive import NativeResponseArchive, NativeRespo
 PROJECT = "https://synthetic.services.ai.azure.com/api/projects/demo"
 AGENT = "synthetic-report-agent"
 AGENT_REF = {"type": "agent_reference", "name": AGENT, "version": "10"}
+ISOLATED_COPY = V10CopyPin(
+    project_url="https://isolated.services.ai.azure.com/api/projects/copy",
+    agent_name="synthetic-isolated-agent",
+    agent_version="1",
+    source_definition_sha256="4" * 64,
+    definition_sha256="4" * 64,
+)
 FILE = GeneratedFile("cntr_demo", "cfile_demo", "report.pbip.zip")
 CONTAINER_URL = f"{PROJECT}/openai/v1/containers/{FILE.container_id}"
 FILE_URL = f"{CONTAINER_URL}/files/{FILE.file_id}"
@@ -42,15 +54,17 @@ CSV = (
 SOURCE_DIGEST = hashlib.sha256(CSV.encode()).hexdigest()
 
 
-def profile():
+def profile(pin=None):
+    project, agent = (pin.project_url, pin.agent_name) if pin is not None else (PROJECT, AGENT)
     return ProviderProfile.model_validate(
         {
             "profile_id": "demo-profile",
-            "configuration_id": "demo-configuration",
+            "configuration_id": pin.configuration_id if pin else "demo-configuration",
             "protocol": "FOUNDRY_AGENT_RESPONSES",
-            "endpoint": f"{PROJECT}/agents/{AGENT}/endpoint/protocols/openai/responses",
+            "endpoint": f"{project}/agents/{agent}/endpoint/protocols/openai/responses",
+            "agent_version": pin.agent_version if pin else None,
             "api_version": "v1",
-            "model_or_deployment": AGENT,
+            "model_or_deployment": agent,
             "prompt_version": "test",
             "region": "australiaeast",
             "capabilities": {"structured_output": True, "vision": False},
@@ -149,8 +163,8 @@ def service_response(purpose):
 
 
 class Scenario:
-    def __init__(self, tmp_path, purpose="FULL_REPORT_ARTIFACT"):
-        self.profile = profile()
+    def __init__(self, tmp_path, purpose="FULL_REPORT_ARTIFACT", *, pin=None):
+        self.profile = profile(pin)
         self.scope = NativeResponseScope(uuid4(), uuid4(), 1, uuid4())
         self.index = ReceiptIndex()
         self.archive = NativeResponseArchive(
@@ -166,7 +180,7 @@ class Scenario:
             self.send_bearer,
             "synthetic-knowledge",
             "TENANT_PRIVATE",
-            agent_version="10",
+            agent_version=pin.agent_version if pin else "10",
         )
         self.read_access = replace(self.send_access, credential=self.read_bearer)
         source_id, version = uuid4(), uuid4()
@@ -212,8 +226,8 @@ class Scenario:
         self.operation = V10Operation(
             scope=self.scope,
             purpose=purpose,
-            project_url=PROJECT,
-            agent_name=AGENT,
+            project_url=pin.project_url if pin else PROJECT,
+            agent_name=pin.agent_name if pin else AGENT,
             profile_sha256=json_digest(self.profile.model_dump(mode="json")),
             context_sha256=json_digest(context),
             source_id=source_id,
@@ -224,9 +238,12 @@ class Scenario:
             goal=GOAL,
             output_filename=FILE.filename,
             trend_grains=("MONTH",),
+            copy_pin=pin,
         )
         self.receiver = V10ReportTransport(self.operation, self.authority)
         self.response = service_response(purpose)
+        if pin is not None:
+            self.response["agent_reference"].update(name=pin.agent_name, version=pin.agent_version)
         self.container = {"object": "container", "id": FILE.container_id, "created_at": 101}
         self.file = {
             "object": "container.file",
@@ -245,19 +262,22 @@ class Scenario:
     def handle(self, request):
         self.requests.append(request)
         url = str(request.url)
+        base = f"{self.operation.project_url}/openai/v1"
+        container = f"{base}/containers/{FILE.container_id}"
+        file = f"{container}/files/{FILE.file_id}"
         if request.method == "POST":
-            assert url == f"{PROJECT}/openai/v1/responses"
+            assert url == f"{base}/responses"
             assert request.headers["Authorization"] == "Bearer synthetic-send"
             data = self.raw_response if self.raw_response is not None else self.original()
             return httpx.Response(self.status, stream=httpx.ByteStream(data))
         assert request.method == "GET"
         assert request.headers["Authorization"] == "Bearer synthetic-read"
-        if url == CONTAINER_URL:
+        if url == container:
             body = json.dumps(self.container).encode()
-        elif url == FILE_URL:
+        elif url == file:
             body = json.dumps(self.file).encode()
         else:
-            assert url == FILE_URL + "/content"
+            assert url == file + "/content"
             body = REPORT_BYTES
         return httpx.Response(200, stream=httpx.ByteStream(body))
 
@@ -288,15 +308,19 @@ class Scenario:
 
 
 @pytest.mark.parametrize("purpose", ["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"])
-def test_exact_project_request_sends_complete_admitted_input_once(tmp_path, purpose):
-    run = Scenario(tmp_path, purpose)
+@pytest.mark.parametrize("pin", [None, ISOLATED_COPY], ids=["saved-v10", "isolated-copy"])
+def test_exact_project_request_sends_complete_admitted_input_once(tmp_path, purpose, pin):
+    run = Scenario(tmp_path, purpose, pin=pin)
     result = run.send()
     assert result.status == "RECEIVED" and result.provider_status == "completed"
     assert run.archive.read(result.receipt.id) == run.original()
     assert result.receipt.digest == hashlib.sha256(run.original()).hexdigest()
     assert len(run.requests) == 1
     body = json.loads(run.requests[0].content)
-    assert body["agent_reference"] == AGENT_REF
+    assert body["agent_reference"] == {
+        "type": "agent_reference", "name": run.operation.agent_name,
+        "version": run.operation.agent_version,
+    }
     assert body["store"] is False and body["stream"] is False
     assert body["max_output_tokens"] == 8_000
     assert not (
@@ -323,6 +347,71 @@ def test_exact_project_request_sends_complete_admitted_input_once(tmp_path, purp
     assert len(run.requests) == 1
     run.send_bearer.assert_called_once_with()
     run.read_bearer.assert_not_called()
+
+
+@pytest.mark.parametrize("change", [
+    {"agent_version": None}, {"agent_version": "10"}, {"agent_version": "2"},
+    {"configuration_id": "different-definition"},
+    {"endpoint": "https://synthetic.services.ai.azure.com/api/projects/demo/agents/"
+                 "synthetic-isolated-agent/endpoint/protocols/openai/responses"},
+    {"endpoint": "https://isolated.services.ai.azure.com/api/projects/copy/agents/"
+                 "synthetic-report-agent/endpoint/protocols/openai/responses"},
+])
+def test_copy_route_rejects_other_profile_before_claim_or_credential(tmp_path, change):
+    run = Scenario(tmp_path, pin=ISOLATED_COPY)
+    run.profile = run.profile.model_copy(update=change)
+    run.send_access = replace(run.send_access, configuration_id=run.profile.configuration_id)
+    run.operation = replace(run.operation, profile_sha256=json_digest(run.profile.model_dump(
+        mode="json",
+    )))
+    run.receiver = V10ReportTransport(run.operation, run.authority)
+    with pytest.raises(ProviderCallError):
+        run.send()
+    assert not run.authority.claimed and not run.requests
+    run.send_bearer.assert_not_called()
+
+
+@pytest.mark.parametrize("change", [
+    {"agent_version": None}, {"agent_version": "10"}, {"configuration_id": "other-definition"},
+])
+def test_copy_read_access_rejects_other_version_or_definition(tmp_path, change):
+    run = Scenario(tmp_path, pin=ISOLATED_COPY)
+    result = run.send()
+    run.read_access = replace(run.read_access, **change)
+    with pytest.raises(ProviderCallError):
+        run.read(result.receipt.id)
+    run.read_bearer.assert_not_called()
+    assert [request.method for request in run.requests] == ["POST"]
+
+
+@pytest.mark.parametrize("attestation", ["same-response", "old-root", "wrong-response", "implicit"])
+def test_copy_uses_actual_service_version_for_original_file(tmp_path, attestation):
+    run = Scenario(tmp_path, pin=ISOLATED_COPY)
+    expected = run.response["agent_reference"]
+    assert expected["version"] == "1"
+    run.response["agent_reference"] = None
+    for item in run.response["output"]:
+        item.update(agent_reference=expected.copy(), response_id=run.response["id"])
+    if attestation == "old-root":
+        run.response["agent_reference"] = dict(expected, version="10")
+    elif attestation == "wrong-response":
+        run.response["output"][-1]["response_id"] = "resp_other"
+    elif attestation == "implicit":
+        run.response["output"][-1]["agent_reference"].pop("version")
+    result = run.send()
+    assert run.archive.read(result.receipt.id) == run.original()
+    if attestation == "same-response":
+        assert result.provider_status == "completed"
+        assert run.read(result.receipt.id).content == REPORT_BYTES
+        assert [request.url.host for request in run.requests] == [
+            "isolated.services.ai.azure.com",
+        ] * 4
+    else:
+        assert result.provider_status == "UNKNOWN"
+        with pytest.raises(ProviderCallError):
+            run.read(result.receipt.id)
+        run.read_bearer.assert_not_called()
+        assert len(run.requests) == 1
 
 
 @pytest.mark.parametrize("carrier", ["message", "output_message"])

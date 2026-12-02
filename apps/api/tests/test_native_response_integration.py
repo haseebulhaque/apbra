@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select, table, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from test_foundry_report_runtime import approval, new_settings
+from test_foundry_v10_report_transport import ISOLATED_COPY
 
 import apbra_api.native_response_api as native
 from apbra_api.api import create_app
@@ -30,7 +31,11 @@ from apbra_api.model_provider import FoundryAccess, FoundryBearer
 from apbra_api.native_contracts import digest
 from apbra_api.native_organisation import NativeWorkspaceSessionRow
 from apbra_api.native_response_archive import NativeResponseScope
-from apbra_api.native_response_index import DatabaseNativeResponseIndex, NativeResponseReceiptRow
+from apbra_api.native_response_index import (
+    DatabaseNativeResponseIndex,
+    NativeContractBindingRow,
+    NativeResponseReceiptRow,
+)
 from apbra_api.native_response_probe import receive_native_response
 from apbra_api.native_response_runtime import native_application_factory
 from apbra_api.password_auth import COOKIE as PASSWORD_COOKIE
@@ -1059,11 +1064,11 @@ def test_goal_native_admission_and_confirmation_remain_private(integrated, ident
 
 
 @pytest.fixture
-def signed_in_v10(saved_case, monkeypatch):
-    return build_v10_demo(saved_case, monkeypatch)
+def signed_in_v10(saved_case, monkeypatch, request):
+    return build_v10_demo(saved_case, monkeypatch, pin=getattr(request, "param", None))
 
 
-def build_v10_demo(s, monkeypatch):
+def build_v10_demo(s, monkeypatch, *, pin=None):
     from test_foundry_v10_report_transport import (
         AGENT,
         CSV,
@@ -1075,7 +1080,7 @@ def build_v10_demo(s, monkeypatch):
     )
     from test_native_contracts import analysis_fixture
 
-    p = profile()
+    p = profile(pin)
     csv = CSV.encode()
     goal = GOAL
     created = s.client.post("/api/cases", json={"request_text": goal},
@@ -1101,8 +1106,10 @@ def build_v10_demo(s, monkeypatch):
             settings_digest=snapshot.digest, source_id=UUID(evidence["id"]),
             request_version_id=case.current_request_version_id,
             source_digest=sha256(csv).hexdigest(),
-            goal=goal, project_url=PROJECT, agent_name=AGENT, knowledge_binding="demo-kb",
+            goal=goal, project_url=pin.project_url if pin else PROJECT,
+            agent_name=pin.agent_name if pin else AGENT, knowledge_binding="demo-kb",
             knowledge_scope="SHARED_STANDARDS", profile_sha256=digest(p.model_dump(mode="json")),
+            copy_pin=pin,
         )
     monkeypatch.setattr(
         s.settings, "qualified_provider_profiles_json", json.dumps([p.model_dump()]),
@@ -1140,7 +1147,7 @@ def build_v10_demo(s, monkeypatch):
     fake = SimpleNamespace(
         data=file.getvalue(), owner=True, unknown_origin=False,
         revoke_before_content=False, authorize=True, disconnect_after_post=False,
-        calls=[], wire=[],
+        calls=[], wire=[], bindings=[],
     )
 
     def response(request):
@@ -1153,6 +1160,20 @@ def build_v10_demo(s, monkeypatch):
             fake.wire.append(actual)
             task = actual["task"]
             envelope = service_response(task)
+            if pin is not None:
+                assert str(request.url) == pin.project_url + "/openai/v1/responses"
+                assert body["agent_reference"] == {
+                    "type": "agent_reference", "name": pin.agent_name, "version": pin.agent_version,
+                }
+                binding_task = "REPORT_DESIGN" if task == "FULL_REPORT_ARTIFACT" else task
+                with s.database.session() as db:
+                    # The receipt binding must already be committed before dispatch.
+                    saved = db.scalars(select(NativeContractBindingRow).where(
+                        NativeContractBindingRow.case_id == case_id,
+                        NativeContractBindingRow.task == binding_task,
+                    )).one()
+                    fake.bindings.append(json.loads(saved.metadata_json))
+                envelope["agent_reference"] = body["agent_reference"]
             if task == "REQUIREMENT_ANALYSIS":
                 understanding = json.loads(
                     json.dumps(analysis_fixture()).replace("Amount", "completed")
@@ -1185,8 +1206,11 @@ def build_v10_demo(s, monkeypatch):
 
     def build(connected=True, renewed=False):
         def access(bearer):
-            return FoundryAccess(s.company, p.profile_id, p.configuration_id, bearer,
-                "demo-kb", "SHARED_STANDARDS", "10", qualification="OFFLINE_FIXTURE")
+            return FoundryAccess(
+                s.company, p.profile_id, p.configuration_id, bearer,
+                "demo-kb", "SHARED_STANDARDS", config.agent_version,
+                qualification="OFFLINE_FIXTURE",
+            )
 
         receiver = V10DemoReceiver(
             grant.model_copy(update={"runtime_evidence_sha256": "5" * 64}) if renewed else grant,
@@ -1201,7 +1225,7 @@ def build_v10_demo(s, monkeypatch):
         return client
 
     return SimpleNamespace(
-        source=csv, build=build, client=build(), path=path, fake=fake, actor=s.session,
+        source=csv, build=build, client=build(), path=path, fake=fake, actor=s.session, pin=pin,
         payload={"expected_settings_id": str(snapshot.id),
                  "expected_context_version": evidence["semantic_context_version"]},
     )
@@ -1230,6 +1254,8 @@ def v10_confirm(demo):
     return confirmation.json()["confirmed_contract"]["id"]
 
 
+@pytest.mark.parametrize("signed_in_v10", [None, ISOLATED_COPY], indirect=True,
+                         ids=["saved-v10", "isolated-copy"])
 def test_v10_two_real_readiness_actions_and_byte_identical_private_get(signed_in_v10):
     demo = signed_in_v10
     readiness = demo.client.get(demo.path + "/native-response-input").json()
@@ -1264,6 +1290,15 @@ def test_v10_two_real_readiness_actions_and_byte_identical_private_get(signed_in
     assert all(wire["context"]["caseFiles"][0]["sourceText"].encode() == demo.source
                for wire in demo.fake.wire)
     assert demo.fake.wire[1]["context"]["confirmedRequirements"]
+    if demo.pin is not None:
+        pin = demo.pin
+        assert len(demo.fake.bindings) == 2
+        for binding in demo.fake.bindings:
+            assert binding["agent_version"] == pin.agent_version == "1"
+            assert binding["isolated_copy"] == {
+                "pin_sha256": pin.sha256, "definition_sha256": pin.definition_sha256,
+            }
+        assert pin.project_url not in result.text and pin.sha256 not in result.text
     original = demo.path + f"/outputs/{output['id']}/download"
     assert demo.client.get(original).content == demo.fake.data
     assert v10_send(demo, **options).json() == result.json()
@@ -1284,7 +1319,8 @@ def test_v10_two_real_readiness_actions_and_byte_identical_private_get(signed_in
     assert len(demo.fake.calls) == 5
 
 
-def test_v10_saves_original_with_real_native_password_parent(settings, database, monkeypatch):
+@pytest.mark.parametrize("pin", [None, ISOLATED_COPY], ids=["saved-v10", "isolated-copy"])
+def test_v10_saves_original_with_real_native_password_parent(settings, database, monkeypatch, pin):
     from test_password_auth import FIRST_PHRASE
 
     mail = CaptureMailer()
@@ -1326,7 +1362,7 @@ def test_v10_saves_original_with_real_native_password_parent(settings, database,
     demo = build_v10_demo(SimpleNamespace(
         settings=settings, database=database, client=native_client, session=session,
         company=UUID(session["actor"]["company_id"]),
-    ), monkeypatch)
+    ), monkeypatch, pin=pin)
     confirmation = v10_confirm(demo)
     key = str(uuid4())
     options = {"task": "FULL_REPORT_ARTIFACT", "confirmed_contract_id": confirmation}
@@ -1361,6 +1397,8 @@ def test_v10_saves_original_with_real_native_password_parent(settings, database,
     assert passive.get(original).status_code == 401
 
 
+@pytest.mark.parametrize("signed_in_v10", [None, ISOLATED_COPY], indirect=True,
+                         ids=["saved-v10", "isolated-copy"])
 def test_v10_concurrent_different_commands_and_new_process_cannot_send_again(signed_in_v10):
     demo = signed_in_v10
     second = demo.build()
@@ -1452,6 +1490,8 @@ def test_v10_grant_does_not_follow_owner_into_a_different_native_session(signed_
     assert denied.status_code in {403, 404} and not demo.fake.calls
 
 
+@pytest.mark.parametrize("signed_in_v10", [None, ISOLATED_COPY], indirect=True,
+                         ids=["saved-v10", "isolated-copy"])
 def test_v10_report_requires_analysis_under_the_same_grant(signed_in_v10):
     demo = signed_in_v10
     confirmation = v10_confirm(demo)

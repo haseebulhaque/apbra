@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .artifacts import MAX_ARTIFACT_BYTES
 from .foundry_artifacts import GeneratedFile, project_file_url
@@ -84,6 +85,61 @@ def _object(raw: bytes) -> dict[str, Any]:
     raise ProviderCallError("V10_RESPONSE_INVALID")
 
 
+def _project_url_valid(value: str) -> bool:
+    try:
+        project = urlsplit(value)
+    except ValueError:
+        return False
+    return (
+        project.scheme == "https"
+        and bool(project.hostname)
+        and project.username is None
+        and project.password is None
+        and not project.query
+        and not project.fragment
+        and re.fullmatch(r"/api/projects/[A-Za-z0-9_-]+", project.path) is not None
+    )
+
+
+class V10CopyPin(BaseModel):
+    """The privately observed copy of the accepted saved-v10 definition."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True, hide_input_in_errors=True)
+    project_url: str = Field(repr=False)
+    agent_name: str = Field(pattern=r"^[A-Za-z0-9_-]{1,255}$", repr=False)
+    agent_version: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,80}$")
+    source_definition_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    definition_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+    @model_validator(mode="after")
+    def validate_copy(self) -> V10CopyPin:
+        if (
+            not _project_url_valid(self.project_url)
+            or self.agent_version in {".", ".."}
+            or self.definition_sha256 != self.source_definition_sha256
+        ):
+            raise ValueError("Unqualified isolated Foundry copy")
+        return self
+
+    @property
+    def sha256(self) -> str:
+        return json_digest(self.model_dump(mode="json"))
+
+    @property
+    def configuration_id(self) -> str:
+        return "isolated-copy:" + self.sha256
+
+    def matches_profile(self, profile: ProviderProfile) -> bool:
+        return (
+            profile.endpoint == (
+                self.project_url + "/agents/" + self.agent_name
+                + "/endpoint/protocols/openai/responses"
+            )
+            and profile.agent_version == self.agent_version
+            and profile.configuration_id == self.configuration_id
+        )
+
+
 @dataclass(frozen=True)
 class V10Operation:
     """A trusted server snapshot sealed before the one-use dispatch."""
@@ -101,6 +157,11 @@ class V10Operation:
     goal: str = field(repr=False)
     output_filename: str = "report.pbip.zip"
     trend_grains: tuple[str, ...] = ("MONTH",)
+    copy_pin: V10CopyPin | None = None
+
+    @property
+    def agent_version(self) -> str:
+        return self.copy_pin.agent_version if self.copy_pin is not None else "10"
 
 
 class V10Authority(Protocol):
@@ -148,15 +209,19 @@ def _validate_route(op: V10Operation, profile: ProviderProfile, access: FoundryA
                                       transport=transport)
     except ProviderConfigurationError:
         raise ProviderCallError("V10_ROUTE_UNQUALIFIED") from None
-    project = urlsplit(op.project_url)
-    _require(project.scheme == "https" and bool(project.hostname)
-             and project.username is None and project.password is None
-             and not project.query and not project.fragment
-             and re.fullmatch(r"/api/projects/[A-Za-z0-9_-]+", project.path) is not None
+    pin = op.copy_pin
+    pinned_route = (
+        profile.agent_version in {None, "10"}
+        if pin is None else (
+            (op.project_url, op.agent_name) == (pin.project_url, pin.agent_name)
+            and pin.matches_profile(profile)
+        )
+    )
+    _require(_project_url_valid(op.project_url)
              and _ID.fullmatch(op.agent_name) is not None
              and profile.endpoint == (op.project_url + "/agents/" + op.agent_name
                                       + "/endpoint/protocols/openai/responses")
-             and profile.agent_version in {None, "10"} and access.agent_version == "10"
+             and pinned_route and access.agent_version == op.agent_version
              and access.knowledge_binding == op.knowledge_binding
              and access.knowledge_scope == op.knowledge_scope
              and profile.retry_limit == 0 and profile.max_calls_per_operation == 1
@@ -218,7 +283,8 @@ def _body(op: V10Operation, profile: ProviderProfile, request: ProviderRequest) 
         raise ProviderCallError("V10_INPUT_INVALID") from None
     _require(len(content) <= profile.max_input_characters, "MODEL_INPUT_BUDGET_EXCEEDED")
     body: dict[str, Any] = {
-        "agent_reference": {"type": "agent_reference", "name": op.agent_name, "version": "10"},
+        "agent_reference": {"type": "agent_reference", "name": op.agent_name,
+                            "version": op.agent_version},
         "tool_choice": {"type": "code_interpreter"} if report else "none",
         "max_output_tokens": min(profile.max_output_tokens, 8000), "stream": False, "store": False,
         "input": [{"role": "user", "content": content}],
@@ -251,7 +317,7 @@ def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _O
              and envelope.get("conversation") is None
              and envelope.get("previous_response_id") is None,
              "V10_RESPONSE_INVALID")
-    expected = {"type": "agent_reference", "name": op.agent_name, "version": "10"}
+    expected = {"type": "agent_reference", "name": op.agent_name, "version": op.agent_version}
     partial = {"type": "agent_reference", "name": op.agent_name}
     root = envelope["agent_reference"]
     _require(root is None or root == expected or root == partial, "V10_RESPONSE_AGENT_INVALID")

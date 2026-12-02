@@ -32,7 +32,7 @@ from .domain import (
 )
 from .foundry_report_runtime import CURRENT, Reservations
 from .foundry_v10_demo_receiver import V10DemoReceiver
-from .foundry_v10_report_transport import V10Operation
+from .foundry_v10_report_transport import V10CopyPin, V10Operation
 from .generation import GenerationService, _provider_confirmed_requirements
 from .model_provider import (
     FoundryAccess,
@@ -97,6 +97,28 @@ class NativeContractIntake(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_context_version: int = Field(ge=1, strict=True)
     expected_settings_id: UUID
+
+
+def _copy_provenance(pin: V10CopyPin | None) -> dict[str, str] | None:
+    if pin is None:
+        return None
+    return {"pin_sha256": pin.sha256, "definition_sha256": pin.definition_sha256}
+
+
+def _matches_demo_binding(
+    binding: NativeContractBindingRow | None, pin: V10CopyPin | None,
+) -> bool:
+    if binding is None:
+        return False
+    metadata: object = json.loads(binding.metadata_json)
+    if not isinstance(metadata, dict):
+        return False
+    version: object = metadata.get("agent_version")
+    copy: object = metadata.get("isolated_copy")
+    return (
+        version == (pin.agent_version if pin is not None else "10")
+        and copy == _copy_provenance(pin)
+    )
 
 
 def register_native_response_routes(
@@ -279,6 +301,7 @@ def register_native_response_routes(
                     or not demo_analysis or demo_analysis["purpose"] != ANALYSIS
                     or provenance.get("sourceReceiptId") != str(source_receipt.id)
                     or demo_analysis["grant_sha256"] != v10_receiver.grant_sha256
+                    or not _matches_demo_binding(source_binding, v10_receiver.case.copy_pin)
                     or json.loads(source_binding.metadata_json).get("qualification")
                     != v10_receiver.qualification):
                 raise Conflict()
@@ -356,8 +379,10 @@ def register_native_response_routes(
         source = sources[0]
         if purpose == FULL_REPORT and contract_id is None:
             raise Conflict()
-        require_qualified_profile(profile)
         config = v10_receiver.case
+        if config.copy_pin is not None and not config.copy_pin.matches_profile(profile):
+            raise NativeInputsUnavailable()
+        require_qualified_profile(profile)
         return V10Operation(
             scope=NativeResponseScope(actor.company_id, case.id, case.semantic_context_version,
                                       operation_id),
@@ -367,6 +392,7 @@ def register_native_response_routes(
             context_sha256=digest(request.context),
             source_id=UUID(source["id"]), request_version_id=version.id,
             source_digest=source["contentDigest"], goal=version.request_text,
+            copy_pin=config.copy_pin,
         ), profile
 
     def v10_command(db: Session, actor: Actor, case_id: UUID, purpose: str
@@ -407,6 +433,7 @@ def register_native_response_routes(
             if (not demo or binding is None or previous.actor_membership_id != actor.membership_id
                     or demo["session_id"] != str(session.id) or demo["purpose"] != purpose
                     or demo["grant_sha256"] != v10_receiver.grant_sha256
+                    or not _matches_demo_binding(binding, v10_receiver.case.copy_pin)
                     or previous.settings_id != snapshot.id
                     or previous.context_version != case.semantic_context_version
                     or binding.contract_id != payload.confirmed_contract_id):
@@ -438,6 +465,9 @@ def register_native_response_routes(
             if (current_case.current_request_version_id != operation.request_version_id
                     or current_case.semantic_context_version != operation.scope.context_version
                     or current.id != snapshot.id or current.digest != snapshot.digest):
+                return False
+            binding = check_db.get(NativeContractBindingRow, operation.scope.operation_id)
+            if not _matches_demo_binding(binding, operation.copy_pin):
                 return False
             candidate, readiness, pictures, attachments = prepare_request(
                 check_db, actual, current_case, current, purpose, payload.confirmed_contract_id
@@ -487,6 +517,7 @@ def register_native_response_routes(
         )
         db.add(command)
         db.flush()
+        copy_provenance = _copy_provenance(operation.copy_pin)
         db.add(NativeContractBindingRow(
             operation_id=command.id, company_id=actor.company_id, case_id=case_id,
             context_version=command.context_version, task=request.task,
@@ -501,8 +532,9 @@ def register_native_response_routes(
                              "grant_sha256": v10_receiver.grant_sha256},
                 "knowledge_binding": operation.knowledge_binding,
                 "knowledge_scope": operation.knowledge_scope,
-                "agent_version": "10",
+                "agent_version": operation.agent_version,
                 "qualification": v10_receiver.qualification,
+                **({"isolated_copy": copy_provenance} if copy_provenance is not None else {}),
             }, sort_keys=True, separators=(",", ":")),
         ))
         cast(ApplicationPersistence, db).add_audit(
@@ -901,6 +933,9 @@ def register_native_response_routes(
                     or demo["session_id"] != str(session.id)
                     or demo["request_version_id"] != str(case.current_request_version_id)):
                 raise ProtectedResourceNotFound()
+            if (v10_receiver is not None and nominated(actor, case_id)
+                    and not _matches_demo_binding(binding, v10_receiver.case.copy_pin)):
+                raise Conflict()
         acceptance = service_for(db, snapshot, include_provider=False)
         if binding.task == "REQUIREMENT_ANALYSIS":
             existing = store.interpretation_for_context(case_id, case.semantic_context_version)
