@@ -11,11 +11,13 @@ import json
 import re
 import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from fractions import Fraction
-from threading import Event, Lock
+from threading import Event, Lock, Thread
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
@@ -37,6 +39,9 @@ from .model_provider import FoundryAccess, ProviderCallError, ProviderProfile, P
 from .native_contracts import digest
 from .native_response_archive import NativeResponseArchive
 from .native_response_probe import NativeReceiveResult
+
+# Only the current protected-save worker caps waits on the shared private peer.
+_save_proof_deadline: ContextVar[float | None] = ContextVar("v10_save_proof_deadline", default=None)
 
 Purpose = Literal["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -306,6 +311,7 @@ class V10DemoExchange:
         self._current_case, self._claim_slot = current, claim
         self._proved_claim = False
         self._sender = V10ReportTransport(operation, self)
+        self._verified_original: V10Original | None = None
 
     def current(self, operation: V10Operation | None = None) -> bool:
         return (
@@ -315,12 +321,40 @@ class V10DemoExchange:
         )
 
     def report_save_lease_current(self) -> bool:
-        """Check the claimed report lease while storage rechecks the case in its transaction."""
-        return (
-            self._operation.purpose == "FULL_REPORT_ARTIFACT"
-            and self._proved_claim
-            and self._receiver._current()
-        )
+        """The save transaction checks the case itself. Ask the issuer about this file only."""
+        original = self._verified_original
+        if (original is None or not self._proved_claim
+                or self._operation.purpose != "FULL_REPORT_ARTIFACT"):
+            return False
+        deadline = self._sender.receipt_deadline(original)
+        if deadline is None:
+            return False
+        receiver = self._receiver
+        deadline = min(deadline, time.monotonic() + receiver._grant.expires - time.time())
+        complete = Event()
+        allowed = False
+
+        def prove() -> None:
+            nonlocal allowed
+            # Host callbacks have no database session. Even a blocked private channel write
+            # must not hold the save transaction beyond the dispatch or lease deadline.
+            context = _save_proof_deadline.set(deadline)
+            try:
+                allowed = (receiver._current() and time.monotonic() < deadline
+                           and _ok(lambda: receiver._writer(
+                               self._operation, original.response_id, original.reference,
+                           ))
+                           and receiver._current())
+            finally:
+                _save_proof_deadline.reset(context)
+                complete.set()
+
+        if time.monotonic() >= deadline:
+            return False
+        Thread(target=prove, daemon=True).start()
+        return (complete.wait(max(0, deadline - time.monotonic())) and allowed
+                and time.monotonic() < deadline
+                and self._sender.receipt_deadline(original) is not None)
 
     def claim(self, operation: V10Operation) -> bool:
         r = self._receiver
@@ -367,13 +401,16 @@ class V10DemoExchange:
     def read_report(
         self, profile: ProviderProfile, *, archive: NativeResponseArchive, receipt_id: UUID
     ) -> V10Original:
-        return self._sender.read_report(
+        self._verified_original = None
+        original = self._sender.read_report(
             profile,
             self._receiver._read,
             archive=archive,
             receipt_id=receipt_id,
             transport=self._receiver._transport,
         )
+        self._verified_original = original
+        return original
 
 
 class V10DemoQuestion(_Private):
@@ -545,9 +582,25 @@ class V10PrivatePeer:
         assert pin is not None
         self.channel.write(_copy_ack(lease, pin))
 
+    @contextmanager
+    def _channel_lock(self) -> Iterator[bool]:
+        deadline = _save_proof_deadline.get()
+        acquired = (self._lock.acquire() if deadline is None else
+                    self._lock.acquire(timeout=max(0, deadline - time.monotonic())))
+        try:
+            yield acquired and (deadline is None or time.monotonic() < deadline)
+        finally:
+            if acquired:
+                self._lock.release()
+
     def connected(self, timeout: float) -> bool:
-        with self._lock:
-            return not self._revoked.is_set() and self.channel.connected(timeout)
+        with self._channel_lock() as acquired:
+            if not acquired or self._revoked.is_set():
+                return False
+            deadline = _save_proof_deadline.get()
+            if deadline is not None:
+                timeout = min(timeout, max(0, deadline - time.monotonic()))
+            return self.channel.connected(timeout)
 
     def _attest(
         self, op: V10Operation, response_id: str | None, file: GeneratedFile | None
@@ -585,12 +638,18 @@ class V10PrivatePeer:
             filename=file.filename if file else None,
         )
         value = question.model_dump(mode="json")
-        with self._lock:
+        with self._channel_lock() as acquired:
             try:
-                if self._revoked.is_set():
+                if not acquired or self._revoked.is_set():
                     return False
                 _send(self.channel, value)
-                result = _verify(_get(self.channel, grant.expires), self.key)
+                reply_by = grant.expires
+                deadline = _save_proof_deadline.get()
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    require(remaining > 0)
+                    reply_by = min(reply_by, time.time() + remaining)
+                result = _verify(_get(self.channel, reply_by), self.key)
                 require(
                     set(result) == {"question", "evidence_sha256"} and result["question"] == value
                 )
@@ -598,7 +657,7 @@ class V10PrivatePeer:
                 if evidence is None:
                     return False
                 require(type(evidence) is str and re.fullmatch(r"[a-f0-9]{64}", evidence))
-                return grant.current()
+                return grant.current() and (deadline is None or time.monotonic() < deadline)
             except Exception:
                 self._revoked.set()
                 return False

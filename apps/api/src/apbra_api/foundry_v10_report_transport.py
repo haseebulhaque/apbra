@@ -12,16 +12,29 @@ import io
 import json
 import math
 import re
+import socket
+import ssl
 import time
 from collections.abc import Callable, Sequence
+from contextlib import closing, suppress
 from dataclasses import dataclass, field
-from threading import Lock
+from http.client import HTTPException, HTTPResponse, HTTPSConnection
+from threading import Lock, Timer
 from typing import Any, Literal, Protocol, TypeGuard
 from urllib.parse import urlsplit
 from uuid import UUID
 
+import certifi
+import h11
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from .artifacts import MAX_ARTIFACT_BYTES
 from .foundry_artifacts import GeneratedFile, project_file_url
@@ -110,6 +123,7 @@ class V10CopyPin(BaseModel):
     agent_version: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,80}$")
     source_definition_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     definition_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    catalogue_label_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
     @model_validator(mode="after")
     def validate_copy(self) -> V10CopyPin:
@@ -120,6 +134,29 @@ class V10CopyPin(BaseModel):
         ):
             raise ValueError("Unqualified isolated Foundry copy")
         return self
+
+    @model_serializer(mode="wrap")
+    def serialize_pin(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        encoded: dict[str, Any] = handler(self)
+        if self.catalogue_label_sha256 is None:
+            encoded.pop("catalogue_label_sha256", None)
+        return encoded
+
+    def admit_catalogue(
+        self, source_definition: dict[str, Any], copied_definition: dict[str, Any],
+    ) -> V10CopyPin:
+        """Operator preflight on the independently read, canonical saved definitions."""
+        _require(json_digest(source_definition) == self.source_definition_sha256
+                 and json_digest(copied_definition) == self.definition_sha256,
+                 "V10_CATALOGUE_DEFINITION_INVALID")
+        tools = copied_definition.get("tools")
+        if not isinstance(tools, list) or not all(isinstance(tool, dict) for tool in tools):
+            raise ProviderCallError("V10_CATALOGUE_DEFINITION_INVALID")
+        servers = [tool for tool in tools if tool.get("type") == "mcp"]
+        _require(len(servers) == 1 and isinstance(servers[0].get("server_label"), str)
+                 and bool(servers[0]["server_label"].strip()), "V10_CATALOGUE_DEFINITION_INVALID")
+        label_digest = hashlib.sha256(servers[0]["server_label"].encode()).hexdigest()
+        return self.model_copy(update={"catalogue_label_sha256": label_digest})
 
     @property
     def sha256(self) -> str:
@@ -197,6 +234,7 @@ class _Exchange:
     operation: V10Operation
     receipt_id: UUID
     response_digest: str
+    origin: _Origin
     deadline: float
     output_limit: int
     dispatch_credential: Callable[[], FoundryBearer] = field(repr=False)
@@ -306,6 +344,18 @@ def _id(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and _ID.fullmatch(value) is not None
 
 
+def _catalogue_descriptor(value: object) -> bool:
+    """Only check the metadata envelope. Schema and annotations are opaque data."""
+    return (
+        isinstance(value, dict)
+        and set(value) <= {"name", "input_schema", "description", "annotations"}
+        and isinstance(value.get("name"), str)
+        and isinstance(value.get("input_schema"), dict)
+        and (value.get("description") is None or isinstance(value["description"], str))
+        and (value.get("annotations") is None or isinstance(value["annotations"], dict))
+    )
+
+
 def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _Origin:
     """Only structured service records participate. No links or identifiers from text."""
     rid = envelope.get("id")
@@ -353,12 +403,28 @@ def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _O
     references: set[GeneratedFile] = set()
     filenames: dict[str, str] = {}
     texts: list[str] = []
+    catalogue_seen = False
     for item in output:
-        _require(isinstance(item, dict) and _id(item.get("id")) and item["id"] not in seen
-                 and item.get("status") == "completed", "V10_OUTPUT_INVALID")
+        _require(isinstance(item, dict) and _id(item.get("id")) and item["id"] not in seen,
+                 "V10_OUTPUT_INVALID")
         seen.add(item["id"])
         agent = item.get("agent_reference")
         link = item.get("response_id")
+        if item.get("type") == "mcp_list_tools":
+            label = item.get("server_label")
+            pin = op.copy_pin
+            _require(not catalogue_seen and pin is not None and isinstance(label, str)
+                     and hashlib.sha256(label.encode()).hexdigest() == pin.catalogue_label_sha256
+                     and set(item) <= {"type", "id", "server_label", "tools", "agent_reference",
+                                       "response_id", "error"}
+                     and item.get("error") is None and isinstance(item.get("tools"), list)
+                     and all(_catalogue_descriptor(tool) for tool in item["tools"])
+                     and ("agent_reference" not in item or agent == expected)
+                     and ("response_id" not in item or link == rid), "V10_CATALOGUE_INVALID")
+            # Catalogue descriptors are never interpreted as text, file references or actions.
+            catalogue_seen = True
+            continue
+        _require(item.get("status") == "completed", "V10_OUTPUT_INVALID")
         _require((agent is None or agent == expected or agent == partial)
                  and (link is None or link == rid)
                  and (root == expected or (agent == expected and link == rid)),
@@ -421,21 +487,145 @@ def _bearer(access: FoundryAccess) -> FoundryBearer:
     return value
 
 
-def _wire(client: httpx.Client, method: str, url: str, token: FoundryBearer,
-          remaining: Callable[[], float], limit: int, *, body: dict[str, Any] | None = None,
-          binary: bool = False) -> tuple[int, httpx.Headers, bytes]:
+def _content_size(headers: httpx.Headers, metadata_size: int | None, limit: int) -> int:
+    """Decide the exact permitted size from authenticated headers before consuming any body."""
+    encodings = headers.get_list("Content-Encoding")
+    _require(not encodings or (len(encodings) == 1 and encodings[0].lower() == "identity"),
+             "V10_UNSUPPORTED_ENCODING")
+    lengths = headers.get_list("Content-Length")
+    transfers = headers.get_list("Transfer-Encoding")
+    # httpx removes chunk framing; a verified numeric file size still bounds the original bytes.
+    sized_chunked = (metadata_size is not None and not lengths and len(transfers) == 1
+                     and transfers[0].lower() == "chunked")
+    _require((not transfers or sized_chunked) and "Content-Range" not in headers
+             and len(lengths) <= 1, "V10_FILE_FRAMING_INVALID")
+    if not lengths:
+        if metadata_size is None:
+            raise ProviderCallError("V10_FILE_SIZE_INVALID")
+        return metadata_size
+    _require(re.fullmatch(r"[0-9]{1,20}", lengths[0]) is not None, "V10_FILE_SIZE_INVALID")
+    size = int(lengths[0])
+    _require(0 < size <= limit and (metadata_size is None or size == metadata_size),
+             "V10_FILE_SIZE_INVALID")
+    return size
+
+
+def _chunked_content(read: Callable[[int], bytes], expected: int) -> bytes:
+    """Use the existing HTTP/1.1 parser after authenticating the single chunked header."""
+    framing = h11.Connection(h11.CLIENT)
+    framing.receive_data(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")
+    framing.next_event()  # The response head was already received and checked.
+    raw = bytearray()
+    try:
+        while True:
+            event = framing.next_event()
+            if event is h11.NEED_DATA:
+                framing.receive_data(read(65536))
+            elif isinstance(event, h11.Data):
+                _require(len(raw) + len(event.data) <= expected, "V10_FILE_SIZE_INVALID")
+                raw.extend(event.data)
+            elif isinstance(event, h11.EndOfMessage):
+                _require(not any(name in {b"content-length", b"transfer-encoding",
+                                          b"content-encoding", b"content-range"}
+                                 for name, _ in event.headers), "V10_FILE_FRAMING_INVALID")
+                _require(not framing.trailing_data[0] and not read(1), "V10_FILE_FRAMING_INVALID")
+                _require(len(raw) == expected, "V10_INCOMPLETE_BODY")
+                return bytes(raw)
+            else:
+                raise ProviderCallError("V10_INCOMPLETE_BODY")
+    except h11.RemoteProtocolError:
+        raise ProviderCallError("V10_INCOMPLETE_BODY") from None
+
+
+def _https_content(
+    url: str, bearer: FoundryBearer, remaining: Callable[[], float],
+    deadline: float, metadata_size: int | None,
+) -> bytes:
+    """Read one protected file without combining repeated HTTP/1.1 response fields."""
+    target = urlsplit(url)
+    if (target.scheme != "https" or not target.hostname or target.username is not None
+            or target.password is not None or target.query or target.fragment):
+        raise ProviderCallError("V10_FILE_READ_DENIED")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cafile=certifi.where())
+    context.verify_flags |= ssl.VERIFY_X509_STRICT | ssl.VERIFY_X509_PARTIAL_CHAIN
+    context.set_alpn_protocols(["http/1.1"])
+    with closing(HTTPSConnection(target.hostname, target.port, timeout=remaining(),
+                                 context=context)) as connection:
+        connection.connect()
+        channel = connection.sock
+        if channel is None:
+            raise ProviderCallError("V10_FILE_READ_UNAVAILABLE")
+
+        def stop_read() -> None:
+            # Header lines, chunk framing and trailers can each span several socket reads.
+            with suppress(OSError):
+                channel.shutdown(socket.SHUT_RDWR)
+
+        timer = Timer(max(0.0, deadline - time.monotonic()), stop_read)
+        timer.daemon = True
+        timer.start()
+        try:
+            channel.settimeout(remaining())
+            connection.request("GET", target.path, headers={
+                "Authorization": "Bearer " + bearer.token, "Accept": "application/octet-stream",
+                "Accept-Encoding": "identity", "Connection": "close",
+            })
+            channel.settimeout(remaining())
+            # Keep ownership of the live TLS socket even when the response requests close.
+            with HTTPResponse(channel, method="GET") as response:
+                response.begin()
+                remaining()
+                _require(response.status == 200, "V10_FILE_READ_DENIED")
+                _require(not response.headers.defects, "V10_FILE_FRAMING_INVALID")
+                fields = httpx.Headers(response.getheaders(), encoding="iso-8859-1")
+                expected = _content_size(fields, metadata_size, MAX_ARTIFACT_BYTES)
+                def read(max_bytes: int) -> bytes:
+                    channel.settimeout(remaining())
+                    chunk = response.fp.read1(max_bytes)
+                    remaining()
+                    return chunk
+
+                if response.chunked:
+                    return _chunked_content(read, expected)
+                # The single-use connection closes after this response. Read through EOF
+                # so an unencoded file's declared size cannot hide additional bytes.
+                raw = bytearray()
+                while True:
+                    chunk = read(min(65536, expected - len(raw) + 1))
+                    if not chunk:
+                        break
+                    _require(len(raw) + len(chunk) <= expected, "V10_FILE_SIZE_INVALID")
+                    raw.extend(chunk)
+                _require(len(raw) == expected, "V10_INCOMPLETE_BODY")
+                return bytes(raw)
+        finally:
+            timer.cancel()
+
+
+def _wire(
+    client: httpx.Client, method: str, url: str, token: FoundryBearer,
+    remaining: Callable[[], float], limit: int, *, body: dict[str, Any] | None = None,
+    binary: bool = False, metadata_size: int | None = None,
+) -> tuple[int, httpx.Headers, bytes]:
     headers = {"Authorization": "Bearer " + token.token, "Accept-Encoding": "identity",
                "Accept": "application/octet-stream" if binary else "application/json"}
     with client.stream(method, url, headers=headers, json=body, timeout=remaining()) as response:
         remaining()
         if method == "GET":
             _require(response.status_code == 200, "V10_FILE_READ_DENIED")
-        length = response.headers.get("Content-Length")
-        _require(response.headers.get("Content-Encoding", "identity").lower().strip()
-                 in {"", "identity"}, "V10_UNSUPPORTED_ENCODING")
-        if length is not None:
-            _require(re.fullmatch(r"[0-9]{1,20}", length) is not None
-                     and int(length) <= limit, "MODEL_OUTPUT_BUDGET_EXCEEDED")
+        expected: int | None
+        if binary:
+            expected = _content_size(response.headers, metadata_size, limit)
+            limit = expected
+        else:
+            length = response.headers.get("Content-Length")
+            _require(response.headers.get("Content-Encoding", "identity").lower().strip()
+                     in {"", "identity"}, "V10_UNSUPPORTED_ENCODING")
+            if length is not None:
+                _require(re.fullmatch(r"[0-9]{1,20}", length) is not None
+                         and int(length) <= limit, "MODEL_OUTPUT_BUDGET_EXCEEDED")
+            expected = int(length) if length is not None else None
         raw = bytearray()
         # httpx mock transports can return already-buffered identity bytes.
         for chunk in ([response.content] if response.is_stream_consumed else response.iter_raw()):
@@ -443,7 +633,7 @@ def _wire(client: httpx.Client, method: str, url: str, token: FoundryBearer,
             _require(len(raw) + len(chunk) <= limit, "MODEL_OUTPUT_BUDGET_EXCEEDED")
             raw.extend(chunk)
         remaining()
-        _require(bool(raw) and (length is None or int(length) == len(raw)), "V10_INCOMPLETE_BODY")
+        _require(bool(raw) and (expected is None or len(raw) == expected), "V10_INCOMPLETE_BODY")
         return response.status_code, response.headers, bytes(raw)
 
 
@@ -523,10 +713,10 @@ class V10ReportTransport:
         try:
             payload = _object(raw)
             if status == 200 and payload.get("status") == "completed":
-                _origin(op, payload, body["max_output_tokens"])
+                origin = _origin(op, payload, body["max_output_tokens"])
                 self._remaining(deadline, profile, bearer)
                 with self._lock:
-                    self._exchange = _Exchange(op, receipt.id, receipt.digest, deadline,
+                    self._exchange = _Exchange(op, receipt.id, receipt.digest, origin, deadline,
                                                body["max_output_tokens"], access.credential)
                 observed = "completed"
             elif payload.get("status") in ("failed", "incomplete", "queued",
@@ -537,6 +727,18 @@ class V10ReportTransport:
         return NativeReceiveResult("RECEIVED" if 200 <= status < 300 else "HTTP_ERROR",
                                    status, observed, receipt,
                                    response_diagnostic(status, headers, payload))
+
+    def receipt_deadline(self, original: V10Original) -> float | None:
+        """The immutable response receipt and dispatch deadline also bound protected saving."""
+        exchange = self._exchange
+        if (exchange is not None and exchange.operation == self._operation
+                and original.receipt_id == exchange.receipt_id
+                and original.response_digest == exchange.response_digest
+                and original.response_id == exchange.origin.response_id
+                and original.reference == exchange.origin.reference
+                and time.monotonic() < exchange.deadline):
+            return exchange.deadline
+        return None
 
     def read_report(
         self, profile: ProviderProfile, read_access: FoundryAccess, *,
@@ -598,8 +800,9 @@ class V10ReportTransport:
                                        MAX_NATIVE_RESPONSE_BYTES)
                 metadata = _object(raw_file)
                 size, written = metadata.get("bytes"), metadata.get("created_at")
-                if type(size) is not int or not 0 < size <= MAX_ARTIFACT_BYTES:
-                    raise ProviderCallError("V10_FILE_METADATA_INVALID")
+                _require((type(size) is int and 0 < size <= MAX_ARTIFACT_BYTES)
+                         or (op.copy_pin is not None and "bytes" in metadata and size is None),
+                         "V10_FILE_METADATA_INVALID")
                 _require(metadata.get("object") == "container.file"
                          and metadata.get("id") == ref.file_id
                          and metadata.get("container_id") == ref.container_id
@@ -607,11 +810,15 @@ class V10ReportTransport:
                          and metadata.get("path") == "/mnt/data/" + ref.filename
                          and type(written) is int and created <= written <= origin.completed_at,
                          "V10_FILE_METADATA_INVALID")
-                _, _, content = _wire(client, "GET", content_url, bearer, remaining,
-                                      size, binary=True)
-        except httpx.HTTPError:
+                if transport is None:
+                    content = _https_content(
+                        content_url, bearer, remaining, exchange.deadline, size,
+                    )
+                else:
+                    _, _, content = _wire(client, "GET", content_url, bearer, remaining,
+                                          MAX_ARTIFACT_BYTES, binary=True, metadata_size=size)
+        except (httpx.HTTPError, HTTPException, OSError):
             raise ProviderCallError("V10_FILE_READ_UNAVAILABLE") from None
-        _require(len(content) == size, "V10_FILE_SIZE_INVALID")
         digest = hashlib.sha256(content).hexdigest()
         remaining()
         return V10Original(receipt_id, origin.response_id, exchange.response_digest,
