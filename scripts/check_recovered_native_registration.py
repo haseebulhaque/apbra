@@ -3293,3 +3293,502 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         return authorities + ((task, COPY_FIXTURE_PATHS),), faults
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return (), ["APBRA-160 isolated-copy fixture denied: " + str(error)]
+
+# APBRA-85 preserve the frozen invitation after the signed-in Foundry release.
+ORDER_MARKER = b"\n# APBRA-85 preserve the frozen invitation after the signed-in Foundry release.\n"
+ORDER_BASE = "e012351b34b49518319025207fa1a3a53fbf9afb"
+ORDER_PRIOR_HEAD = "8a41a59e2a67e0c78831957eb3a6a4057de6d30f"
+ORDER_FIRST_DRAFT = "6c2a4a41a61137147088c47c0934161fe601e151"
+ORDER_FIRST_TREE = "c766d3d12eef37651977cda928441167ea17cde0"
+ORDER_PRIOR_TREE = "04aaa75165def346b3a97bbf77f4bbaf00e2c959"
+ORDER_PRIOR_CHECKER = "6c3da6bb86a4106e7b3896ac54a800f0db1c573d42f623d8230f29a2810e427b"
+ORDER_CHECKER_SHA = "dd942fa59451b48eb268aaa2bc529ced685f66897dfec0871b4120bbf0563c49"
+ORDER_BRANCH = "agent/APBRA-DEVOPS/APBRA-85-post-foundry-invitation-release"
+ORDER_TASK = "tasks/APBRA-85-post-foundry-invitation-release.json"
+ORDER_TEST = "tests/bootstrap/test_post_foundry_invitation_release.py"
+ORDER_PACKET = frozenset({INVITATION_READBACK_WRAPPER, ORDER_TASK, ORDER_TEST})
+ORDER_DIGESTS = {
+    ORDER_TASK: "22a34e0a798d88f172844d8c7eb889871d0cca5464fdab4e625b5fa125dd9bc5",
+    ORDER_TEST: "ac1d2abdd523e6834f3d1c3a972d1a02871afcaad4f3566ab7b056bb89d8f00b",
+}
+ORDER_SERVER_MODULE_BLOB = "85264581df34b31bf486d70ed917abdf901da6c7"
+ORDER_CLIENT_MODULE_BLOB = "eebfc7f0458c3ce158922ec1d3a1cb37875e6bc4"
+ORDER_COMPOSED = {
+    "apps/api/src/apbra_api/api.py": ORDER_SERVER_MODULE_BLOB,
+    "apps/web/src/api.ts": ORDER_CLIENT_MODULE_BLOB,
+}
+_order_previous_branch = issued_v7_branch
+_order_previous_prefix = copy_fixture_prefix
+_order_previous_sources = _before_copy_fixture_sources
+_order_previous_copy_state = copy_fixture_state
+_order_previous_pager_head = pager_invitation_head
+_order_previous_signedin = _prior_signedin_state_for_pager
+_order_previous_context = invitation_readback_context
+_order_previous_stage = stage_authorities
+
+
+def order_prefix(root):
+    if not safe(root, INVITATION_READBACK_WRAPPER):
+        raise ValueError("Unsafe invitation-order checker")
+    data = (root / INVITATION_READBACK_WRAPPER).read_bytes()
+    if ORDER_MARKER not in data:
+        return None
+    prefix, _, _ = data.partition(ORDER_MARKER)
+    declaration = ('ORDER_CHECKER_SHA = "' + ORDER_CHECKER_SHA + '"').encode()
+    normalized = declaration.replace(ORDER_CHECKER_SHA.encode(), b"0" * 64)
+    if (data.count(ORDER_MARKER) != 1 or data.count(declaration) != 1
+            or hashlib.sha256(prefix).hexdigest() != ORDER_PRIOR_CHECKER
+            or hashlib.sha256(data.replace(declaration, normalized, 1)).hexdigest() != ORDER_CHECKER_SHA):
+        raise ValueError("Invitation-order checker or its PR207 predecessor differs")
+    return prefix
+
+
+def copy_fixture_prefix(root):
+    prefix = historical_fixture_proof(root, "invitation-order-prefix", lambda: order_prefix(root))
+    return _order_previous_prefix(root) if prefix is None else prefix.partition(COPY_FIXTURE_MARKER)[0]
+
+
+def issued_v7_branch(branch):
+    return branch == ORDER_BRANCH or _order_previous_branch(branch)
+
+
+def order_git_inputs(root):
+    # These are the unprojected, pinned readers from the prior release. Only
+    # after they prove the physical checkout do older validators see preimages.
+    import runpy
+    packet = ((INVITATION_READBACK_HELPER, INVITATION_READBACK_HELPER_SHA),
+              (METADATA_SCOPE_HELPER, INVITATION_READBACK_METADATA_SHA))
+    modules = []
+    for name, digest in packet:
+        if not safe(root, name) or hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
+            raise ValueError("Unrecognised predecessor reader: " + name)
+        modules.append(runpy.run_path(root / name))
+    return modules
+
+
+def order_rows(reader, root, metadata, revision, names):
+    if not names:
+        return {}
+    raw = reader["entries"](root, metadata, revision, frozenset(names))
+    return {path.decode(): row for row, path in
+            (entry.split(b"\t", 1) for entry in raw.split(b"\0") if entry)}
+
+
+def order_frozen(root, reader, metadata, base, child, scope):
+    git, ref, delta = metadata["git"], metadata["ref"], metadata["changed"]
+    frozen, original = reader["FROZEN"], reader["FROZEN_PARENT"]
+    parents = reader["parents"]
+    if (ref(root, frozen + "^{tree}") != reader["FROZEN_TREE"]
+            or parents(root, git, frozen) != [original] or parents(root, git, child) != [frozen, base]
+            or git(root, "merge-base", frozen, base).decode().strip() != original
+            or len(scope) != 28 or delta(root, original, frozen) != scope or delta(root, base, child) != scope):
+        raise ValueError("Invitation order requires the original frozen parent, exact refresh and 28-file scope")
+    expected = order_rows(reader, root, metadata, frozen, scope)
+    shared = set(ORDER_COMPOSED)
+    style = pager_style(root, metadata, base)
+    if style not in {PAGER_BEFORE, PAGER_AFTER}:
+        raise ValueError("Unregistered stylesheet prior to invitation")
+    if style == PAGER_AFTER:
+        shared.add(PAGER_CSS)
+        expected[PAGER_CSS] = ("100644 blob " + INVITE_AFTER).encode()
+    if (delta(root, original, base) & scope != shared
+            or set(expected) != scope or any(not row.startswith(b"100644 blob ") for row in expected.values())):
+        raise ValueError("Unexpected overlap with frozen invitation sources")
+    expected.update({path: ("100644 blob " + oid).encode() for path, oid in ORDER_COMPOSED.items()})
+    if order_rows(reader, root, metadata, child, scope) != expected:
+        raise ValueError("Working invitation composition differs from its exact registered modes and bytes")
+
+
+def order_invitation_candidate(root, reader, metadata, main, head, scope):
+    git, ref = metadata["git"], metadata["ref"]
+    attached = git(root, "branch", "--show-current").decode().strip()
+    branch = reader["INVITATION_BRANCH"]
+    if not reader["actual_branch"](root, metadata, branch):
+        raise ValueError("Invitation proposal requires its original branch")
+    if attached:
+        if (attached != branch or os.environ.get("PR_HEAD_SHA") not in (None, "", head)
+                or os.environ.get("GITHUB_BASE_REF") not in (None, "", "main")):
+            raise ValueError("Incorrect attached invitation checkout")
+        child = head
+    else:
+        child = os.environ.get("PR_HEAD_SHA", "")
+        if (not re.fullmatch(r"[0-9a-f]{40}", child) or reader["parents"](root, git, head) != [main, child]
+                or ref(root, head + "^{tree}") != ref(root, child + "^{tree}")):
+            raise ValueError("Incorrect detached invitation checkout")
+    order_frozen(root, reader, metadata, main, child, scope)
+    return child
+
+
+def order_followup(root, reader, metadata, base, child):
+    """Accept the corrective commit only on the retained first public PR208 submission."""
+    git, ref = metadata["git"], metadata["ref"]
+    parents, delta = reader["parents"], metadata["changed"]
+    if parents(root, git, child) != [ORDER_FIRST_DRAFT]:
+        return False
+    return (base == ORDER_BASE and parents(root, git, ORDER_FIRST_DRAFT) == [base]
+            and ref(root, ORDER_FIRST_DRAFT + "^{tree}") == ORDER_FIRST_TREE
+            and delta(root, base, ORDER_FIRST_DRAFT) == ORDER_PACKET
+            and delta(root, ORDER_FIRST_DRAFT, child) == {INVITATION_READBACK_WRAPPER, ORDER_TEST}
+            and delta(root, base, child) == ORDER_PACKET)
+
+
+def order_issuer_candidate(root, reader, metadata, raw, base, head):
+    if docs_checkout_candidate(root, reader, metadata, raw, base, ORDER_BRANCH, ORDER_PACKET):
+        return head
+    git, ref = metadata["git"], metadata["ref"]
+    if not reader["actual_branch"](root, metadata, ORDER_BRANCH):
+        return False
+    attached = git(root, "branch", "--show-current").decode().strip()
+    if attached:
+        if (attached != ORDER_BRANCH or os.environ.get("PR_HEAD_SHA") not in (None, "", head)
+                or os.environ.get("GITHUB_BASE_REF") not in (None, "", "main")):
+            return False
+        child = head
+    else:
+        child = os.environ.get("PR_HEAD_SHA", "")
+        if (not re.fullmatch(r"[0-9a-f]{40}", child) or reader["parents"](root, git, head) != [base, child]
+                or ref(root, head + "^{tree}") != ref(root, child + "^{tree}")):
+            return False
+    return child if order_followup(root, reader, metadata, base, child) else None
+
+
+def order_issuer_release(root, reader, metadata, revision, pair):
+    if metadata["owner_merge"](root, revision, ORDER_BRANCH, ORDER_PACKET):
+        return True
+    if len(pair) != 2:
+        return False
+    base, child = pair
+    git, ref = metadata["git"], metadata["ref"]
+    stamp = git(root, "show", "-s", "--format=%cn <%ce>%n%s", revision).decode().splitlines()
+    return (stamp == ["GitHub <noreply@github.com>", "Merge pull request #208 from haseebulhaque/" + ORDER_BRANCH]
+            and ref(root, revision + "^{tree}") == ref(root, child + "^{tree}")
+            and order_followup(root, reader, metadata, base, child))
+
+
+def order_physical_state(root):
+    if not os.path.lexists(root / ".git"):
+        return None
+    # Older Git fixtures invoke today's validator against trees in which its file
+    # did not exist. Establish their revision before requiring the new wrapper.
+    histories = [subprocess.run(["git", "--no-replace-objects", "-C", str(root), "merge-base",
+                                 "--is-ancestor", ORDER_BASE, revision], stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, timeout=10).returncode
+                 for revision in ("refs/remotes/origin/main", "HEAD")]
+    if all(code != 0 for code in histories):
+        return None
+    prefix = historical_fixture_proof(root, "invitation-order-prefix", lambda: order_prefix(root))
+    if prefix is None:
+        return None
+    reader, metadata = order_git_inputs(root)
+    reader["require_checkout"](root, metadata)
+    git, ref, delta = metadata["git"], metadata["ref"], metadata["changed"]
+    parents, ancestor = reader["parents"], metadata["ancestor"]
+    main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
+    if (parents(root, git, ORDER_BASE) != [COPY_FIXTURE_BASE, ORDER_PRIOR_HEAD]
+            or ref(root, ORDER_BASE + "^{tree}") != ORDER_PRIOR_TREE
+            or not metadata["owner_merge"](root, ORDER_BASE, COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS)
+            or not ancestor(root, ORDER_BASE, main) or not ancestor(root, main, head)):
+        raise ValueError("Invitation order lacks the actual ordinary PR207 anchor")
+    if git(root, "status", "--porcelain", "--untracked-files=all", "-z"):
+        raise ValueError("Invitation-order proof requires a clean working tree")
+    for path, digest in ORDER_DIGESTS.items():
+        if (not safe(root, path) or (root / path).stat().st_mode & 0o111
+                or hashlib.sha256((root / path).read_bytes()).hexdigest() != digest):
+            raise ValueError("Invalid invitation-order governance input: " + path)
+
+    modules, faults = finite_modules(root)
+    invitation = next((module for module in modules if module["KEY"] == "184"), None)
+    if faults or not invitation or len(invitation["G"]) != 9:
+        raise ValueError("Missing original invitation authority")
+    scope = invitation["P"]
+    guarded = (invitation["G"] | scope | ORDER_PACKET | COPY_FIXTURE_PATHS | ISOLATED_COPY_PACKET
+               | ISOLATED_COPY_PRODUCT_PATHS | SIGNEDIN_PACKET | SIGNEDIN_PATHS | PAGER_PATHS
+               | HISTORICAL_FIXTURE_PATHS | V10_REGISTRATION | V10_ISSUANCE_PATHS | V10_RESERVED | reader["SCOPE"])
+    if scope & ISOLATED_COPY_PRODUCT_PATHS or scope & SIGNEDIN_PATHS != set(ORDER_COMPOSED):
+        raise ValueError("Invitation and independent product overlap differs")
+    raw = lambda checkout, name: (checkout / name).read_bytes()
+    issuer = release = prior = child = isolated = pager = None
+    historical = set()
+    for revision in git(root, "rev-list", "--first-parent", "--reverse", ORDER_BASE + ".." + main).decode().split():
+        pair = parents(root, git, revision)
+        base = pair[0]
+        changed = delta(root, base, revision)
+        if changed == ORDER_PACKET and issuer is None and base == ORDER_BASE:
+            if not order_issuer_release(root, reader, metadata, revision, pair):
+                raise ValueError("Invitation-order governance requires its ordinary protected-main merge")
+            issuer = revision
+        elif changed == scope and issuer and release is None and len(pair) == 2:
+            subject = "Merge pull request #185 from haseebulhaque/" + reader["INVITATION_BRANCH"]
+            if (git(root, "show", "-s", "--format=%cn <%ce>%n%s", revision).decode().splitlines()
+                    != ["GitHub <noreply@github.com>", subject]
+                    or ref(root, revision + "^{tree}") != ref(root, pair[1] + "^{tree}")):
+                raise ValueError("Invitation release requires the original ordinary PR185 merge")
+            order_frozen(root, reader, metadata, base, pair[1], scope)
+            prior, release, child = base, revision, pair[1]
+        elif changed == ISOLATED_COPY_PRODUCT_PATHS and isolated is None:
+            if not metadata["owner_merge"](root, revision, ISOLATED_COPY_PRODUCT, ISOLATED_COPY_PRODUCT_PATHS):
+                raise ValueError("Independent isolated-copy changes require their issued ordinary release")
+            isolated = revision
+        elif changed == PAGER_STYLE and pager is None:
+            if (not metadata["owner_merge"](root, revision, PAGER_PRODUCT, PAGER_STYLE)
+                    or pager_style(root, metadata, revision) != (INVITE_AFTER if release else PAGER_AFTER)):
+                raise ValueError("Pagination changes require their exact issued ordinary release")
+            pager = revision
+        elif changed & guarded:
+            raise ValueError("A released invitation or predecessor source changed outside its exact task")
+        if issuer:
+            historical.add(revision)
+
+    selected = candidate = False
+    proposed = delta(root, main, head)
+    if not issuer:
+        guarded_child = order_issuer_candidate(root, reader, metadata, raw, main, head) if main == ORDER_BASE else None
+        if not guarded_child:
+            raise ValueError("Invitation-order governance requires its exact PR207-based proposal")
+        if parents(root, git, guarded_child) == [ORDER_FIRST_DRAFT]:
+            # The original receiver walks every commit between main and HEAD.
+            # Present the pre-PR208 wrapper at this one authenticated intermediate.
+            historical.add(ORDER_FIRST_DRAFT)
+        selected = True
+    elif not metadata["matches_commit"](root, ORDER_PACKET, issuer, raw):
+        raise ValueError("Invitation-order released governance packet differs")
+    if not metadata["matches_commit"](root, ORDER_PACKET, head, raw):
+        raise ValueError("Invitation-order physical packet differs")
+
+    if issuer and proposed == scope and not release:
+        child = order_invitation_candidate(root, reader, metadata, main, head, scope)
+        prior, candidate = main, True
+    elif issuer and proposed & guarded:
+        if (proposed == ISOLATED_COPY_PRODUCT_PATHS and not isolated
+                and docs_checkout_candidate(root, reader, metadata, raw, main,
+                                            ISOLATED_COPY_PRODUCT, ISOLATED_COPY_PRODUCT_PATHS)):
+            pass
+        elif (proposed == PAGER_STYLE and not pager and docs_checkout_candidate(
+                root, reader, metadata, raw, main, PAGER_PRODUCT, PAGER_STYLE)
+                and pager_style(root, metadata, head) == (INVITE_AFTER if release else PAGER_AFTER)):
+            pass
+        else:
+            raise ValueError("Candidate changes protected invitation or predecessor files outside its task")
+    if not selected and not metadata["matches_commit"](root, ORDER_PACKET, main, raw):
+        raise ValueError("Invitation-order governance differs from protected main")
+    if child and (release or candidate):
+        expected = order_rows(reader, root, metadata, child, scope)
+        if pager and release and ancestor(root, release, pager):
+            expected[PAGER_CSS] = ("100644 blob " + INVITE_AFTER).encode()
+        if proposed == PAGER_STYLE and release:
+            expected[PAGER_CSS] = ("100644 blob " + INVITE_AFTER).encode()
+        if (order_rows(reader, root, metadata, head, scope) != expected
+                or not metadata["matches_commit"](root, scope, head, raw)):
+            raise ValueError("Effective invitation source differs from its authenticated Git tree")
+    historical.add(head)
+    if child:
+        historical.add(child)
+    return dict(main=main, head=head, issuer=issuer, release=release, candidate=candidate, selected=selected,
+                prior=prior, child=child, scope=scope, historical=historical, isolated=isolated, pager=pager)
+
+
+def post_foundry_order_state(root):
+    return historical_fixture_proof(root, "post-foundry invitation order", lambda: order_physical_state(root))
+
+
+def _before_copy_fixture_sources(root):
+    reader, metadata, old = _order_previous_sources(root)
+    state = post_foundry_order_state(root)
+    if state is None:
+        return reader, metadata, old
+    wrapper = {INVITATION_READBACK_WRAPPER}
+    prior_bytes = metadata["git"](root, "show", ORDER_BASE + ":" + INVITATION_READBACK_WRAPPER)
+
+    def covered(origin, revision):
+        return origin == root and metadata["ref"](origin, revision) in state["historical"]
+
+    def historical_raw(origin, path):
+        return prior_bytes if origin == root and path in wrapper else old["raw"](origin, path)
+
+    def historical_changed(origin, lower, upper):
+        delta = metadata["changed"](origin, lower, upper)
+        left, right = covered(origin, lower), covered(origin, upper)
+        if left and right:
+            delta -= wrapper
+        elif left or right:
+            before, after = (ORDER_BASE, upper) if left else (lower, ORDER_BASE)
+            delta = (delta - wrapper) | (metadata["changed"](origin, before, after) & wrapper)
+        return delta
+
+    def historical_matches(origin, paths, revision, raw):
+        restored = paths & wrapper if covered(origin, revision) else set()
+        return (metadata["matches_commit"](origin, restored, ORDER_BASE, raw)
+                and metadata["matches_commit"](origin, paths - restored, revision, raw))
+
+    def historical_entries(origin, sources, revision, paths):
+        rows = order_rows(reader, origin, sources, revision, paths)
+        if paths & wrapper and covered(origin, revision):
+            rows.update(order_rows(reader, origin, sources, ORDER_BASE, wrapper))
+        return b"".join(rows[path] + b"\t" + path.encode() + b"\0" for path in sorted(rows))
+
+    def historical_first(origin, sources, lower, upper, paths):
+        interval = origin == root and (lower, upper) == (state["main"], state["head"])
+        if (interval and state["selected"] and ORDER_FIRST_DRAFT in state["historical"]
+                and paths in (HISTORICAL_FIXTURE_PATHS, COPY_FIXTURE_PATHS,
+                              ISOLATED_COPY_PACKET | ISOLATED_COPY_PRODUCT_PATHS)
+                and paths & ORDER_PACKET == wrapper
+                and metadata["changed"](origin, lower, upper) & paths == wrapper):
+            # Both physical steps have already been checked against the exact public
+            # first commit. Their only overlap with these earlier packets is this checker.
+            return None
+        if (state["candidate"] and origin == root and (lower, upper) == (state["main"], state["head"])
+                and paths in (COPY_FIXTURE_PATHS, ISOLATED_COPY_PACKET | ISOLATED_COPY_PRODUCT_PATHS)
+                and not metadata["changed"](origin, lower, upper) & paths):
+            # A non-rewritten PR185 refresh joins current main through its second parent.
+            return None
+        return reader["first_touch"](origin, sources, lower, upper, paths)
+
+    return (dict(reader, entries=historical_entries, first_touch=historical_first),
+            dict(metadata, changed=historical_changed, matches_commit=historical_matches),
+            dict(old, raw=historical_raw))
+
+
+def copy_fixture_state(root):
+    proof = _order_previous_copy_state(root)
+    order = post_foundry_order_state(root)
+    if proof and order and ORDER_FIRST_DRAFT in order["historical"]:
+        # The previous receiver projects the PR207 checker throughout its
+        # successors. Its first-parent walk also sees our verified draft commit.
+        main, head, release, preimages, successors = proof
+        return main, head, release, preimages, successors | {ORDER_FIRST_DRAFT}
+    return proof
+
+
+def pager_invitation_head(root, metadata, reader, base, child, scope, approved_style):
+    proof = post_foundry_order_state(root)
+    if not proof or (base, child, scope) != (proof["prior"], proof["child"], proof["scope"]):
+        return _order_previous_pager_head(root, metadata, reader, base, child, scope, approved_style)
+
+    def historical_entries(origin, source, revision, paths):
+        rows = order_rows(reader, origin, source, revision, paths)
+        if origin == root and revision == child and paths == scope - PAGER_STYLE:
+            rows.update(order_rows(reader, origin, source, reader["FROZEN"], ORDER_COMPOSED))
+        return b"".join(rows[path] + b"\t" + path.encode() + b"\0" for path in sorted(rows))
+
+    def historical_changed(origin, lower, upper):
+        delta = metadata["changed"](origin, lower, upper)
+        if origin == root and (lower, upper) == (base, child) and delta != scope:
+            # Earlier stages can project a synthetic checkout and omit its
+            # equivalent PR child. Keep every unrelated and every real change.
+            possible = COPY_FIXTURE_PATHS | ISOLATED_COPY_PRODUCT_PATHS
+            if not (delta ^ scope) <= possible:
+                raise ValueError("Unregistered source in detached invitation projection")
+            return set(scope)
+        return delta
+
+    return _order_previous_pager_head(root, dict(metadata, changed=historical_changed),
+                                      dict(reader, entries=historical_entries), base, child, scope, approved_style)
+
+
+def _prior_signedin_state_for_pager(root, reader, metadata, raw):
+    proof = post_foundry_order_state(root)
+    if not proof or not proof["child"]:
+        return _order_previous_signedin(root, reader, metadata, raw)
+    before, transition = proof["prior"], proof["release"] or proof["head"]
+
+    def historical_changed(origin, lower, upper):
+        delta = metadata["changed"](origin, lower, upper)
+        if origin == root and (lower, upper) == (before, transition) and delta == proof["scope"]:
+            # This earlier validator checks the signed-in release independently.
+            # The complete later invitation transition has already been proved.
+            return set()
+        return delta
+
+    def historical_entries(origin, source, revision, paths):
+        rows = order_rows(reader, origin, source, revision, paths)
+        if (origin == root and source["ref"](origin, revision) == proof["head"] and paths == SIGNEDIN_PATHS):
+            rows.update(order_rows(reader, origin, source, before, ORDER_COMPOSED))
+        return b"".join(rows[path] + b"\t" + path.encode() + b"\0" for path in sorted(rows))
+
+    return _order_previous_signedin(root, dict(reader, entries=historical_entries),
+                                    dict(metadata, changed=historical_changed), raw)
+
+
+def invitation_readback_context(root):
+    reader, state, metadata, old = _order_previous_context(root)
+    proof = post_foundry_order_state(root)
+    if not proof or not proof["child"]:
+        return reader, state, metadata, old
+    signedin_parent = SIGNEDIN_PRODUCT_PARENT
+
+    def historical(original, paths, previous, protected):
+        earlier = reader["historical_with_invitation"](original, paths, previous, protected)
+        if paths != proof["scope"] or previous != proof["prior"]:
+            return earlier
+
+        def files_match(origin, expected, ref=None):
+            if origin != root or ref not in (None, metadata["MAIN"]):
+                return earlier["files_match"](origin, expected, ref)
+            shared = {name: digest for name, digest in expected.items() if name in ORDER_COMPOSED and name in protected}
+            others = {name: digest for name, digest in expected.items() if name not in shared}
+            return (earlier["files_match"](origin, others, ref)
+                    and original["files_match"](origin, shared, signedin_parent))
+
+        return dict(earlier, files_match=files_match)
+
+    def release_before(origin, source, registered, invitation, raw):
+        if (not proof["release"] or origin != root or registered != state or registered[0] != proof["main"]
+                or invitation.get("P") != proof["scope"] or invitation.get("B") != reader["INVITATION_BRANCH"]):
+            return reader["invitation_release_before"](origin, source, registered, invitation, raw)
+        original = order_git_inputs(root)[0]
+
+        def historical_changed(checkout, lower, upper):
+            delta = source["changed"](checkout, lower, upper)
+            if checkout == root and (lower, upper) == (signedin_parent, ISOLATED_COPY_BASE) and delta == SIGNEDIN_PATHS:
+                return delta - ORDER_COMPOSED.keys()
+            if checkout == root and upper == proof["pager"] and delta == PAGER_STYLE:
+                return set()
+            return delta
+
+        def historical_git(checkout, *args):
+            result = source["git"](checkout, *args)
+            if (checkout == root and len(args) > 3 and args[:2] == ("ls-tree", "-rz")
+                    and args[3:] == ("--", *sorted(proof["scope"]))
+                    and source["ref"](checkout, args[2]) in {proof["release"], proof["main"], proof["head"]}):
+                current = dict(ORDER_COMPOSED)
+                if b"100644 blob " + INVITE_AFTER.encode() + b"\t" + PAGER_CSS.encode() + b"\0" in result:
+                    current[PAGER_CSS] = INVITE_AFTER
+                for name, oid in current.items():
+                    row = ("100644 blob " + oid + "\t" + name + "\0").encode()
+                    frozen = source["git"](checkout, "ls-tree", "-rz", reader["FROZEN"], "--", name)
+                    if result.count(row) != 1 or not frozen:
+                        raise ValueError("Invitation release readback contains an unproved source row")
+                    result = result.replace(row, frozen, 1)
+            return result
+
+        return original["invitation_release_before"](origin, dict(source, git=historical_git, changed=historical_changed),
+                                                     registered, invitation, raw)
+
+    return dict(reader, invitation_release_before=release_before, historical_with_invitation=historical), state, metadata, old
+
+
+@historical_fixture_invocation
+def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    selected = branch == ORDER_BRANCH
+    try:
+        proof = post_foundry_order_state(root)
+        if not proof:
+            if selected:
+                raise ValueError("Invitation-order governance needs a physical, current-main checkout")
+            return _order_previous_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+        task = json.loads((root / ORDER_TASK).read_bytes())
+        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+        sources = json.loads((root / "docs/source-register.json").read_bytes())
+        if (schema_errors(schema, task) or task_errors(task, catalog, sources)
+                or not ready(task) or task["task_id"] != "APBRA-85" or task["branch"] != ORDER_BRANCH
+                or task["base_commit"] != ORDER_BASE or set(task["allowed_paths"]) != ORDER_PACKET):
+            raise ValueError("Issued invitation-order task differs")
+        if selected and (identity != "APBRA-85" or paths != ORDER_PACKET or not proof["selected"]):
+            raise ValueError("Invitation-order correction requires its exact three paths and physical identity")
+        if not selected and paths and paths & {ORDER_TEST, ORDER_TASK}:
+            raise ValueError("Invitation-order task and regression require their issuing branch")
+        authorities, faults = _order_previous_stage(root, catalog, schema_errors, task_errors, identity,
+                                                     None if selected else branch, None if selected else paths)
+        return authorities + ((task, ORDER_PACKET),), faults
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        return (), ["APBRA-85 post-Foundry invitation order denied: " + str(error)]

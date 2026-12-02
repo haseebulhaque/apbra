@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-85",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-85-20261202-POST-FOUNDRY-INVITATION-RELEASE",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Admit the original APBRA-184 invitation branch after the independently released signed-in Foundry integration and its receiver-fixture correction, retaining exact application and historical evidence.",
+  "requirements": [
+    "Haseeb Ul Haque selected the separate three-file correction in APBRA-85 PLAN 11188 for APBRA-184. Preserve the accepted invitation contract, the independently released Foundry scopes and the sole ordinary owner merge process.",
+    "Authenticate the actual three-file governance candidate and ordinary merge. Recognise the exact 28-file invitation only in the original PR185 branch and ordinary owner release, with the frozen first parent and its actual updated main as second parent.",
+    "Preserve the original invitation, signed-in Foundry, pagination, seven-file isolated-copy and historical browser scope checks. Check complete file modes and bytes before supplying historical preimages. Reject an altered input, unissued scope, false branch, unrelated entry or unverified release."
+  ],
+  "adrs": [
+    "ADR-041",
+    "ADR-048",
+    "ADR-051",
+    "The accepted APBRA-184 native invitation contract in Confluence 19398659 version 1 and the retained Git decision remain controlling."
+  ],
+  "architecture_refs": [
+    "14.01",
+    "14.07",
+    "22.05",
+    "22.06",
+    "APBRA-184 original invitation registration and PR194 release readback; APBRA-160 PR205, PR206 and PR207."
+  ],
+  "allowed_paths": [
+    "scripts/check_recovered_native_registration.py",
+    "tasks/APBRA-85-post-foundry-invitation-release.json",
+    "tests/bootstrap/test_post_foundry_invitation_release.py"
+  ],
+  "restricted_paths": [
+    "apps/**",
+    ".github/**",
+    "docs/**",
+    "agents/**",
+    "contracts/**",
+    "infra/**",
+    "workers/**",
+    "packages/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "The ordinary PR207 base, the authentic governance issuance, the frozen invitation branch and the actual scope of each separately issued sibling are verified before effective authority is granted.",
+    "Direct and detached invitation checkouts and the ordinary invitation release preserve the 26 original application entries and the two exact integrated entries, subject only to the already-registered stylesheet transition.",
+    "Historical browser origin and effective application bytes are proved independently. Missing, edited, reordered, mixed, stale or reverted protected changes fail closed; the earlier release orders and original tests still execute."
+  ],
+  "verification_required": [
+    "Run CI policy, canonical governance, every original and new bootstrap regression, and pinned Linux x64 secret scanning over fetched history.",
+    "Rehearse the source branch, GitHub-style checkout, ordinary issuer/feature merges, alternative order of the isolated seven-file product and negative source/ancestry fixtures in isolated Git snapshots.",
+    "Obtain separate review on actual base/head and all required hosted jobs. Record exact results before requesting the owner's ordinary merge decision."
+  ],
+  "out_of_scope": [
+    "Application, test-fixture or API behavior changes",
+    "Foundry routing, invocation, cost, access, deployments or runtime changes",
+    "Invitation implementation changes, existing previews or data",
+    "Native GitHub protection changes, direct main writes, auto-merge or history rewrite"
+  ],
+  "escalate_when": [
+    "Unaccounted-for source changes or missing release evidence.",
+    "A change outside the three selected paths is necessary.",
+    "Independent review or required hosted checks fail or cannot run."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex through GitHub haseebulhaque (30074430), APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "e012351b34b49518319025207fa1a3a53fbf9afb",
+  "branch": "agent/APBRA-DEVOPS/APBRA-85-post-foundry-invitation-release",
+  "source_ids": [
+    "engineering-structure",
+    "task-contract",
+    "jira-workflow",
+    "solo-owner-policy"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "MVP 0.1 - Capstone",
+  "dependencies": [
+    "APBRA-85 PLAN 11188 and APBRA-184 delivery intent.",
+    "Actual protected-main merges of the original invitation registration, PR194 and the PR205\u2013PR207 Foundry stages.",
+    "The ordinary invitation application merge and all future owner approvals remain distinct."
+  ]
+}
