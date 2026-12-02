@@ -483,11 +483,11 @@ def run_receiver(
 
                 v10_grant = v10_peer.receive_grant(nonce)
                 case = v10_grant.case
+                pin = case.copy_pin
                 require((case.settings_id, case.settings_digest, case.profile_sha256) ==
                         (initial.id, initial.digest, json_digest(profile.model_dump(mode="json")))
-                        and profile.endpoint == (case.project_url + "/agents/" + case.agent_name
-                                                 + "/endpoint/protocols/openai/responses")
-                        and profile.agent_version in {None, "10"} and unchanged())
+                        and pin is not None and pin.matches_profile(profile) and unchanged())
+                v10_peer.acknowledge_copy()
                 channel.write(b"V10_DEMO_GRANT_ACCEPTED\n")
             catalogue_account = None
             if catalogue_plan is not None:
@@ -589,7 +589,8 @@ def run_receiver(
                     provider = FoundryTokenCredentialProvider(
                         company_id=plan.company_id, profile=profile, token_credential=token,
                         enabled=demo_current, knowledge_binding=grant.case.knowledge_binding,
-                        knowledge_scope=grant.case.knowledge_scope, agent_version="10",
+                        knowledge_scope=grant.case.knowledge_scope,
+                        agent_version=grant.case.agent_version,
                         qualification="LIVE_METADATA_VERIFIED",
                     )
                     return provider.resolve(plan.company_id, profile)

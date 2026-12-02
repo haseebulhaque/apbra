@@ -21,11 +21,18 @@ from uuid import UUID, uuid4
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from .foundry_artifacts import GeneratedFile
 from .foundry_memory_handoff import MAX_FRAME, Channel, HandoffPlan, exact, pairs, require
-from .foundry_v10_report_transport import V10Operation, V10Original, V10ReportTransport
+from .foundry_v10_report_transport import V10CopyPin, V10Operation, V10Original, V10ReportTransport
 from .model_provider import FoundryAccess, ProviderCallError, ProviderProfile, ProviderRequest
 from .native_contracts import digest
 from .native_response_archive import NativeResponseArchive
@@ -59,6 +66,27 @@ class V10DemoCase(_Private):
     knowledge_binding: str
     knowledge_scope: Literal["SHARED_STANDARDS", "TENANT_PRIVATE"]
     profile_sha256: Digest
+    copy_pin: V10CopyPin | None = None
+
+    @model_validator(mode="after")
+    def pinned_route(self) -> V10DemoCase:
+        if self.copy_pin is not None and (self.project_url, self.agent_name) != (
+            self.copy_pin.project_url, self.copy_pin.agent_name,
+        ):
+            raise ValueError("The admitted case does not match the isolated copy")
+        return self
+
+    @model_serializer(mode="wrap")
+    def serialize_case(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        result: dict[str, Any] = handler(self)
+        if self.copy_pin is None:
+            # Preserve the historical grant encoding for the original offline fixtures.
+            result.pop("copy_pin", None)
+        return result
+
+    @property
+    def agent_version(self) -> str:
+        return self.copy_pin.agent_version if self.copy_pin is not None else "10"
 
 
 class V10DemoGrant(_Private):
@@ -74,7 +102,7 @@ class V10DemoGrant(_Private):
     ceiling_aud: Amount
     analysis_reserve_aud: Amount
     report_reserve_aud: Amount
-    # Actual host evidence covers identity/permissions, v10 default instructions,
+    # Actual host evidence covers identity/permissions, the qualified saved definition,
     # knowledge and unseeded auto interpreter, and all-in metering for each action.
     runtime_evidence_sha256: Digest
     rights_evidence_sha256: Digest
@@ -134,13 +162,14 @@ class V10DemoReceiver:
         if (
             not self._grant.current()
             or transport is None
-            and self.case.source_digest != DEMO_SOURCE_SHA256
+            and (self.case.source_digest != DEMO_SOURCE_SHA256 or self.case.copy_pin is None)
             or dispatch_access.credential == read_access.credential
             or transport is not None
             and type(transport) is not httpx.MockTransport
         ):
             raise _denied()
         mode = "LIVE_METADATA_VERIFIED" if transport is None else "OFFLINE_FIXTURE"
+        pin = self.case.copy_pin
         for access in (dispatch_access, read_access):
             if (
                 access.company_id,
@@ -150,11 +179,11 @@ class V10DemoReceiver:
                 access.qualification,
             ) != (
                 self.case.company_id,
-                "10",
+                self.case.agent_version,
                 self.case.knowledge_binding,
                 self.case.knowledge_scope,
                 mode,
-            ):
+            ) or pin is not None and access.configuration_id != pin.configuration_id:
                 raise _denied()
         self._dispatch, self._read = dispatch_access, read_access
         self._transport = transport
@@ -222,6 +251,7 @@ class V10DemoReceiver:
                 operation.agent_name,
                 operation.knowledge_binding,
                 operation.knowledge_scope,
+                operation.copy_pin,
             )
             == (
                 case.company_id,
@@ -235,6 +265,7 @@ class V10DemoReceiver:
                 case.agent_name,
                 case.knowledge_binding,
                 case.knowledge_scope,
+                case.copy_pin,
             )
             and re.fullmatch(r"[a-f0-9]{64}", operation.context_sha256) is not None
         )
@@ -355,14 +386,27 @@ class V10DemoQuestion(_Private):
     context_version: int = Field(strict=True, ge=1)
     context_sha256: Digest
     operation_sha256: Digest
+    copy_pin_sha256: Digest | None = None
     response_id: str | None = None
     container_id: str | None = None
     file_id: str | None = None
     filename: str | None = None
 
+    @model_serializer(mode="wrap")
+    def serialize_question(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        result: dict[str, Any] = handler(self)
+        if self.copy_pin_sha256 is None:
+            result.pop("copy_pin_sha256", None)
+        return result
+
 
 def _bytes(value: object) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _copy_ack(lease: str, pin: V10CopyPin) -> bytes:
+    acknowledgement = digest({"lease": lease, "copy_pin_sha256": pin.sha256})
+    return b"V10_COPY_ACCEPTED " + acknowledgement.encode("ascii") + b"\n"
 
 
 def _send(channel: Channel, value: object) -> None:
@@ -416,7 +460,11 @@ class V10DemoHost:
         )
         payload = {"mode": "SIGNED_IN_V10", "nonce": nonce, "grant": grant.model_dump(mode="json")}
         _send(channel, self._sign(payload))
-        return hashlib.sha256(_bytes(payload)).hexdigest()
+        lease = hashlib.sha256(_bytes(payload)).hexdigest()
+        if grant.case.copy_pin is not None:
+            expected = _copy_ack(lease, grant.case.copy_pin)
+            require(exact(channel, len(expected), grant.expires) == expected)
+        return lease
 
     def serve_proofs(self, channel: Channel, grant: V10DemoGrant, lease: str) -> None:
         seen: dict[Purpose, tuple[UUID, str]] = {}
@@ -424,7 +472,11 @@ class V10DemoHost:
             if channel.connected(0.25):
                 continue
             q = V10DemoQuestion.model_validate(_get(channel, grant.expires))
-            require(q.lease == lease and q.case_id == grant.case.case_id)
+            pin = grant.case.copy_pin
+            require(
+                q.lease == lease and q.case_id == grant.case.case_id
+                and q.copy_pin_sha256 == (pin.sha256 if pin is not None else None)
+            )
             key = (q.operation_id, q.operation_sha256)
             file = (q.response_id, q.container_id, q.file_id, q.filename)
             if q.action == "STAGE":
@@ -484,6 +536,15 @@ class V10PrivatePeer:
         self.grant = grant
         return grant
 
+    def acknowledge_copy(self) -> None:
+        grant, lease = self.grant, self._lease
+        require(grant is not None and lease is not None)
+        assert grant is not None and lease is not None
+        pin = grant.case.copy_pin
+        require(pin is not None and grant.current())
+        assert pin is not None
+        self.channel.write(_copy_ack(lease, pin))
+
     def connected(self, timeout: float) -> bool:
         with self._lock:
             return not self._revoked.is_set() and self.channel.connected(timeout)
@@ -494,9 +555,17 @@ class V10PrivatePeer:
         grant = self.grant
         if self._revoked.is_set() or self._lease is None or grant is None or not grant.current():
             return False
+        pin = op.copy_pin
+        if pin != grant.case.copy_pin:
+            return False
+        operation = asdict(op)
+        if pin is None:
+            operation.pop("copy_pin")
+        else:
+            operation["copy_pin"] = pin.model_dump(mode="json")
         op_digest = hashlib.sha256(
             json.dumps(
-                asdict(op), sort_keys=True, separators=(",", ":"), default=str, allow_nan=False
+                operation, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False
             ).encode()
         ).hexdigest()
         question = V10DemoQuestion(
@@ -509,6 +578,7 @@ class V10PrivatePeer:
             context_version=op.scope.context_version,
             context_sha256=op.context_sha256,
             operation_sha256=op_digest,
+            copy_pin_sha256=pin.sha256 if pin is not None else None,
             response_id=response_id,
             container_id=file.container_id if file else None,
             file_id=file.file_id if file else None,

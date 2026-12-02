@@ -13,8 +13,9 @@ from uuid import uuid4
 import httpx
 import pytest
 from cryptography.exceptions import InvalidSignature
+from pydantic import ValidationError
 from test_foundry_memory_handoff import NONCE, Pipe, account_frame, frame
-from test_foundry_v10_report_transport import FILE, REPORT_BYTES, Scenario
+from test_foundry_v10_report_transport import FILE, ISOLATED_COPY, REPORT_BYTES, Scenario
 
 from apbra_api import foundry_memory_handoff as memory
 from apbra_api.foundry_browser_handoff import run_handoff
@@ -25,7 +26,9 @@ from apbra_api.foundry_v10_demo_receiver import (
     V10DemoReceiver,
     V10PrivatePeer,
 )
+from apbra_api.foundry_v10_report_transport import V10CopyPin
 from apbra_api.model_provider import ProviderCallError
+from apbra_api.native_contracts import digest
 
 
 def grant_for(case, *, deadline=None, tenant=None, client=None):
@@ -68,6 +71,7 @@ def bind(scenario):
         goal=op.goal,
         knowledge_binding=op.knowledge_binding,
         knowledge_scope=op.knowledge_scope,
+        copy_pin=op.copy_pin,
     )
     identity = {
         k: getattr(case, k)
@@ -87,8 +91,9 @@ def receiver(s, grant, **kwargs):
 
 
 @pytest.mark.parametrize("purpose", ["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"])
-def test_explicit_receiver_uses_real_transport_and_distinct_private_stages(tmp_path, purpose):
-    s = Scenario(tmp_path, purpose)
+@pytest.mark.parametrize("pin", [None, ISOLATED_COPY], ids=["saved-v10", "isolated-copy"])
+def test_explicit_receiver_uses_real_transport_and_distinct_private_stages(tmp_path, purpose, pin):
+    s = Scenario(tmp_path, purpose, pin=pin)
     grant, identity = bind(s)
     stage = Mock(return_value=True)
     origin = Mock(return_value=True)
@@ -170,6 +175,38 @@ def test_exact_case_identity_and_lease_readiness_precede_dispatch(tmp_path):
     with pytest.raises(memory.HandoffError):
         V10DemoHost(Mock(), Mock(), Mock()).send_grant(Pipe(b""), NONCE, foreign)
     assert not s.requests and not s.send_bearer.called
+
+
+@pytest.mark.parametrize("change", [
+    {"definition_sha256": "8" * 64}, {"agent_version": ".."}, {"agent_version": 1},
+    {"project_url": "https://user@isolated.services.ai.azure.com/api/projects/copy"},
+    {"project_url": "https://[invalid/api/projects/copy"},
+])
+def test_copy_pin_rejects_unverified_definition_or_target(change):
+    with pytest.raises(ValidationError):
+        V10CopyPin.model_validate(ISOLATED_COPY.model_dump() | change)
+
+
+def test_receiver_binds_copy_to_the_grant_and_both_access_capabilities(tmp_path):
+    s = Scenario(tmp_path, pin=ISOLATED_COPY)
+    grant, identity = bind(s)
+    r = receiver(s, grant)
+    assert r.permits(s.operation, **identity)
+    other_definition = V10CopyPin.model_validate(ISOLATED_COPY.model_dump() | {
+        "source_definition_sha256": "8" * 64, "definition_sha256": "8" * 64,
+    })
+    for wrong in (None, other_definition, ISOLATED_COPY.model_copy(update={"agent_version": "2"})):
+        assert not r.permits(replace(s.operation, copy_pin=wrong), **identity)
+    for dispatch, read in (
+        (replace(s.send_access, agent_version="10"), s.read_access),
+        (s.send_access, replace(s.read_access, configuration_id=other_definition.configuration_id)),
+    ):
+        with pytest.raises(ProviderCallError):
+            V10DemoReceiver(
+                grant, dispatch, read, host_current=Mock(), authorize_stage=Mock(),
+                exclusive_writer=Mock(), transport=s.service,
+            )
+    assert not s.requests and not s.send_bearer.called and not s.read_bearer.called
 
 
 def test_parallel_exchanges_can_only_spend_one_slot_and_uncertain_claim_sticks(tmp_path):
@@ -273,11 +310,30 @@ def test_handoff_rejects_mixed_or_unmatched_peer_before_authentication(tmp_path)
     assert not host.preflight.called and not constructor.called
 
 
+def copy_acknowledgement(grant):
+    pin = grant.case.copy_pin
+    assert pin is not None
+    lease = digest({
+        "mode": "SIGNED_IN_V10", "nonce": NONCE, "grant": grant.model_dump(mode="json"),
+    })
+    ack = digest({"lease": lease, "copy_pin_sha256": pin.sha256})
+    return b"V10_COPY_ACCEPTED " + ack.encode("ascii") + b"\n"
+
+
+def test_old_or_wrong_copy_ack_is_rejected(tmp_path):
+    s = Scenario(tmp_path, pin=ISOLATED_COPY)
+    grant, _ = bind(s)
+    host = V10DemoHost(Mock(), Mock(), Mock())
+    for response in (b"V10_DEMO_GRANT_ACCEPTED\n", b"V10_COPY_ACCEPTED " + b"9" * 64 + b"\n"):
+        with pytest.raises(memory.HandoffError):
+            host.send_grant(Pipe(response), NONCE, grant)
+
+
 def test_owned_browser_and_pid1_compose_only_case_bound_capabilities(tmp_path, monkeypatch):
     from test_foundry_browser_handoff import Browser
     from test_foundry_browser_metadata import CLIENT, TENANT, setup, terminal
 
-    s = Scenario(tmp_path)
+    s = Scenario(tmp_path, pin=ISOLATED_COPY)
     base, identity = bind(s)
     grant = grant_for(base.case, tenant=TENANT, client=CLIENT)
     plan = memory.HandoffPlan(grant.case.company_id, TENANT, CLIENT, grant.expires)
@@ -289,7 +345,8 @@ def test_owned_browser_and_pid1_compose_only_case_bound_capabilities(tmp_path, m
     challenge = dict(memory.handoff_challenge(NONCE), v10_public_verifier=host.verification_key)
     peer = Pipe(
         json.dumps(challenge).encode()
-        + b"\nV10_DEMO_GRANT_ACCEPTED\nACCOUNT_ACCEPTED\n"
+        + b"\n" + copy_acknowledgement(grant)
+        + b"V10_DEMO_GRANT_ACCEPTED\nACCOUNT_ACCEPTED\n"
         + b"HANDOFF_READY_INVOCATION_GATED\n"
     )
     peer.v10_public_verifier = host.verification_key
@@ -349,10 +406,12 @@ def test_owned_browser_and_pid1_compose_only_case_bound_capabilities(tmp_path, m
         nonce_factory=lambda: NONCE,
         v10_public_verifier=host.verification_key,
     )
-    assert channel.closed and b"V10_DEMO_GRANT_ACCEPTED\n" in channel.output
+    assert channel.closed
+    assert copy_acknowledgement(grant) + b"V10_DEMO_GRANT_ACCEPTED\n" in channel.output
     assert captured and not captured[0].permits(s.operation, **identity)
     for altered in (
         transcript.replace(b"synthetic.account", b"synthetic.changed", 1),
+        transcript.replace(grant.case.copy_pin.definition_sha256.encode(), b"9" * 64, 1),
         memory.HELLO + account_frame(plan) + frame(plan),
     ):
         with pytest.raises(memory.HandoffError):
@@ -367,18 +426,19 @@ def test_owned_browser_and_pid1_compose_only_case_bound_capabilities(tmp_path, m
             )
 
 
-def test_live_grant_needs_fresh_signed_independent_evidence_each_time(tmp_path):
+@pytest.mark.parametrize("pin", [None, ISOLATED_COPY], ids=["saved-v10", "isolated-copy"])
+def test_live_grant_needs_fresh_signed_independent_evidence_each_time(tmp_path, pin):
     import io
 
     from apbra_api.foundry_v10_demo_receiver import V10DemoQuestion
 
-    s = Scenario(tmp_path)
+    s = Scenario(tmp_path, pin=pin)
     grant, _ = bind(s)
     plan = memory.HandoffPlan(
         grant.case.company_id, grant.tenant_id, grant.client_id, grant.expires
     )
     host = V10DemoHost(lambda: None, lambda account, sdk: grant, lambda g, q: "f" * 64)
-    outgoing = Pipe(b"")
+    outgoing = Pipe(copy_acknowledgement(grant) if pin is not None else b"")
     lease = host.send_grant(outgoing, NONCE, grant)
 
     class Loop(Pipe):
@@ -426,6 +486,9 @@ def test_live_grant_needs_fresh_signed_independent_evidence_each_time(tmp_path):
         return b"".join(result)
 
     stage, writer = channel.questions[:2]
+    assert {q.copy_pin_sha256 for q in (stage, writer)} == {pin.sha256 if pin is not None else None}
+    if pin is not None:
+        assert not peer.authorize_stage(replace(s.operation, copy_pin=None))
     incoming = HostRequests(frames([stage, writer]))
     with pytest.raises(EndOfTest):
         host.serve_proofs(incoming, grant, lease)
@@ -434,6 +497,7 @@ def test_live_grant_needs_fresh_signed_independent_evidence_each_time(tmp_path):
         [writer],
         [stage, stage],
         [stage, writer.model_copy(update={"operation_id": uuid4()})],
+        [stage, writer.model_copy(update={"copy_pin_sha256": "9" * 64})],
     ):
         with pytest.raises(memory.HandoffError):
             host.serve_proofs(HostRequests(frames(pair)), grant, lease)
