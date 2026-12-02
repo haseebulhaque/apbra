@@ -1,16 +1,28 @@
 """Exercise the saved-version transport using synthetic HTTP and the released private archive."""
 
 import hashlib
+import io
 import json
+import socket
+import ssl
 import time
 from copy import deepcopy
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from threading import Event, Thread
 from unittest.mock import Mock
 from uuid import uuid4
 
 import httpx
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+from pydantic import BaseModel
 
+from apbra_api import foundry_v10_report_transport as native_transport
+from apbra_api.artifacts import ArtifactError, LocalArtifactStore, read_verified_artifact
 from apbra_api.evidence import LocalEvidenceStore, parse_evidence
 from apbra_api.foundry_artifacts import GeneratedFile
 from apbra_api.foundry_v10_report_transport import (
@@ -936,3 +948,629 @@ def test_supporting_image_citation_selects_only_the_intended_package(tmp_path):
         FILE_URL,
         FILE_URL + "/content",
     ]
+
+
+CATALOGUE_LABEL = "synthetic_saved_server"
+SAVED_DEFINITION = {"tools": [
+    {"type": "code_interpreter", "container": {"type": "auto"}},
+    {"type": "mcp", "server_label": CATALOGUE_LABEL},
+]}
+CATALOGUE_PIN = V10CopyPin.model_validate({
+    **ISOLATED_COPY.model_dump(),
+    "source_definition_sha256": digest(SAVED_DEFINITION),
+    "definition_sha256": digest(SAVED_DEFINITION),
+}).admit_catalogue(SAVED_DEFINITION, deepcopy(SAVED_DEFINITION))
+
+
+def catalogue_item(run):
+    return {"type": "mcp_list_tools", "id": "catalogue_test",
+            "server_label": CATALOGUE_LABEL, "tools": [
+                {"name": "synthetic_description", "input_schema": {"type": "object"}},
+            ], "agent_reference": run.response["agent_reference"].copy(),
+            "response_id": run.response["id"]}
+
+
+def test_catalogue_pin_preserves_legacy_nested_bytes_and_binds_label():
+    class Outer(BaseModel):
+        pin: V10CopyPin
+
+    old_fields = {
+        "project_url": "https://isolated.services.ai.azure.com/api/projects/copy",
+        "agent_name": "synthetic-isolated-agent", "agent_version": "1",
+        "source_definition_sha256": "4" * 64, "definition_sha256": "4" * 64,
+    }
+    assert json.loads(Outer(pin=ISOLATED_COPY).model_dump_json()) == {"pin": old_fields}
+    assert ISOLATED_COPY.sha256 == digest(old_fields)
+    label_digest = hashlib.sha256(CATALOGUE_LABEL.encode()).hexdigest()
+    assert CATALOGUE_PIN.catalogue_label_sha256 == label_digest
+    encoded = Outer(pin=CATALOGUE_PIN).model_dump_json()
+    assert Outer.model_validate_json(encoded).pin == CATALOGUE_PIN
+    assert CATALOGUE_PIN.sha256 != digest(
+        CATALOGUE_PIN.model_dump(exclude={"catalogue_label_sha256"})
+    )
+
+
+@pytest.mark.parametrize("fault", ["changed_source", "changed_copy", "missing", "blank",
+                                   "duplicate", "malformed"])
+def test_catalogue_admission_requires_both_pinned_saved_definitions(fault):
+    source, copied = deepcopy(SAVED_DEFINITION), deepcopy(SAVED_DEFINITION)
+    if fault == "changed_source":
+        source["instructions"] = "changed"
+    elif fault == "changed_copy":
+        copied["instructions"] = "changed"
+    elif fault == "missing":
+        copied["tools"].pop()
+    elif fault == "blank":
+        copied["tools"][-1]["server_label"] = " "
+    elif fault == "duplicate":
+        copied["tools"].append(deepcopy(copied["tools"][-1]))
+    else:
+        copied["tools"] = [None]
+    if fault in {"changed_source", "changed_copy"}:
+        pin = CATALOGUE_PIN
+    else:
+        source = deepcopy(copied)
+        pin = ISOLATED_COPY.model_copy(update={
+            "source_definition_sha256": digest(source), "definition_sha256": digest(copied),
+        })
+    with pytest.raises(ProviderCallError):
+        pin.admit_catalogue(source, copied)
+
+
+@pytest.mark.parametrize("purpose", ["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"])
+def test_observed_statusless_catalogue_and_omitted_store_do_not_authorise_operations(
+    tmp_path, purpose,
+):
+    run = Scenario(tmp_path, purpose, pin=CATALOGUE_PIN)
+    run.response.pop("store")
+    item = catalogue_item(run)
+    item["tools"].extend([
+        {"name": "documented_options", "input_schema": {"properties": {"command": {}}},
+         "description": "metadata", "annotations": {"external_field": {"value": "opaque"}}},
+        {"name": "nullable_options", "input_schema": {}, "description": None, "annotations": None},
+    ])
+    choice = "none" if purpose == "REQUIREMENT_ANALYSIS" else {"type": "code_interpreter"}
+    run.response["tool_choice"] = choice
+    run.response["output"].insert(0, item)
+    result = run.send()
+    assert result.provider_status == "completed"
+    assert run.archive.read(result.receipt.id) == run.original()
+    body = json.loads(run.requests[0].content)
+    assert body["store"] is False and body["tool_choice"] == choice and "tools" not in body
+    if purpose == "FULL_REPORT_ARTIFACT":
+        assert run.read(result.receipt.id).content == REPORT_BYTES
+    else:
+        with pytest.raises(ProviderCallError):
+            run.read(result.receipt.id)
+        assert len(run.requests) == 1
+
+
+@pytest.mark.parametrize("descriptor", [
+    {}, {"input_schema": {}}, {"name": "test"}, {"name": 1, "input_schema": {}},
+    {"name": "test", "input_schema": []}, {"name": "test", "input_schema": {}, "description": 1},
+    {"name": "test", "input_schema": {}, "annotations": []},
+    {"name": "test", "input_schema": {}, "arguments": {}},
+    {"name": "test", "input_schema": {}, "output": "result"},
+    {"name": "test", "input_schema": {}, "approval_request_id": "another"},
+    {"name": "test", "input_schema": {}, "type": "mcp_call"},
+])
+def test_malformed_catalogue_descriptor_rejects_entire_response(tmp_path, descriptor):
+    run = Scenario(tmp_path, pin=CATALOGUE_PIN)
+    item = catalogue_item(run)
+    item["tools"].append(descriptor)
+    run.response["output"].insert(0, item)
+    result = run.send()
+    assert result.provider_status == "UNKNOWN"
+    assert run.archive.read(result.receipt.id) == run.original()
+    with pytest.raises(ProviderCallError):
+        run.read(result.receipt.id)
+    assert len(run.requests) == 1 and run.read_bearer.call_count == 0
+
+
+@pytest.mark.parametrize("fault", [
+    "unpinned_copy", "shared_version", "wrong_label", "missing_label", "duplicate_catalogue",
+    "duplicate_id", "missing_id", "missing_tools", "invalid_tool", "wrong_version",
+    "wrong_response", "null_response", "error", "status", "arguments", "unknown",
+    "mcp_call", "mcp_approval_request", "mcp_approval_response", "no_substantive_version",
+    "catalogue_only", "citation_in_descriptor", "continuation",
+])
+@pytest.mark.parametrize("purpose", ["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"])
+def test_unbound_catalogue_or_invocation_cannot_qualify_output(tmp_path, purpose, fault):
+    pin = {"unpinned_copy": ISOLATED_COPY, "shared_version": None}.get(fault, CATALOGUE_PIN)
+    run = Scenario(tmp_path, purpose, pin=pin)
+    output = run.response["output"]
+    item = catalogue_item(run)
+    output.insert(0, item)
+    if fault == "duplicate_catalogue":
+        output.append(dict(item, id="other_catalogue"))
+    elif fault == "duplicate_id":
+        item["id"] = output[1]["id"]
+    elif fault == "no_substantive_version":
+        run.response["agent_reference"] = None
+    elif fault == "catalogue_only":
+        del output[1:]
+    elif fault == "citation_in_descriptor":
+        item["tools"] = deepcopy(output[1:])
+        del output[1:]
+    elif fault in {"missing_label", "missing_id", "missing_tools"}:
+        item.pop({"missing_label": "server_label", "missing_id": "id", "missing_tools": "tools"
+                  }[fault])
+    elif fault == "continuation":
+        run.response["previous_response_id"] = "other_response"
+    else:
+        fields = {
+            "wrong_label": {"server_label": CATALOGUE_LABEL.upper()},
+            "invalid_tool": {"tools": ["string"]},
+            "wrong_version": {"agent_reference": dict(item["agent_reference"], version="wrong")},
+            "wrong_response": {"response_id": "other_response"},
+            "null_response": {"response_id": None}, "error": {"error": "failed"},
+            "status": {"status": None}, "arguments": {"arguments": "{}"},
+            "unknown": {"future": True},
+        }
+        if fault.startswith("mcp_"):
+            item.update(type=fault, status="completed")
+        else:
+            item.update(fields.get(fault, {}))
+    result = run.send()
+    assert result.provider_status == "UNKNOWN"
+    assert run.archive.read(result.receipt.id) == run.original()
+    with pytest.raises(ProviderCallError):
+        run.read(result.receipt.id)
+    with pytest.raises(ProviderCallError):
+        run.send()
+    assert len(run.requests) == 1 and run.read_bearer.call_count == 0
+
+
+class CountedStream(httpx.SyncByteStream):
+    def __init__(self, chunks):
+        self.chunks = chunks
+        self.entered = 0
+        self.yielded = 0
+
+    def __iter__(self):
+        self.entered += 1
+        for chunk in self.chunks:
+            self.yielded += 1
+            yield chunk
+
+
+def content_transport(run, stream, headers, *, status=200, on_headers=lambda: None):
+    def handle(request):
+        if request.url.path.endswith("/content"):
+            assert request.method == "GET" and request.headers["accept-encoding"] == "identity"
+            assert request.headers["Authorization"] == "Bearer synthetic-read"
+            assert str(request.url).startswith(run.operation.project_url + "/openai/v1/containers/")
+            run.requests.append(request)
+            on_headers()
+            return httpx.Response(status, headers=headers, stream=stream)
+        return run.handle(request)
+    return httpx.MockTransport(handle)
+
+
+@pytest.mark.parametrize("metadata_size,headers", [
+    (None, [("Content-Length", "7900")]),
+    (7900, [("Content-Length", "7900"), ("Content-Encoding", "identity")]),
+    (7900, []),
+    (7900, [("Transfer-Encoding", "chunked")]),
+])
+def test_same_receipt_one_content_get_delivers_exact_original(tmp_path, metadata_size, headers):
+    original = b"synthetic" * 877 + b"1234567"
+    assert len(original) == 7900
+    run = Scenario(tmp_path, pin=CATALOGUE_PIN)
+    run.response.pop("store")
+    run.response["output"].insert(0, catalogue_item(run))
+    run.file["bytes"] = metadata_size
+    result = run.send()
+    stream = CountedStream([original[:3000], original[3000:]])
+    report = run.read(result.receipt.id, transport=content_transport(run, stream, headers))
+    assert stream.entered == 1 and stream.yielded == 2
+    assert report.digest == hashlib.sha256(original).hexdigest() and report.content == original
+    assert report.response_digest == result.receipt.digest and report.reference == FILE
+    store = LocalArtifactStore(tmp_path / "outputs", "test")
+    key, saved_digest, size = store.write(run.scope.company_id, run.scope.case_id, uuid4(),
+                                          report.content)
+    assert saved_digest == report.digest and size == len(report.content)
+    assert read_verified_artifact(store, key, report.digest, size) == original
+    with (store.root / key).open("r+b") as corrupted:
+        corrupted.write(b"!")  # A same-length fault in the disposable object store.
+    with pytest.raises(ArtifactError):
+        read_verified_artifact(store, key, report.digest, size)
+    assert [request.method for request in run.requests] == ["POST", "GET", "GET", "GET"]
+    assert run.archive.read(result.receipt.id) == run.original()
+    with pytest.raises(ProviderCallError):
+        run.send()
+
+
+@pytest.mark.parametrize("metadata_size,status,headers", [
+    (None, 200, []), (None, 200, [("Content-Length", "0")]),
+    (None, 200, [("Content-Length", "-1")]), (None, 200, [("Content-Length", "+2")]),
+    (None, 200, [("Content-Length", "2.0")]), (None, 200, [("Content-Length", " 2")]),
+    (None, 200, [("Content-Length", "25000001")]), (None, 200, [("Content-Length", "2, 2")]),
+    (None, 200, [("Content-Length", "2"), ("Content-Length", "2")]),
+    (None, 200, [("Content-Length", "2"), ("Content-Length", "3")]),
+    (2, 200, [("Content-Length", "3")]), (2, 200, [("Content-Length", "0")]),
+    (None, 206, [("Content-Length", "2")]),
+    (None, 302, [("Content-Length", "2"), ("Location", "https://elsewhere.invalid/")]),
+    (None, 200, [("Content-Length", "2"), ("Content-Range", "bytes 0-1/2")]),
+    (None, 200, [("Content-Length", "2"), ("Transfer-Encoding", "chunked")]),
+    (None, 200, [("Transfer-Encoding", "chunked")]),
+    (2, 200, [("Content-Length", "2"), ("Transfer-Encoding", "chunked")]),
+    (2, 200, [("Transfer-Encoding", "chunked, chunked")]),
+    (2, 200, [("Transfer-Encoding", "chunked"), ("Transfer-Encoding", "chunked")]),
+    (2, 200, [("Transfer-Encoding", "identity")]),
+    (None, 200, [("Content-Length", "2"), ("Content-Encoding", "gzip")]),
+    (None, 200, [("Content-Length", "2"), ("Content-Encoding", "")]),
+    (None, 200, [("Content-Length", "2"), ("Content-Encoding", "identity, identity")]),
+])
+def test_invalid_authenticated_headers_reject_before_first_chunk(
+    tmp_path, metadata_size, status, headers,
+):
+    run = Scenario(tmp_path, pin=CATALOGUE_PIN)
+    run.file["bytes"] = metadata_size
+    result = run.send()
+    stream = CountedStream([b"12"])
+    transport = content_transport(run, stream, headers, status=status)
+    with pytest.raises(ProviderCallError):
+        run.read(result.receipt.id, transport=transport)
+    assert stream.entered == stream.yielded == 0
+    assert [request.method for request in run.requests] == ["POST", "GET", "GET", "GET"]
+    assert run.archive.read(result.receipt.id) == run.original()
+
+
+@pytest.mark.parametrize("fault", ["missing", "bool", "string", "negative", "shared_null",
+                                   "user_file", "wrong_file", "writer", "late_writer"])
+def test_null_fallback_cannot_authorise_file_or_bypass_metadata(tmp_path, fault):
+    run = Scenario(tmp_path, pin=None if fault == "shared_null" else CATALOGUE_PIN)
+    run.file["bytes"] = None
+    result = run.send()
+    if fault == "missing":
+        del run.file["bytes"]
+    elif fault in {"bool", "string", "negative"}:
+        run.file["bytes"] = {"bool": True, "string": "2", "negative": -1}[fault]
+    elif fault == "user_file":
+        run.file["source"] = "user"
+    elif fault == "wrong_file":
+        run.file["id"] = "foreign"
+    elif fault == "writer":
+        run.authority.exclusive = False
+    def on_headers():
+        if fault == "late_writer":
+            run.authority.exclusive = False
+
+    stream = CountedStream([b"12"])
+    transport = content_transport(run, stream, {"Content-Length": "2"}, on_headers=on_headers)
+    with pytest.raises(ProviderCallError):
+        run.read(result.receipt.id, transport=transport)
+    assert stream.entered == 0
+    assert sum(request.url.path.endswith("/content") for request in run.requests) == int(
+        fault == "late_writer"
+    )
+    assert run.archive.read(result.receipt.id) == run.original()
+
+
+@pytest.mark.parametrize("fault", ["short", "extra", "writer", "actor", "timeout", "commit"])
+def test_null_size_stream_rechecks_authority_and_exact_length(tmp_path, fault):
+    run = Scenario(tmp_path, pin=CATALOGUE_PIN)
+    run.file["bytes"] = None
+    result = run.send()
+    def chunks():
+        yield b"1"
+        if fault == "writer":
+            run.authority.exclusive = False
+        if fault == "actor":
+            run.authority.active = False
+        if fault == "timeout":
+            raise httpx.ReadTimeout("Synthetic interrupted file read")
+        if fault != "short":
+            yield b"23" if fault == "extra" else b"2"
+        if fault == "commit":
+            run.authority.active = False
+    stream = CountedStream(chunks())
+    with pytest.raises(ProviderCallError):
+        run.read(result.receipt.id, transport=content_transport(
+            run, stream, {"Content-Length": "2"},
+        ))
+    assert stream.entered == 1
+    assert [request.method for request in run.requests] == ["POST", "GET", "GET", "GET"]
+    assert run.archive.read(result.receipt.id) == run.original()
+    with pytest.raises(ProviderCallError):
+        run.send()
+
+
+class ParserInput(io.BytesIO):
+    """Inert response bytes. HTTPResponse reads headers by line, then reads file bytes."""
+
+    def __init__(self, message, before_read=lambda: None):
+        super().__init__(message)
+        self.reads = 0
+        self.before_read = before_read
+
+    def read1(self, size=-1):
+        self.reads += 1
+        self.before_read()
+        return super().read1(min(size, 4))
+
+
+def use_parser_input(monkeypatch, url_host, message):
+    source = ParserInput(message)
+    channel = Mock()
+    channel.makefile.return_value = source
+    opens = []
+
+    def connect(connection):
+        assert connection.host == url_host and connection.port == 443
+        assert connection._context.check_hostname
+        assert connection._context.verify_mode == ssl.CERT_REQUIRED
+        opens.append(connection.host)
+        connection.sock = channel
+
+    monkeypatch.setattr(native_transport.HTTPSConnection, "connect", connect)
+    return source, channel, opens
+
+
+@pytest.mark.parametrize("status,size,headers,body,expected,prebody", [
+    (200, None, ["Content-Length: 2"], b"ok", b"ok", False),
+    (200, 2, [], b"ok", b"ok", False),
+    (200, 2, ["Transfer-Encoding: chunked"], b"2\r\nok\r\n0\r\n\r\n", b"ok", False),
+    (200, 2, ["Transfer-Encoding: chunked"], b"2\r\nok\r\n0\r\nX-Test: checked\r\n\r\n",
+     b"ok", False),
+    (200, 2, ["Transfer-Encoding: chunked"], b"2\r\nok\r\n0\r\n",
+     "V10_INCOMPLETE_BODY", False),
+    (200, 2, ["Transfer-Encoding: chunked"], b"2\r\nok\r\n0\r\nX-Test: checked\r\n",
+     "V10_INCOMPLETE_BODY", False),
+    (200, 2, ["Transfer-Encoding: chunked"], b"2\r\nok\r\n0\r\nContent-Length: 2\r\n\r\n",
+     "V10_FILE_FRAMING_INVALID", False),
+    (200, None, ["Content-Length: 2", "content-length: 2"], b"ok",
+     "V10_FILE_FRAMING_INVALID", True),
+    (200, 2, ["Content-Length: 2", "content-length: 2"], b"ok",
+     "V10_FILE_FRAMING_INVALID", True),
+    (200, None, ["Content-Length: 2, 2"], b"ok",
+     "V10_FILE_SIZE_INVALID", True),
+    (200, None, ["Content-Length: 2", "Content-Length: 3"], b"ok",
+     "V10_FILE_FRAMING_INVALID", True),
+    (200, None, ["Content-Length: 2", "Transfer-Encoding: chunked"], b"ok",
+     "V10_FILE_FRAMING_INVALID", True),
+    (200, 3, ["Content-Length: 2"], b"ok",
+     "V10_FILE_SIZE_INVALID", True),
+    (206, None, ["Content-Length: 2", "Content-Range: bytes 0-1/3"], b"ok",
+     "V10_FILE_READ_DENIED", True),
+    (302, None, ["Location: https://elsewhere.invalid/", "Content-Length: 2"], b"ok",
+     "V10_FILE_READ_DENIED", True),
+    (200, None, ["Content-Length: 2"], b"o",
+     "V10_INCOMPLETE_BODY", False),
+    (200, None, ["Content-Length: 2"], b"ok!",
+     "V10_FILE_SIZE_INVALID", False),
+    (200, 2, [], b"ok!",
+     "V10_FILE_SIZE_INVALID", False),
+    (200, 2, ["Transfer-Encoding: chunked"], b"2\r\nok\r\n1\r\n!\r\n0\r\n\r\n",
+     "V10_FILE_SIZE_INVALID", False),
+])
+def test_default_content_get_preserves_wire_fields_and_checks_body_boundary(
+    tmp_path, monkeypatch, status, size, headers, body, expected, prebody,
+):
+    run = Scenario(tmp_path, pin=CATALOGUE_PIN)
+    run.file["bytes"] = size
+    receipt = run.send().receipt
+    # Model the trusted host admission for this route with all network I/O replaced by fixtures.
+    monkeypatch.setattr(socket, "create_connection",
+                        Mock(side_effect=AssertionError("Unexpected external connection")))
+    run.read_access = replace(run.read_access, qualification="LIVE_METADATA_VERIFIED")
+    ordinary_wire = native_transport._wire
+
+    def metadata(client, method, url, *args, **kwargs):
+        assert method == "GET" and not url.endswith("/content")
+        with httpx.Client(transport=run.service) as synthetic:
+            return ordinary_wire(synthetic, method, url, *args, **kwargs)
+
+    monkeypatch.setattr(native_transport, "_wire", metadata)
+    lines = [f"HTTP/1.1 {status} Test", *headers, "Connection: close", "", ""]
+    encoded = "\r\n".join(lines).encode("ascii") + body
+    host = "isolated.services.ai.azure.com"
+    source, channel, opens = use_parser_input(monkeypatch, host, encoded)
+    if isinstance(expected, str):
+        with pytest.raises(ProviderCallError) as denied:
+            run.read(receipt.id, transport=None)
+        assert str(denied.value) == expected
+    else:
+        returned = run.read(receipt.id, transport=None)
+        assert returned.content == expected
+        assert returned.digest == hashlib.sha256(expected).hexdigest()
+    assert (source.reads == 0) is prebody
+    assert source.closed and channel.close.call_count == 1
+    assert opens == [host] and channel.sendall.call_count == 1
+    sent = channel.sendall.call_args.args[0]
+    assert sent.startswith(b"GET /api/projects/copy/openai/v1/containers/cntr_demo/files/"
+                           b"cfile_demo/content HTTP/1.1\r\n")
+    assert b"Authorization: Bearer synthetic-read\r\n" in sent
+    assert b"Accept-Encoding: identity\r\n" in sent and b"Connection: close\r\n" in sent
+    assert [request.method for request in run.requests] == ["POST", "GET", "GET"]
+    assert run.archive.read(receipt.id) == run.original()
+
+
+def test_content_stream_uses_actual_channel_until_deadline_and_closes(monkeypatch):
+    source, channel, opens = use_parser_input(
+        monkeypatch, "synthetic.example", b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok",
+    )
+    interrupted = Event()
+    channel.shutdown.side_effect = lambda _: interrupted.set()
+
+    def stalled():
+        assert interrupted.wait(2)
+        raise TimeoutError("Synthetic read timed out")
+
+    source.before_read = stalled
+    with pytest.raises(TimeoutError):
+        native_transport._https_content(
+            "https://synthetic.example/content", FoundryBearer("synthetic", time.time() + 60),
+            lambda: 1, time.monotonic() + 0.1, None,
+        )
+    assert source.reads == 1 and source.closed and opens == ["synthetic.example"]
+    channel.shutdown.assert_called_once_with(socket.SHUT_RDWR)
+    assert channel.settimeout.call_count >= 3 and channel.close.call_count == 1
+
+
+@pytest.mark.parametrize("framing", ["Content-Length: 8", "Transfer-Encoding: chunked"])
+def test_default_stream_stops_when_read_authority_changes(monkeypatch, framing):
+    chunked = framing.startswith("Transfer-Encoding")
+    body = b"8\r\nabcdefgh\r\n0\r\n\r\n" if chunked else b"abcdefgh"
+    head = f"HTTP/1.1 200 OK\r\n{framing}\r\nConnection: close\r\n\r\n".encode()
+    source, channel, opens = use_parser_input(monkeypatch, "synthetic.example", head + body)
+    def check_authority():
+        if source.reads:
+            raise ProviderCallError("V10_FILE_ORIGIN_UNRESOLVED")
+        return 1
+
+    with pytest.raises(ProviderCallError, match="V10_FILE_ORIGIN_UNRESOLVED"):
+        native_transport._https_content(
+            "https://synthetic.example/content", FoundryBearer("synthetic", time.time() + 60),
+            check_authority, time.monotonic() + 2, 8 if chunked else None,
+        )
+    assert source.reads == 1 and source.closed and opens == ["synthetic.example"]
+    assert channel.sendall.call_count == channel.close.call_count == 1
+
+
+@pytest.mark.parametrize("trust,hostname,success", [
+    (True, "synthetic.example", True), (False, "synthetic.example", False),
+    (True, "another.example", False),
+])
+def test_default_https_checks_real_chain_and_hostname(tmp_path, monkeypatch, trust, hostname,
+                                                     success):
+    # Generate disposable TLS material only for this test's loopback HTTPS peer.
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "synthetic.example")])
+    now = datetime.now(UTC)
+    certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                   .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                   .not_valid_before(now - timedelta(minutes=1))
+                   .not_valid_after(now + timedelta(hours=1))
+                   .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+                   .add_extension(x509.SubjectAlternativeName([x509.DNSName("synthetic.example")]),
+                                  critical=False)
+                   .add_extension(x509.KeyUsage(True, False, False, False, False, True, True,
+                                                False, False), critical=True)
+                   .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),
+                                  critical=False)
+                   .sign(key, hashes.SHA256()))
+    cert, key_path = tmp_path / "loopback.pem", tmp_path / "loopback.key"
+    cert.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM,
+                                           serialization.PrivateFormat.PKCS8,
+                                           serialization.NoEncryption()))
+    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.load_cert_chain(cert, key_path)
+    if trust:
+        monkeypatch.setattr(native_transport.certifi, "where", lambda: str(cert))
+    create_connection = socket.create_connection
+    handshakes, received = [], []
+    with socket.socket() as listener:
+        listener.settimeout(4)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+
+        def connect(address, timeout, source_address):
+            assert address == (hostname, 443)
+            handshakes.append(address)
+            return create_connection(listener.getsockname(), timeout, source_address)
+
+        monkeypatch.setattr(socket, "create_connection", connect)
+        def serve():
+            peer, _ = listener.accept()
+            with peer:
+                try:
+                    with server.wrap_socket(peer, server_side=True) as tls:
+                        data = b""
+                        while b"\r\n\r\n" not in data:
+                            part = tls.recv(4096)
+                            if not part:
+                                return
+                            data += part
+                        received.append(data)
+                        tls.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n"
+                                    b"Connection: close\r\n\r\nok")
+                except ssl.SSLError:
+                    assert not success
+
+        worker = Thread(target=serve)
+        worker.start()
+        try:
+            token = FoundryBearer("synthetic", time.time() + 60)
+            arguments = (f"https://{hostname}/content", token, lambda: 3,
+                         time.monotonic() + 3, None)
+            if success:
+                assert native_transport._https_content(*arguments) == b"ok"
+            else:
+                with pytest.raises(ssl.SSLCertVerificationError):
+                    native_transport._https_content(*arguments)
+        finally:
+            worker.join(4)
+    assert not worker.is_alive() and handshakes == [(hostname, 443)]
+    assert len(received) == int(success)
+
+
+def test_protected_save_requires_exact_archived_receipt_and_file_until_dispatch_deadline(
+    tmp_path, monkeypatch,
+):
+    run = Scenario(tmp_path, pin=ISOLATED_COPY)
+    receipt = run.send().receipt
+    original = run.read(receipt.id)
+    assert run.receiver.receipt_deadline(original) is not None
+    for changed in (
+        replace(original, receipt_id=uuid4()), replace(original, response_digest="0" * 64),
+        replace(original, response_id="resp_other"),
+        replace(original, reference=replace(original.reference, file_id="cfile_other")),
+    ):
+        assert run.receiver.receipt_deadline(changed) is None
+    monkeypatch.setattr(native_transport, "time", Mock(monotonic=lambda: float("inf")))
+    assert run.receiver.receipt_deadline(original) is None
+
+
+@pytest.mark.parametrize("stage", ["lock", "reply"])
+def test_protected_save_peer_uses_shorter_operation_deadline(tmp_path, stage):
+    from test_foundry_memory_handoff import NONCE, Pipe
+    from test_foundry_v10_demo_receiver import bind, copy_acknowledgement
+
+    from apbra_api import foundry_v10_demo_receiver as demo
+    from apbra_api.foundry_memory_handoff import HandoffPlan
+
+    run = Scenario(tmp_path, pin=ISOLATED_COPY)
+    grant, _ = bind(run)
+    host = demo.V10DemoHost(lambda: None, lambda *_: grant, lambda *_: None)
+    emitted = Pipe(copy_acknowledgement(grant))
+    host.send_grant(emitted, NONCE, grant)
+
+    class PeerChannel(Pipe):
+        waiting_for_reply = False
+        read_deadlines = []
+
+        def write(self, value):
+            self.waiting_for_reply = True
+
+        def read(self, size, deadline):
+            if self.waiting_for_reply:
+                self.read_deadlines.append(deadline)
+                return b""
+            return super().read(size, deadline)
+
+    channel = PeerChannel(bytes(emitted.output))
+    plan = HandoffPlan(grant.case.company_id, grant.tenant_id, grant.client_id, grant.expires)
+    peer = demo.V10PrivatePeer(channel, host.verification_key, plan)
+    peer.receive_grant(NONCE)
+    budget = 0.1
+    started = time.monotonic()
+    wall_start = time.time()
+    context = demo._save_proof_deadline.set(started + budget)
+    if stage == "lock":
+        peer._lock.acquire()
+    try:
+        assert not peer.exclusive_writer(run.operation, "resp_demo", FILE)
+    finally:
+        demo._save_proof_deadline.reset(context)
+        if stage == "lock":
+            peer._lock.release()
+    if stage == "lock":
+        assert not channel.waiting_for_reply
+        assert budget <= time.monotonic() - started < 2
+    else:
+        assert len(channel.read_deadlines) == 1
+        assert 0 < channel.read_deadlines[0] - wall_start < budget + 0.05
+        assert channel.read_deadlines[0] < grant.expires

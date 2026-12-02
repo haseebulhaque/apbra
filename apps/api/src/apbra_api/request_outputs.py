@@ -13,6 +13,7 @@ import stat
 import unicodedata
 import zipfile
 from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from typing import Annotated, Any, cast
 from urllib.parse import quote
@@ -503,7 +504,8 @@ def register_request_output_routes(
     def save(db: Session, token: str | None, case_id: UUID, expected: int,
              command: UUID, content: bytes, filename: str, origin: str,
              native_id: UUID | None = None, source_binding: str | None = None,
-             guard: Callable[[Session], None] | None = None) -> dict[str, Any]:
+             guard: Callable[[Session], None] | None = None,
+             precommit_guard: Callable[[Session], None] | None = None) -> dict[str, Any]:
         # Reads before streaming/archive I/O may have retained ORM identity-map rows.
         # Reload authority and the locked case/access pair before deriving any binding.
         db.expire_all()
@@ -538,33 +540,52 @@ def register_request_output_routes(
                     'replayed': True}
         identity = uuid4()
         key, stored_digest, size = objects.write(actor.company_id, case_id, identity, content)
-        if (stored_digest != digest or size != len(content)
-                or read_verified_artifact(objects, key, digest, size) != content):
-            cleanup_uncommitted_artifact(objects, key)
-            raise OutputInputError()
-        row = RequestOutputRow(
-            id=identity, company_id=actor.company_id, case_id=case_id,
-            request_version_id=case.current_request_version_id, context_version=expected,
-            actor_membership_id=actor.membership_id, command_key=command,
-            payload_digest=payload_digest, native_receipt_id=native_id, origin=origin,
-            filename=filename, storage_key=key, content_digest=digest, byte_size=size,
-            created_at=datetime.now(UTC),
-        )
-        db.add(row)
-        db.add_audit(actor, 'REQUEST_OUTPUT_SAVED', 'REQUEST_OUTPUT', identity,
-                     # Storage succeeded; report content verification remains NOT_RUN.
-                     json.dumps({'sha256': digest, 'byte_size': size, 'outcome': 'SUCCEEDED'}))
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            cleanup_uncommitted_artifact(objects, key)
-            # A concurrent command never overwrites existing bytes/history.
-            previous = db.scalar(query)
-            if previous is not None and previous.payload_digest == payload_digest:
-                return {'output': output_json(previous, generated_file=source_binding is not None),
-                    'replayed': True}
-            raise Conflict() from None
+
+        def discard_staged() -> None:
+            try:
+                db.rollback()
+            finally:
+                cleanup_uncommitted_artifact(objects, key)
+
+        # A V10 object is still private staging until its verified output and audit commit.
+        with ExitStack() as pending:
+            if precommit_guard is not None:
+                pending.callback(discard_staged)
+            if (stored_digest != digest or size != len(content)
+                    or read_verified_artifact(objects, key, digest, size) != content):
+                if precommit_guard is None:
+                    cleanup_uncommitted_artifact(objects, key)
+                raise OutputInputError()
+            row = RequestOutputRow(
+                id=identity, company_id=actor.company_id, case_id=case_id,
+                request_version_id=case.current_request_version_id, context_version=expected,
+                actor_membership_id=actor.membership_id, command_key=command,
+                payload_digest=payload_digest, native_receipt_id=native_id, origin=origin,
+                filename=filename, storage_key=key, content_digest=digest, byte_size=size,
+                created_at=datetime.now(UTC),
+            )
+            db.add(row)
+            db.add_audit(actor, 'REQUEST_OUTPUT_SAVED', 'REQUEST_OUTPUT', identity,
+                         # Storage succeeded; report content verification remains NOT_RUN.
+                         json.dumps({'sha256': digest, 'byte_size': size, 'outcome': 'SUCCEEDED'}))
+            try:
+                db.flush()
+            except IntegrityError:
+                if precommit_guard is None:
+                    discard_staged()
+                else:
+                    pending.close()
+                # A concurrent command never overwrites existing bytes/history.
+                previous = db.scalar(query)
+                if previous is not None and previous.payload_digest == payload_digest:
+                    return {
+                        'output': output_json(previous, generated_file=source_binding is not None),
+                        'replayed': True,
+                    }
+                raise Conflict() from None
+            if precommit_guard is not None:
+                precommit_guard(db)
+            pending.pop_all()
         # Commit outcome can be ambiguous: retain bytes rather than delete committed history.
         db.commit()
         return {'output': output_json(row, generated_file=source_binding is not None),
@@ -592,7 +613,8 @@ def register_request_output_routes(
         checked = inspect_v10_package(original.content)
         result = save(db, token, case_id, expected, command.id, original.content,
                       original.reference.filename, "NATIVE_OUTPUT", receipt.id,
-                      source_binding=_v10_file_binding(receipt, checked), guard=guard)
+                      source_binding=_v10_file_binding(receipt, checked),
+                      guard=guard, precommit_guard=guard)
         return {"output": v10_output_for_receipt(db, receipt), "replayed": result["replayed"]}
 
     @app.post('/api/cases/{case_id}/outputs')

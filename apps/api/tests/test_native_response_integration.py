@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
+from threading import Event
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 from zipfile import ZipFile
@@ -16,17 +17,25 @@ import pytest
 import test_foundry_report_runtime as runtime_fixtures
 from conftest import csrf, sign_in
 from fastapi.testclient import TestClient
-from sqlalchemy import event, func, select, table, text
+from sqlalchemy import event, func, select, table, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.orm import Session
 from test_foundry_report_runtime import approval, new_settings
 from test_foundry_v10_report_transport import ISOLATED_COPY
 
 import apbra_api.native_response_api as native
+from apbra_api import foundry_v10_demo_receiver, foundry_v10_report_transport, request_outputs
 from apbra_api.api import create_app
+from apbra_api.artifacts import ArtifactError
 from apbra_api.auth_boundary import SESSION_COOKIE
 from apbra_api.authorization import resolve_session
 from apbra_api.foundry_report_runtime import ReportApproval, Reservations
-from apbra_api.foundry_v10_demo_receiver import V10DemoCase, V10DemoGrant, V10DemoReceiver
+from apbra_api.foundry_v10_demo_receiver import (
+    V10DemoCase,
+    V10DemoExchange,
+    V10DemoGrant,
+    V10DemoReceiver,
+)
 from apbra_api.model_provider import FoundryAccess, FoundryBearer
 from apbra_api.native_contracts import digest
 from apbra_api.native_organisation import NativeWorkspaceSessionRow
@@ -34,6 +43,7 @@ from apbra_api.native_response_archive import NativeResponseScope
 from apbra_api.native_response_index import (
     DatabaseNativeResponseIndex,
     NativeContractBindingRow,
+    NativeReceiveCommandRow,
     NativeResponseReceiptRow,
 )
 from apbra_api.native_response_probe import receive_native_response
@@ -41,6 +51,7 @@ from apbra_api.native_response_runtime import native_application_factory
 from apbra_api.password_auth import COOKIE as PASSWORD_COOKIE
 from apbra_api.password_auth import PATH as PASSWORD_PATH
 from apbra_api.password_auth import CaptureMailer, PasswordAuthSettings
+from apbra_api.persistence import AuditEventRow, CaseAccessRow, RequestOutputRow, SessionRow
 from apbra_api.tenant_settings import current_settings
 
 saved_case = runtime_fixtures.saved
@@ -1147,7 +1158,8 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
     fake = SimpleNamespace(
         data=file.getvalue(), owner=True, unknown_origin=False,
         revoke_before_content=False, authorize=True, disconnect_after_post=False,
-        calls=[], wire=[], bindings=[],
+        calls=[], wire=[], bindings=[], writer_questions=[], writer=True,
+        report_operation=None, created_file=None, phase="fetch", writer_barrier=None,
     )
 
     def response(request):
@@ -1181,8 +1193,10 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
                 )
                 understanding["standardsApplied"] = []
                 envelope["output"][0]["content"][0]["text"] = json.dumps(understanding)
-            elif fake.unknown_origin:
-                envelope["agent_reference"]["version"] = "7"
+            else:
+                fake.created_file = (fake.report_operation, envelope["id"], FILE)
+                if fake.unknown_origin:
+                    envelope["agent_reference"]["version"] = "7"
             return httpx.Response(200, json=envelope)
         if request.url.path.endswith("/content"):
             return httpx.Response(200, content=fake.data)
@@ -1204,6 +1218,20 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
     def read_bearer():
         return FoundryBearer("synthetic-read-fixture", expires)
 
+    def authorize_stage(operation):
+        if fake.authorize and operation.purpose == "FULL_REPORT_ARTIFACT":
+            fake.report_operation = operation
+        return fake.authorize
+
+    def exclusive_writer(operation, response_id, reference):
+        question = (operation, response_id, reference)
+        allowed = fake.writer and question == fake.created_file
+        fake.writer_questions.append((fake.phase, question, allowed))
+        if fake.phase == "flushed" and fake.writer_barrier is not None:
+            fake.writer_entered = time.monotonic()
+            fake.writer_barrier.wait(5)
+        return allowed
+
     def build(connected=True, renewed=False):
         def access(bearer):
             return FoundryAccess(
@@ -1215,7 +1243,7 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
         receiver = V10DemoReceiver(
             grant.model_copy(update={"runtime_evidence_sha256": "5" * 64}) if renewed else grant,
             access(dispatch_bearer), access(read_bearer), host_current=lambda: fake.owner,
-            authorize_stage=lambda operation: fake.authorize, exclusive_writer=lambda *args: True,
+            authorize_stage=authorize_stage, exclusive_writer=exclusive_writer,
             transport=httpx.MockTransport(response),
         ) if connected else None
         client = TestClient(create_app(
@@ -1226,6 +1254,7 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
 
     return SimpleNamespace(
         source=csv, build=build, client=build(), path=path, fake=fake, actor=s.session, pin=pin,
+        config=config, database=s.database,
         payload={"expected_settings_id": str(snapshot.id),
                  "expected_context_version": evidence["semantic_context_version"]},
     )
@@ -1575,3 +1604,192 @@ def test_v10_new_receiver_cannot_reopen_uncertain_dispatch(signed_in_v10, accept
     demo.fake.disconnect_after_post = False
     assert v10_send(demo, client=demo.build()).json() == first.json()
     assert len(demo.fake.calls) == int(accepted_by_service)
+
+
+@pytest.mark.parametrize("signed_in_v10", [ISOLATED_COPY], indirect=True)
+@pytest.mark.parametrize("change", [
+    "unchanged", "writer_after_original", "writer_after_readback", "different_file_after_flush",
+    "deadline_after_flush", "issuer_after_flush", "session_after_flush", "case_after_flush",
+    "lost_commit_ack", "stalled_writer", "damaged_readback", "flush_failure",
+])
+def test_v10_protected_save_commit_authority(signed_in_v10, monkeypatch, change):
+    demo = signed_in_v10
+    fake = demo.fake
+    confirmation = v10_confirm(demo)
+    options = {"task": "FULL_REPORT_ARTIFACT", "confirmed_contract_id": confirmation}
+    observed = {}
+    clock_offset = 0
+    transport_clock = SimpleNamespace(
+        time=time.time, monotonic=lambda: time.monotonic() + clock_offset,
+    )
+    monkeypatch.setattr(foundry_v10_report_transport, "time", transport_clock)
+    monkeypatch.setattr(foundry_v10_demo_receiver, "time", transport_clock)
+    read_original = V10DemoExchange.read_report
+
+    def track_original(exchange, *args, **kwargs):
+        assert not exchange.report_save_lease_current()
+        original = read_original(exchange, *args, **kwargs)
+        observed["original"] = original
+        observed["deadline"] = exchange._sender.receipt_deadline(original)
+        fake.phase = "verified"
+        if change == "writer_after_original":
+            fake.writer = False
+        return original
+
+    monkeypatch.setattr(V10DemoExchange, "read_report", track_original)
+    read_object = request_outputs.read_verified_artifact
+
+    def track_object(store, key, digest, size):
+        if fake.phase == "verified" and change == "damaged_readback":
+            observed["path"] = store.root / key
+            assert observed["path"].is_file()
+            # Exercise the real store's digest validation after a synthetic storage fault.
+            observed["path"].write_bytes(b"0" * size)
+        value = read_object(store, key, digest, size)
+        if fake.phase == "verified":
+            assert value == observed["original"].content
+            observed["path"] = store.root / key
+            assert observed["path"].is_file()
+            fake.phase = "readback"
+            if change == "writer_after_readback":
+                neighbor, _, _ = store.write(demo.config.company_id, demo.config.case_id, uuid4(),
+                                             b"Unrelated synthetic object")
+                observed["neighbor"] = store.root / neighbor
+                fake.writer = False
+        return value
+
+    monkeypatch.setattr(request_outputs, "read_verified_artifact", track_object)
+
+    def after_flush(session, context):
+        nonlocal clock_offset
+        output = next((row for row in session.new if isinstance(row, RequestOutputRow)), None)
+        if output is None:
+            return
+        assert fake.phase == "readback"
+        assert output.native_receipt_id == observed["original"].receipt_id
+        assert any(isinstance(row, AuditEventRow) and row.resource_id == output.id
+                   and row.event_type == "REQUEST_OUTPUT_SAVED" for row in session.new)
+        fake.phase = "flushed"
+        observed["output_id"] = output.id
+        session.info["saving_demo_output"] = True
+        if change == "stalled_writer":
+            # Advance only the test clock. The peer now has a fraction of its original budget.
+            clock_offset = observed["deadline"] - time.monotonic() - 0.5
+            fake.writer_barrier = Event()
+        elif change == "flush_failure":
+            raise RuntimeError("Synthetic flush failure")
+        elif change == "different_file_after_flush":
+            operation, response, ref = fake.created_file
+            fake.created_file = (operation, response, replace(ref, file_id="cfile_other"))
+        elif change == "deadline_after_flush":
+            clock_offset = 1000
+        elif change == "issuer_after_flush":
+            fake.owner = False
+        elif change == "case_after_flush":
+            session.connection().execute(update(CaseAccessRow).where(
+                CaseAccessRow.case_id == demo.config.case_id,
+                CaseAccessRow.membership_id == demo.config.membership_id,
+            ).values(active=False))
+        elif change == "session_after_flush":
+            # The final authorization must see the loss in its own transaction.
+            session.connection().execute(update(SessionRow).where(
+                SessionRow.id == demo.config.session_id,
+            ).values(revoked_at=datetime.now(UTC)))
+
+    commit = Session.commit
+
+    def commit_with_lost_ack(session):
+        saving = session.info.pop("saving_demo_output", False)
+        commit(session)
+        if change == "lost_commit_ack" and saving:
+            raise RuntimeError("Synthetic lost commit acknowledgement")
+
+    monkeypatch.setattr(Session, "commit", commit_with_lost_ack)
+    event.listen(Session, "after_flush", after_flush)
+    try:
+        if change == "damaged_readback":
+            with pytest.raises(ArtifactError, match="integrity verification failed"):
+                v10_send(demo, **options)
+        elif change in {"lost_commit_ack", "flush_failure"}:
+            message = ("Synthetic lost commit acknowledgement" if change == "lost_commit_ack"
+                       else "Synthetic flush failure")
+            with pytest.raises(RuntimeError, match=message):
+                v10_send(demo, **options)
+        else:
+            result = v10_send(demo, **options)
+            expected = {"unchanged": 200, "session_after_flush": 401, "case_after_flush": 404}.get(
+                change, 409,
+            )
+            assert result.status_code == expected, result.text
+    finally:
+        if fake.writer_barrier is not None:
+            fake.writer_barrier.set()
+        event.remove(Session, "after_flush", after_flush)
+
+    original = observed["original"]
+    assert len(fake.calls) == 5
+    expected_tuple = (fake.report_operation, original.response_id, original.reference)
+    assert all(question == expected_tuple for _, question, _ in fake.writer_questions)
+    confirmed = [(stage, granted) for stage, _, granted in fake.writer_questions
+                 if stage != "fetch"]
+    if change == "writer_after_original":
+        assert confirmed == [("verified", False)]
+        assert "path" not in observed and "output_id" not in observed
+    elif change == "damaged_readback":
+        assert confirmed == [("verified", True)] and "output_id" not in observed
+    elif change == "stalled_writer":
+        assert confirmed == [("verified", True), ("flushed", True)]
+        assert time.monotonic() - fake.writer_entered < 3
+    elif change in {"deadline_after_flush", "issuer_after_flush", "session_after_flush",
+                    "case_after_flush", "flush_failure"}:
+        assert confirmed == [("verified", True)]
+        assert fake.phase == "flushed"
+    else:
+        granted = change in {"unchanged", "lost_commit_ack"}
+        assert confirmed == [("verified", True), ("flushed", granted)]
+    # The receipt and one-use command were durable before the output transaction started.
+    committed = change in {"unchanged", "lost_commit_ack"}
+    with demo.database.session() as db:
+        receipt = db.get(NativeResponseReceiptRow, original.receipt_id)
+        assert receipt.digest == original.response_digest
+        assert receipt.operation_id == fake.report_operation.scope.operation_id
+        command = db.get(NativeReceiveCommandRow, receipt.operation_id)
+        assert (command.state, command.http_status, command.provider_status) == (
+            "RECEIVED", 200, "completed",
+        )
+        outputs = list(db.scalars(select(RequestOutputRow).where(
+            RequestOutputRow.case_id == demo.config.case_id,
+        )))
+        audits = list(db.scalars(select(AuditEventRow).where(
+            AuditEventRow.company_id == demo.config.company_id,
+            AuditEventRow.event_type == "REQUEST_OUTPUT_SAVED",
+        )))
+        assert len(outputs) == len(audits) == int(committed)
+        if committed:
+            assert outputs[0].id == audits[0].resource_id == observed["output_id"]
+            assert outputs[0].native_receipt_id == receipt.id
+            assert outputs[0].content_digest == sha256(fake.data).hexdigest()
+    if "path" in observed:
+        assert observed["path"].is_file() == committed
+    if change == "writer_after_readback":
+        assert observed["neighbor"].read_bytes() == b"Unrelated synthetic object"
+    # Restore the synthetic host so that replay tests the spent operation itself.
+    fake.owner = fake.writer = True
+    clock_offset = 0
+    replay = v10_send(demo, **options)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["native_response"]["receipt_id"] == str(original.receipt_id)
+    history = demo.client.get(demo.path + "/outputs?page=1").json()
+    assert len(history["items"]) == int(committed)
+    download = demo.path + f"/outputs/{observed.get('output_id', uuid4())}/download"
+    if committed:
+        downloaded = demo.client.get(download)
+        assert downloaded.status_code == 200 and downloaded.content == original.content
+        other = demo.build(connected=False)
+        sign_in(other, "foreign")
+        assert other.get(download).status_code == 404
+        other.cookies.clear()
+        assert other.get(download).status_code == 401
+    else:
+        assert demo.client.get(download).status_code == 404
+    assert len(fake.calls) == 5
