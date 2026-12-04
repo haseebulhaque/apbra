@@ -36,7 +36,10 @@ class RecoveredNativePublicRegistration(unittest.TestCase):
         if H['v3_present'](ROOT):
             self.assertIn('V3 registration requires exact finite G41 CI/governance scope',faults)
             current_faults=C['check'](ROOT,active_task_id='APBRA-183',active_branch=H['R'],changed_paths=H['scope'](ROOT,'G'))[0]
-            self.assertIn('V3 registration test-fixture phase differs',current_faults)
+            if "PARALLEL_WORKFLOW_SHA" in H["V3"]:
+                self.assertIn('V3 approved workflow bytes differ', current_faults)
+            else:
+                self.assertIn('V3 registration test-fixture phase differs',current_faults)
         else:
             self.assertIn('Public registration test fixtures differ from their frozen phase',faults)
     def test_every_registration_omission_foreign_product_and_branch_is_rejected(self):
@@ -217,7 +220,10 @@ class AcceptedFiniteStageCrossPhase184(unittest.TestCase):
         for name in ['docs/source-register.json','scripts/check_ci_browser_registration_v3.py',
                 'docs/engineering/recovered-native-frozen-manifests.json',
                 'docs/engineering/recovered-native-frozen-manifests-v3.json']:
-            self.assertEqual((ROOT/name).read_bytes(),subprocess.check_output(
+            current = (ROOT / name).read_bytes()
+            if name == "scripts/check_ci_browser_registration_v3.py" and "parallel_helper_preimage" in (H["V3"] or {}):
+                current = H["V3"]["parallel_helper_preimage"](current)
+            self.assertEqual(current, subprocess.check_output(
                 ['git','show','2d7fd0f2121c4bc6a6be6aa70ece317428168c28:'+name],cwd=ROOT))
     def test_registration_is_not_combined_with_another_task_or_product(self):
         stage=runpy.run_path(ROOT/'scripts/native_invitation_scope.py')

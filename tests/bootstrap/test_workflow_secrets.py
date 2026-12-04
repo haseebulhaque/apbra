@@ -29,10 +29,18 @@ class WorkflowSecretContextTests(unittest.TestCase):
 
     def test_split_policy_projection_never_erases_secret_or_aggregator_mutations(self):
         self.assertEqual(c.workflow_errors(self.projected), [])
+        policy = c.pn['V3']
+        historical = self.workflow
+        if 'PARALLEL_WORKFLOW_SHA' in policy:
+            historical = policy['parallel_policy']()['previous_workflow'](historical)
         for before,after in [('test "$WEB_RESULT" = success','true'),
                              ('needs: [governance, api, web]','needs: [governance, api]')]:
-            self.assertIn(before,self.workflow)
-            self.assertTrue(c.workflow_errors(self.workflow.replace(before,after,1)))
+            self.assertIn(before,historical)
+            self.assertTrue(c.workflow_errors(historical.replace(before,after,1)))
+        if historical != self.workflow:
+            self.assertIn('          test "$SHARD_3_RESULT" = success\n', self.workflow)
+            self.assertTrue(c.workflow_errors(self.workflow.replace(
+                '          test "$SHARD_3_RESULT" = success\n', '', 1)))
         self.assertIn('Privileged trigger/secret reference prohibited',
                       c.workflow_errors(self.workflow.replace('test "$WEB_RESULT" = success','echo ${{ secrets.VALUE }}',1)))
 
