@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261204-MVP-V4-RUNTIME-POST215",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Connect the registered fixed Foundry v4 source to the ordinary signed-in disposable maintenance report journey.",
+  "requirements": [
+    "Preserve the approved historical isolated v10 copy, shared v7, owner data and previews. The new source is the saved v4 in the independent MVP project, with fixed GPT-5.4 mini 2026-03-17 Global Standard, sole Code Interpreter and no connected Knowledge.",
+    "Bind the authenticated v4 definition SHA-256 e8c50616c48834ecaeb7efe743798a13123672e84243b2abd7b40aa06fbfa452, REQUIREMENT_ANALYSIS schema SHA-256 16055f0d3c59d1cadf018acdb9a9665cd50c84007d65336f4b8b2170dcecc343 and REPORT_DESIGN schema SHA-256 a853369cf7a90dea7512baff4e7708d58bbe146fe94efd730511bf08f274b44e. Keep raw private provider evidence out of the repository.",
+    "Retain the owner-observed fixed v4 Playground file attachment and browser timeout as distinct from verified original bytes. The earlier v3 authenticated smoke file read proves only that diagnostic path.",
+    "Bind the exact admitted profile, fixed deployment, saved agent and version, authenticated definition and schema digests, sole Code Interpreter and explicit absence of connected Knowledge. Keep the admitted request, input and standards guidance separate from provider retrieval. Refuse unexpected tools, versions, profiles and unverified retrieval.",
+    "Preserve existing legacy and isolated-copy profile, receipt and grant representations. Recheck the active Entra caller, signed exact case, request version, approval, operation, session and one-use allowance. Bind independent origin and exclusive writer to the exact file through protected commit, preserve original authenticated bytes, and reconcile the existing A$25 overall live-test ceiling.",
+    "Foundry generates the editable Power BI project from the saved confirmed request and authorised attached input. APBRA validates and serves the original bytes through the existing Create report flow. Keep synthetic test details outside reusable behavior."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 owner selection in PLAN 11215 and reissue PLAN 11220. PR213 registered the fixed source. The ordinary PR215 parallel-governance release is the exact runtime issuance base.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+    "apps/api/src/apbra_api/foundry_v10_report_transport.py",
+    "apps/api/src/apbra_api/foundry_memory_handoff.py",
+    "apps/api/src/apbra_api/model_provider.py",
+    "apps/api/src/apbra_api/native_response_api.py",
+    "apps/api/tests/test_foundry_v10_demo_receiver.py",
+    "apps/api/tests/test_foundry_v10_report_transport.py",
+    "apps/api/tests/test_foundry_memory_handoff.py",
+    "apps/api/tests/test_native_response_integration.py"
+  ],
+  "restricted_paths": [
+    "apps/web/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "packages/**",
+    "workers/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "An ordinary manual issuance merge is required before the exact nine-path product branch. The exact PR213 source and all historical runtime paths and checks remain protected.",
+    "Signed-in review and explicit confirmation precede separate one-use generation. APBRA rejects wrong agent, profile, actor, case, run, tool, file authority or bytes, including withdrawal before commit.",
+    "The isolated maintenance report must be independently verified from the actual provider and ordinary browser download before a separate sales case. An offline fixture or Playground attachment alone is insufficient."
+  ],
+  "verification_required": [
+    "Verify the exact physical issuance and product boundaries in direct, hosted merge checkout and ordinary merged forms, including wrong topology, scope, file mode, historical provenance and later packet drift.",
+    "Run mandatory local CI policy, canonical and full bootstrap tests and pinned Linux secret scan. Use independent final security and release reviews and required hosted CI before manual merge.",
+    "For product qualification exercise actual product entry points, operations, independent file origin, withdrawal and rollback, tenant isolation, original bytes and the applicable API, web and browser suites. Live admission requires current independent provenance, authenticated rights and reconciled billed and outstanding exposure."
+  ],
+  "out_of_scope": [
+    "Shared v7 or historical configuration change, production deployment, new Azure permissions/resources/settings, multi-source sales implementation, charges outside the existing allowance or automatic merge."
+  ],
+  "escalate_when": [
+    "No current source or run/file origin, unauthorized access, ambiguous provider shape, scope change or unreconciled test exposure."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "75e382c2bcf2e96610950dc3273da350ded4e007",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-mvp-v4-runtime",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Ordinary manual issuance activates only the approved nine-path candidate scope. Product release and separately qualified live test admission are distinct.",
+  "dependencies": [
+    "Ordinary protected-main PR213 and PR215 merges, authenticated saved v4 source registration, and owner selection in PLAN 11215 and PLAN 11220. Retained PR214 remains frozen."
+  ]
+}
