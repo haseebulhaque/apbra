@@ -51,6 +51,7 @@ def frozen_release_model(main_stage, current_stage):
         for name in H['G']|{'agents/catalog.json','docs/source-register.json','contracts/engineering/task-contract.schema.json'}:
             target=root/name;target.parent.mkdir(parents=True,exist_ok=True)
             if name in H['REG_FIXTURES']:target.write_bytes(registration_fixture_blob(name))
+            elif name == '.github/workflows/bootstrap.yml':target.write_text(v3_workflow_fixture())
             else:shutil.copyfile(ROOT/name,target)
         legacy=runpy.run_path(ROOT/'scripts/check_nv.py');candidate=legacy['CANDIDATE'];overlap=legacy['OVERLAP']
         candidate_blobs={name:subprocess.check_output(['git','show',candidate+':'+name],cwd=ROOT) for name in overlap}
@@ -99,7 +100,7 @@ def frozen_release_model(main_stage, current_stage):
 
 class SplitCiPolicy(unittest.TestCase):
     def setUp(self):
-        self.text = (ROOT / '.github/workflows/bootstrap.yml').read_text()
+        self.text = v3_workflow_fixture()
         self.doc = yaml.load(self.text, Loader=yaml.BaseLoader)
 
     def test_current_graph_has_only_existing_pins_full_checks_and_true_null_dispatch(self):
@@ -218,7 +219,22 @@ class CiBrowserRegistration(unittest.TestCase):
             account = historical_git_blob(ACCOUNT_RELEASE, name)
             self.assertEqual(hashlib.sha256(account).hexdigest(), frozen['account_files'][name])
         faults=C['check'](ROOT,active_task_id='APBRA-183',active_branch=H['R'],changed_paths=H['G'])[0]
-        self.assertIn('V3 registration test-fixture phase differs',faults)
+        if 'PARALLEL_WORKFLOW_SHA' in H:
+            self.assertIn('V3 approved workflow bytes differ', faults)
+            with tempfile.TemporaryDirectory() as folder:
+                snapshot = self.minimal_root(folder)
+                workflow = snapshot / '.github/workflows/bootstrap.yml'
+                workflow.parent.mkdir(parents=True, exist_ok=True)
+                workflow.write_text(v3_workflow_fixture())
+                for name in H['REG_FIXTURES']:
+                    target = snapshot / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(ROOT / name, target)
+                with patch.dict(H['errors'].__globals__, {'ancestor': lambda *args: True}):
+                    self.assertIn('V3 registration test-fixture phase differs',
+                                  H['errors'](snapshot, None, None, {}, H['R'], H['G']))
+        else:
+            self.assertIn('V3 registration test-fixture phase differs',faults)
         for name, expected in H['IMMUTABLE_V2'].items():
             self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), expected)
         for name in H['G']:
@@ -286,6 +302,7 @@ class CiBrowserRegistration(unittest.TestCase):
             for name in {'.github/workflows/bootstrap.yml'}|H['REG_FIXTURES']:
                 target=root/name;target.parent.mkdir(parents=True,exist_ok=True)
                 if name in H['REG_FIXTURES']:target.write_bytes(registration_fixture_blob(name))
+                elif name == '.github/workflows/bootstrap.yml':target.write_text(v3_workflow_fixture())
                 else:shutil.copyfile(ROOT/name,target)
             with patch.dict(H['errors'].__globals__,{'ancestor':lambda *args:True}):
                 self.assertEqual(H['errors'](root,None,None,{},H['R'],H['G']),[])
@@ -463,6 +480,109 @@ class CiBrowserRegistration(unittest.TestCase):
                 value[field]=[row for row in value[field] if row[0]!=name];raw=json.dumps(value).encode();path.write_bytes(raw)
                 with patch.dict(H['manifest'].__globals__,{'MANIFEST_SHA':hashlib.sha256(raw).hexdigest()}):
                     with self.assertRaisesRegex(ValueError,'literal paths differ'):H['manifest'](root)
+
+
+# APBRA-85 parallel governance checks.
+def v3_workflow_fixture():
+    current = (ROOT / ".github/workflows/bootstrap.yml").read_text()
+    if hashlib.sha256(current.encode()).hexdigest() == H.get("PARALLEL_WORKFLOW_SHA"):
+        return H["parallel_policy"]()["previous_workflow"](current)
+    return current
+
+
+class ParallelGovernance(unittest.TestCase):
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/bootstrap.yml").read_text()
+        self.doc = yaml.load(self.workflow, Loader=yaml.BaseLoader)
+        self.shards = tuple(f"governance_tests_{index}" for index in (1, 2, 3))
+
+    def test_workflow_preserves_prior_jobs_and_requires_each_shard(self):
+        self.assertEqual(CI["validate"](self.workflow), [])
+        previous = yaml.load(v3_workflow_fixture(), Loader=yaml.BaseLoader)
+        jobs = self.doc["jobs"]
+        old_jobs = previous["jobs"]
+        self.assertEqual(set(jobs), set(old_jobs) | set(self.shards))
+        self.assertEqual({job["timeout-minutes"] for job in jobs.values()}, {"45"})
+        self.assertEqual(self.doc["permissions"], previous["permissions"])
+        expected = ["governance", *self.shards]
+        for name in ("api", "web"):
+            self.assertEqual(jobs[name], dict(old_jobs[name], needs=expected))
+        self.assertEqual(jobs["bootstrap"]["needs"], [*expected, "api", "web"])
+        governance = old_jobs["governance"]
+        self.assertEqual(jobs["governance"], dict(
+            governance, steps=[step for step in governance["steps"]
+                               if step.get("run") != "python -m unittest discover -s tests/bootstrap -v"]))
+        for index, name in enumerate(self.shards, 1):
+            with self.subTest(shard=index):
+                job = jobs[name]
+                self.assertEqual(set(job), {"name", "runs-on", "timeout-minutes", "env", "steps"})
+                self.assertEqual(job["runs-on"], governance["runs-on"])
+                self.assertEqual(job["env"], governance["env"])
+                self.assertEqual(job["steps"][:3], governance["steps"][:3])
+                self.assertEqual(job["steps"][3]["run"].strip(), CI["COMMANDS"][1])
+                self.assertEqual(job["steps"][4]["run"], f"python scripts/bootstrap_governance_shard.py {index}")
+                self.assertEqual(len(job["steps"]), 5)
+
+    def test_aggregate_rejects_absent_and_nonpassing_results(self):
+        job = self.doc["jobs"]["bootstrap"]
+        self.assertEqual(job["name"], "APBRA Bootstrap Checks")
+        self.assertEqual(job["if"], "always()")
+        names = ["GOVERNANCE_RESULT", "SHARD_1_RESULT", "SHARD_2_RESULT", "SHARD_3_RESULT",
+                 "API_RESULT", "WEB_RESULT"]
+        self.assertEqual(list(job["env"]), names)
+        self.assertEqual(list(job["env"].values()),
+                         [f"${{{{ needs.{name}.result }}}}" for name in job["needs"]])
+        passed = dict.fromkeys(names, "success")
+
+        def shell(status):
+            return subprocess.run(["/bin/bash", "-e", "-c", job["steps"][0]["run"]],
+                                  env=status, capture_output=True).returncode
+
+        self.assertEqual(shell(passed), 0)
+        for name in names:
+            for state in ("failure", "cancelled", "skipped", ""):
+                with self.subTest(result=name, state=state):
+                    self.assertNotEqual(shell(dict(passed, **{name: state})), 0)
+            self.assertNotEqual(shell({key: value for key, value in passed.items() if key != name}), 0)
+
+    def test_workflow_rejects_omitted_duplicate_skipped_and_weakened_jobs(self):
+        changes = (
+            ("  governance_tests_3:", "  duplicated_tests_2:"),
+            ("governance_shard.py 3", "governance_shard.py 2"),
+            ('          test "$SHARD_3_RESULT" = success\n', ""),
+            ("  governance_tests_3:\n", "  governance_tests_3:\n    continue-on-error: true\n"),
+            ("  governance_tests_3:\n", "  governance_tests_3:\n    if: false\n"),
+            ("    timeout-minutes: 45", "    timeout-minutes: 46"),
+            ("    timeout-minutes: 45", "    timeout-minutes: '45'"),
+            ("fetch-depth: 0", "fetch-depth: 1"),
+            ("contents: read", "contents: write"),
+        )
+        for original, replacement in changes:
+            with self.subTest(mutation=original):
+                self.assertIn(original, self.workflow)
+                self.assertTrue(CI["validate"](self.workflow.replace(original, replacement, 1)))
+
+    def test_partitions_cover_reference_discovery_once_and_preserve_modules(self):
+        runner = H["parallel_policy"]()
+        loader = unittest.TestLoader()
+        discovered = loader.discover(str(ROOT / "tests/bootstrap"))
+        self.assertEqual(loader.errors, [])
+        reference = [test.id() for test in runner["cases"](discovered)]
+        shards = runner["partitions"](discovered)
+        ids = [{test.id() for test in shard} for shard in shards]
+        modules = [{type(test).__module__ for test in shard} for shard in shards]
+        self.assertEqual(len(shards), 3)
+        self.assertEqual(sum(map(len, ids)), len(reference))
+        self.assertEqual(set.union(*ids), set(reference))
+        for left, right in itertools.combinations(modules, 2):
+            self.assertFalse(left & right)
+        for shard in ids:
+            self.assertTrue(shard)
+        with self.assertRaises(ValueError):
+            runner["partitions"](unittest.TestSuite())
+        duplicate = shards[0][0]
+        with self.assertRaises(ValueError):
+            runner["partitions"](unittest.TestSuite([duplicate, duplicate]))
 
 
 if __name__ == '__main__':

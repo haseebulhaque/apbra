@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-85",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-85-20261204-PARALLEL-GOVERNANCE",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Complete the full bootstrap regression suite within the existing hosted job capacity by parallelizing whole discovered test modules.",
+  "requirements": [
+    "APBRA-85 PLAN 11217 records Haseeb Ul Haque\u2019s selection after PR214 failed twice at the 45-minute hosted governance limit.",
+    "Keep the same public standard runner, exact tools, read-only permission, complete checkout/history scan, canonical policy checks and required aggregate. Keep the timeout on each job at 45 minutes.",
+    "Run the standard complete unittest discovery across three deterministic disjoint whole-module shards, each required. Preserve application checks, the original preimages, and historical negative controls."
+  ],
+  "adrs": [
+    "ADR-041",
+    "ADR-048",
+    "ADR-051"
+  ],
+  "architecture_refs": [
+    "14.01",
+    "14.07",
+    "22.05 version 10",
+    "22.06",
+    "APBRA-85 PLAN 11217 and protected ruleset 23529228."
+  ],
+  "allowed_paths": [
+    ".github/workflows/bootstrap.yml",
+    "scripts/bootstrap_governance_shard.py",
+    "scripts/check_ci_browser_registration_v3.py",
+    "scripts/check_recovered_native_registration.py",
+    "tasks/APBRA-85-parallel-governance-ci-20261204.json",
+    "tests/bootstrap/test_ci_browser_registration_v3_scope.py",
+    "tests/bootstrap/test_recovered_native_registration_scope.py",
+    "tests/bootstrap/test_workflow_secrets.py"
+  ],
+  "restricted_paths": [
+    "apps/**",
+    "docs/**",
+    "agents/**",
+    "contracts/**",
+    "infra/**",
+    "workers/**",
+    "packages/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "The only admitted correction is the exact eight-path child of the real PR213 protected merge, or its equivalent GitHub checkout. An ordinary manual merge releases that packet.",
+    "Every discovered test is in exactly one shard. Each required job and shard must succeed. A missing, skipped, cancelled or failed dependency cannot pass the existing aggregate.",
+    "Existing v3 parser and bootstrap assertions use their complete immutable historical source, with the actual parallel workflow validated separately."
+  ],
+  "verification_required": [
+    "Run policy, exact canonical scope in all checkout forms, complete local bootstrap, shard union plus failure tests and pinned Linux history/working candidate secret scan.",
+    "Obtain independent security and release review and all required hosted CI for the final revisions. Record any unsuccessful attempt. Haseeb retains the manual merge decision."
+  ],
+  "out_of_scope": [
+    "Product, native GitHub permissions and rulesets, paid runners, job duration or failure-control relaxation, Foundry, previews or Azure changes. PR214 remains frozen pending the actual correction merge."
+  ],
+  "escalate_when": [
+    "Changing a path outside the exact eight files becomes necessary, earlier proof cannot be retained or any required validation fails."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex through GitHub haseebulhaque (30074430), APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "8208ba023c5bb670984d75ff77f5495f2f12dc9a",
+  "branch": "agent/APBRA-DEVOPS/APBRA-85-parallel-governance-ci",
+  "source_ids": [
+    "engineering-structure",
+    "task-contract",
+    "jira-workflow",
+    "solo-owner-policy"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the verified ordinary owner merge releases the parallel governance workflow. It issues no product source or cloud permission.",
+  "dependencies": [
+    "Exact PR213 ordinary protected-main merge; APBRA-85 PLAN 11217 and amendment 11218; both retained PR214 GitHub Actions failures."
+  ]
+}

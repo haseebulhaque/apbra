@@ -410,3 +410,42 @@ HISTORICAL_FOUNDATION_ADAPTER = ('                shutil.copyfile(source, target
 
 def strip_historical_foundation_adapter(source):
     return restore_test_adapters(source, [HISTORICAL_FOUNDATION_ADAPTER], 'test_invited_private_case_foundation_scope.py')
+
+
+# Preserve the v3 policy above for immutable historical workflows.
+_validate_v3_workflow = validate_workflow
+_project_v3_workflow = workflow_projection
+PARALLEL_WORKFLOW_SHA = "2d67bfa7e4b78a736707954bc6c1de7d1fb16f902b1e2c88f2b43b3f5a826c49"
+
+
+def parallel_helper_preimage(data):
+    original, marker, _ = data.partition(b"\n\n# Preserve the v3 policy above for immutable historical workflows.\n")
+    if not marker or hashlib.sha256(original).hexdigest() != "0226cfb94e9c723b1f88459d897ea702fe130a8f742f68d4c66519f2c950d116":
+        raise ValueError("Immutable v3 helper preimage differs")
+    return original
+
+
+def parallel_policy():
+    import runpy
+
+    helper = "scripts/bootstrap_governance_shard.py"
+    if not safe(ROOT, helper) or hashlib.sha256((ROOT / helper).read_bytes()).hexdigest() != "293be140484de9e48f01b6fa6bac517dc21acc9caa3c6725293c0c321dcfd863":
+        raise ValueError("Parallel governance helper differs")
+    return runpy.run_path(ROOT / helper)
+
+
+def validate_workflow(text):
+    if hashlib.sha256(text.encode()).hexdigest() != PARALLEL_WORKFLOW_SHA:
+        return _validate_v3_workflow(text)
+    try:
+        # Check the new YAML itself as well as the exact historical inverse.
+        yaml.load(text, Loader=UniqueLoader)
+        return _validate_v3_workflow(parallel_policy()["previous_workflow"](text))
+    except (yaml.YAMLError, OSError, ValueError, KeyError, TypeError):
+        return ["Parallel governance policy unavailable or invalid"]
+
+
+def workflow_projection(root, text):
+    if hashlib.sha256(text.encode()).hexdigest() == PARALLEL_WORKFLOW_SHA:
+        text = parallel_policy()["previous_workflow"](text)
+    return _project_v3_workflow(root, text)

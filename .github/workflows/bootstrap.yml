@@ -35,8 +35,6 @@ jobs:
         run: python scripts/check_ci_policy.py
       - name: Validate engineering contracts and scope
         run: python scripts/check_bootstrap.py --report artifacts/bootstrap/checks.json
-      - name: Exercise positive and negative tests
-        run: python -m unittest discover -s tests/bootstrap -v
       - name: Retain bounded checker evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -45,9 +43,75 @@ jobs:
           path: artifacts/bootstrap/checks.json
           if-no-files-found: error
           retention-days: 7
+  governance_tests_1:
+    name: APBRA Governance Tests 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.19.0'
+      - name: Install exact engineering tooling
+        run: |
+          python -m pip install --only-binary=:all: --no-deps -r requirements-bootstrap.txt
+      - name: Exercise all assigned bootstrap tests
+        run: python scripts/bootstrap_governance_shard.py 1
+  governance_tests_2:
+    name: APBRA Governance Tests 2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.19.0'
+      - name: Install exact engineering tooling
+        run: |
+          python -m pip install --only-binary=:all: --no-deps -r requirements-bootstrap.txt
+      - name: Exercise all assigned bootstrap tests
+        run: python scripts/bootstrap_governance_shard.py 2
+  governance_tests_3:
+    name: APBRA Governance Tests 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.19.0'
+      - name: Install exact engineering tooling
+        run: |
+          python -m pip install --only-binary=:all: --no-deps -r requirements-bootstrap.txt
+      - name: Exercise all assigned bootstrap tests
+        run: python scripts/bootstrap_governance_shard.py 3
   api:
     name: APBRA API Checks
-    needs: governance
+    needs: [governance, governance_tests_1, governance_tests_2, governance_tests_3]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -110,7 +174,7 @@ jobs:
           uv --directory apps/api run --frozen python -c "import psycopg; connection=psycopg.connect('postgresql://postgres@127.0.0.1:5432/apbra'); row=connection.execute('SELECT value FROM backend_test_isolation_sentinel').fetchone(); assert row == ('preserved',), row; connection.close()"
   web:
     name: APBRA Web Checks
-    needs: governance
+    needs: [governance, governance_tests_1, governance_tests_2, governance_tests_3]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -172,17 +236,23 @@ jobs:
           npm --prefix apps/web run test:e2e
   bootstrap:
     name: APBRA Bootstrap Checks
-    needs: [governance, api, web]
+    needs: [governance, governance_tests_1, governance_tests_2, governance_tests_3, api, web]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       GOVERNANCE_RESULT: ${{ needs.governance.result }}
+      SHARD_1_RESULT: ${{ needs.governance_tests_1.result }}
+      SHARD_2_RESULT: ${{ needs.governance_tests_2.result }}
+      SHARD_3_RESULT: ${{ needs.governance_tests_3.result }}
       API_RESULT: ${{ needs.api.result }}
       WEB_RESULT: ${{ needs.web.result }}
     steps:
       - name: Require every mandatory job to succeed
         run: |
           test "$GOVERNANCE_RESULT" = success
+          test "$SHARD_1_RESULT" = success
+          test "$SHARD_2_RESULT" = success
+          test "$SHARD_3_RESULT" = success
           test "$API_RESULT" = success
           test "$WEB_RESULT" = success
