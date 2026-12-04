@@ -2,9 +2,132 @@
 import hashlib,json,subprocess,re
 from pathlib import Path
 from fnmatch import fnmatchcase
-G = {'apps/api/tests/conftest.py', 'apps/api/tests/test_foundry_private_preparation.py', 'apps/api/tests/test_foundry_report_runtime.py', 'apps/api/tests/test_native_case_files.py', 'apps/api/tests/test_native_contracts.py', 'apps/api/tests/test_native_response_integration.py', 'apps/api/tests/test_report_authorization_clock.py', 'docs/engineering/recovered-native-frozen-manifests.json', 'docs/engineering/recovered-native-public-registration.md', 'scripts/check_bootstrap.py', 'scripts/check_nv.py', 'scripts/check_recovered_native_registration.py', 'tasks/APBRA-160-recovered-account-public-v2.json', 'tasks/APBRA-183-native-organisation-public-v2.json', 'tasks/APBRA-183-recovered-native-registration-public-v2.json', 'tests/bootstrap/fixtures/settings-release-proof-c92d488-application.txt', 'tests/bootstrap/test_dispatch_audit_20261019_scope.py', 'tests/bootstrap/test_native_output_verification_20261019_scope.py', 'tests/bootstrap/test_recovered_native_registration_scope.py', 'tests/bootstrap/test_settings_release_proof_scope.py', 'tests/bootstrap/test_tenant_document_drafts_20261013_scope.py'}
-Q = {'apps/api/alembic/versions/20261105_15_tenant_date_display.py', 'apps/api/alembic/versions/20261105_16_session_identity_contact.py', 'apps/api/alembic/versions/20261106_17_password_auth.py', 'apps/api/pyproject.toml', 'apps/api/src/apbra_api/api.py', 'apps/api/src/apbra_api/application.py', 'apps/api/src/apbra_api/config.py', 'apps/api/src/apbra_api/domain.py', 'apps/api/src/apbra_api/foundry_admin_reads.py', 'apps/api/src/apbra_api/foundry_agent_details.py', 'apps/api/src/apbra_api/foundry_browser_handoff.py', 'apps/api/src/apbra_api/foundry_browser_relay.py', 'apps/api/src/apbra_api/foundry_catalogue_lease.py', 'apps/api/src/apbra_api/foundry_memory_handoff.py', 'apps/api/src/apbra_api/foundry_private_preparation.py', 'apps/api/src/apbra_api/foundry_report_runtime.py', 'apps/api/src/apbra_api/main.py', 'apps/api/src/apbra_api/native_case_files.py', 'apps/api/src/apbra_api/native_goal_context.py', 'apps/api/src/apbra_api/native_response_api.py', 'apps/api/src/apbra_api/native_response_probe.py', 'apps/api/src/apbra_api/observability.py', 'apps/api/src/apbra_api/oidc_adapter.py', 'apps/api/src/apbra_api/password_auth.py', 'apps/api/src/apbra_api/persistence.py', 'apps/api/src/apbra_api/request_outputs.py', 'apps/api/src/apbra_api/tenant_date_display.py', 'apps/api/tests/conftest.py', 'apps/api/tests/test_authentication.py', 'apps/api/tests/test_foundry_admin_reads.py', 'apps/api/tests/test_foundry_agent_details.py', 'apps/api/tests/test_foundry_artifacts.py', 'apps/api/tests/test_foundry_browser_handoff.py', 'apps/api/tests/test_foundry_browser_relay.py', 'apps/api/tests/test_foundry_catalogue_lease.py', 'apps/api/tests/test_foundry_memory_handoff.py', 'apps/api/tests/test_foundry_private_preparation.py', 'apps/api/tests/test_foundry_report_runtime.py', 'apps/api/tests/test_migrations.py', 'apps/api/tests/test_native_case_files.py', 'apps/api/tests/test_native_contracts.py', 'apps/api/tests/test_native_goal_context.py', 'apps/api/tests/test_native_response_integration.py', 'apps/api/tests/test_observability.py', 'apps/api/tests/test_password_auth.py', 'apps/api/tests/test_report_authorization_clock.py', 'apps/api/tests/test_request_outputs.py', 'apps/api/tests/test_tenant_date_display.py', 'apps/api/uv.lock', 'apps/web/e2e/tenant-settings.spec.ts', 'apps/web/src/AdminUI.test.tsx', 'apps/web/src/AdminUI.tsx', 'apps/web/src/BusinessReportJourney.test.tsx', 'apps/web/src/BusinessReportJourney.tsx', 'apps/web/src/EnterpriseApp.tsx', 'apps/web/src/PasswordAccount.test.tsx', 'apps/web/src/PasswordAccount.tsx', 'apps/web/src/RequestOutputs.test.tsx', 'apps/web/src/RequestOutputs.tsx', 'apps/web/src/SavedAzureAnswer.test.tsx', 'apps/web/src/SavedAzureAnswer.tsx', 'apps/web/src/TenantDateTime.test.tsx', 'apps/web/src/TenantDateTime.tsx', 'apps/web/src/TenantObservability.test.tsx', 'apps/web/src/TenantObservability.tsx', 'apps/web/src/api.test.ts', 'apps/web/src/api.ts', 'apps/web/src/businessAgent.test.ts', 'apps/web/src/businessAgent.ts', 'apps/web/src/durableConversation.tsx', 'apps/web/src/durableGeneration.test.tsx', 'apps/web/src/durableGeneration.tsx', 'apps/web/src/privateCases.test.tsx', 'apps/web/src/privateCases.tsx', 'apps/web/src/style.css'}
-N = {'apps/api/src/apbra_api/api.py', 'apps/api/src/apbra_api/password_auth.py', 'apps/api/alembic/versions/20261108_18_native_organisation.py', 'apps/api/src/apbra_api/domain.py', 'apps/web/src/api.ts', 'apps/api/tests/test_request_outputs.py', 'apps/web/src/privateCases.test.tsx', 'apps/web/src/privateCases.tsx', 'apps/api/tests/test_password_auth.py', 'apps/web/src/style.css', 'apps/api/src/apbra_api/persistence.py', 'apps/api/tests/test_migrations.py', 'apps/api/tests/test_native_organisation.py', 'apps/api/src/apbra_api/native_organisation.py', 'apps/api/src/apbra_api/application.py', 'apps/web/src/PasswordAccount.tsx', 'apps/web/src/PasswordAccount.test.tsx'}
+# Ordered path inventory retained from public v2.
+_PATH_PREFIXES = ('apps/api/src/apbra_api/', 'apps/api/tests/', 'apps/api/alembic/versions/', 'apps/web/src/', 'tests/bootstrap/')
+
+
+def _expand_paths(inventory):
+    return tuple(_PATH_PREFIXES[int(path[0])] + path[1:] if path[0].isdigit() else path
+                 for path in inventory.splitlines())
+
+
+_G_PATHS = """1conftest.py
+1test_foundry_private_preparation.py
+1test_foundry_report_runtime.py
+1test_native_case_files.py
+1test_native_contracts.py
+1test_native_response_integration.py
+1test_report_authorization_clock.py
+docs/engineering/recovered-native-frozen-manifests.json
+docs/engineering/recovered-native-public-registration.md
+scripts/check_bootstrap.py
+scripts/check_nv.py
+scripts/check_recovered_native_registration.py
+tasks/APBRA-160-recovered-account-public-v2.json
+tasks/APBRA-183-native-organisation-public-v2.json
+tasks/APBRA-183-recovered-native-registration-public-v2.json
+4fixtures/settings-release-proof-c92d488-application.txt
+4test_dispatch_audit_20261019_scope.py
+4test_native_output_verification_20261019_scope.py
+4test_recovered_native_registration_scope.py
+4test_settings_release_proof_scope.py
+4test_tenant_document_drafts_20261013_scope.py"""
+G = set(_expand_paths(_G_PATHS))
+_Q_PATHS = """220261105_15_tenant_date_display.py
+220261105_16_session_identity_contact.py
+220261106_17_password_auth.py
+apps/api/pyproject.toml
+0api.py
+0application.py
+0config.py
+0domain.py
+0foundry_admin_reads.py
+0foundry_agent_details.py
+0foundry_browser_handoff.py
+0foundry_browser_relay.py
+0foundry_catalogue_lease.py
+0foundry_memory_handoff.py
+0foundry_private_preparation.py
+0foundry_report_runtime.py
+0main.py
+0native_case_files.py
+0native_goal_context.py
+0native_response_api.py
+0native_response_probe.py
+0observability.py
+0oidc_adapter.py
+0password_auth.py
+0persistence.py
+0request_outputs.py
+0tenant_date_display.py
+1conftest.py
+1test_authentication.py
+1test_foundry_admin_reads.py
+1test_foundry_agent_details.py
+1test_foundry_artifacts.py
+1test_foundry_browser_handoff.py
+1test_foundry_browser_relay.py
+1test_foundry_catalogue_lease.py
+1test_foundry_memory_handoff.py
+1test_foundry_private_preparation.py
+1test_foundry_report_runtime.py
+1test_migrations.py
+1test_native_case_files.py
+1test_native_contracts.py
+1test_native_goal_context.py
+1test_native_response_integration.py
+1test_observability.py
+1test_password_auth.py
+1test_report_authorization_clock.py
+1test_request_outputs.py
+1test_tenant_date_display.py
+apps/api/uv.lock
+apps/web/e2e/tenant-settings.spec.ts
+3AdminUI.test.tsx
+3AdminUI.tsx
+3BusinessReportJourney.test.tsx
+3BusinessReportJourney.tsx
+3EnterpriseApp.tsx
+3PasswordAccount.test.tsx
+3PasswordAccount.tsx
+3RequestOutputs.test.tsx
+3RequestOutputs.tsx
+3SavedAzureAnswer.test.tsx
+3SavedAzureAnswer.tsx
+3TenantDateTime.test.tsx
+3TenantDateTime.tsx
+3TenantObservability.test.tsx
+3TenantObservability.tsx
+3api.test.ts
+3api.ts
+3businessAgent.test.ts
+3businessAgent.ts
+3durableConversation.tsx
+3durableGeneration.test.tsx
+3durableGeneration.tsx
+3privateCases.test.tsx
+3privateCases.tsx
+3style.css"""
+Q = set(_expand_paths(_Q_PATHS))
+_N_PATHS = """0api.py
+0password_auth.py
+220261108_18_native_organisation.py
+0domain.py
+3api.ts
+1test_request_outputs.py
+3privateCases.test.tsx
+3privateCases.tsx
+1test_password_auth.py
+3style.css
+0persistence.py
+1test_migrations.py
+1test_native_organisation.py
+0native_organisation.py
+0application.py
+3PasswordAccount.tsx
+3PasswordAccount.test.tsx"""
+N = set(_expand_paths(_N_PATHS))
+# End ordered public-v2 path inventory.
 R = 'agent/APBRA-DEVOPS/APBRA-183-public-governance'
 QB = 'agent/APBRA-DEVOPS/APBRA-160-recovered-account-public-v2'
 NB = 'agent/APBRA-DEVOPS/APBRA-183-native-organisation-public-v2'
@@ -20,122 +143,122 @@ MANIFEST_SHA = '78fbc2dc6597d885344321cf668f8df28ffaa76ab5d27bc78a6746ed1e1d6433
 BASE = '444f4828c87a3a158fc102efae37196540cbbafa'
 # Derive the old bootstrap edit pairs from their indentation and retained lines.
 BOOT_EDITS = [(indent * ' ' + line, line) for indent, line in (
-    (4, "'apps/web/e2e/tenant-settings.spec.ts',\n"),
-    (4, "'tasks/APBRA-160-demo-ux.json',\n"),
-    (4, "'tests/bootstrap/test_demo_ux_scope.py',\n"),
-    (4, "('apbra-160-historical-business-shell','8388610',2,'b44375446b2ce03e03c22136aa0cd74938253a88ab0c27cb7bbac89fc6ea4304'),\n"),
-    (4, "('apbra-160-conversational-ux-history','3932422',8,'c3eaabbceee9fa5f3f1f4cd18bfb4fe0f6a63a6b447731d920cac35bcbc6174a'),\n"),
-    (4, "('apbra-160-future-native-platform','7864321',2,'10502b3d6cf59134982ec231ed0081aaac7a6c8a1cd070bdd3f969d366494444'),\n"),
-    (4, "('apbra-160-use-cases-acceptance','3932402',5,'3faf1efa272470e3771f72f65d7a47e9d5026e12d31a689c19378f3ac9e644d5'),\n"),
-    (4, "'apps/web/.env.example','apps/web/README.md',\n"),
-    (4, "'apps/web/knowledge/accessibility-standards.md',\n"),
-    (4, "'apps/web/knowledge/corporate-branding.md',\n"),
-    (4, "'apps/web/knowledge/deployment-standards.md',\n"),
-    (4, "'apps/web/knowledge/powerbi-modelling-standards.md',\n"),
-    (4, "'apps/web/knowledge/report-design-standards.md',\n"),
-    (4, "'apps/web/package-lock.json','apps/web/package.json',\n"),
-    (4, "'apps/web/scripts/foundry-smoke.mjs','apps/web/src/App.test.tsx',\n"),
-    (4, "'apps/web/src/App.tsx','apps/web/src/EnterpriseApp.tsx',\n"),
-    (4, "'apps/web/src/archive.ts','apps/web/src/foundry.test.ts',\n"),
-    (4, "'apps/web/src/foundry.ts','apps/web/src/genericFoundry.integration.test.ts',\n"),
-    (4, "'apps/web/src/genericPowerBI.test.ts','apps/web/src/genericPowerBI.ts',\n"),
-    (4, "'apps/web/src/guardrail.test.ts','apps/web/src/guardrail.ts',\n"),
-    (4, "'apps/web/src/guardrailPolicy.json','apps/web/src/main.tsx',\n"),
-    (4, "'apps/web/src/powerbi.test.ts','apps/web/src/powerbi.ts',\n"),
-    (4, "'apps/web/src/rag.test.ts','apps/web/src/rag.ts','apps/web/src/raw.d.ts',\n"),
-    (4, "'apps/web/src/requirements.test.ts','apps/web/src/requirements.ts',\n"),
-    (4, "'apps/web/src/schemaIngestion.test.ts','apps/web/src/schemaIngestion.ts',\n"),
-    (4, "'apps/web/src/style.css','apps/web/src/tenant.ts',\n"),
-    (4, "'apps/web/src/validationProfile.json','apps/web/src/workflow.ts',\n"),
-    (4, "'README.md','AGENTS.md','ARCHITECTURE.md','REQUIREMENTS.md',\n"),
-    (4, "'DATA-MODEL.md','AI-RAG-SPEC.md','POWERBI-GENERATION-SPEC.md',\n"),
-    (4, "'MVP-ACCEPTANCE-CRITERIA.md','docs/source-register.json',\n"),
-    (4, "'agents/catalog.json','tasks/APBRA-85-bootstrap.json',\n"),
-    (4, "'contracts/engineering/task-contract.schema.json',\n"),
-    (4, "'contracts/engineering/agent-catalog.schema.json',\n"),
-    (4, "'.github/CODEOWNERS','.github/pull_request_template.md',\n"),
-    (4, "'.github/workflows/bootstrap.yml','requirements-bootstrap.txt',\n"),
-    (4, "'docs/engineering/repository-controls.md','docs/engineering/codex-handoff.md',\n"),
-    (4, "'docs/decisions/implementation-baseline.md','tests/bootstrap/test_bootstrap.py',\n"),
-    (4, "'PLANNER','ARCH','DEV-BE','DEV-FE','AI','RAG','PBI',\n"),
-    (4, "'QA','SEC','REVIEW','DEVOPS','DOCS')}\n"),
-    (8, "not path.startswith('/')and all(p not in('','.','..')for p in path.split('/'))\n"),
-    (8, "task.get('task_id') in {'APBRA-163', 'APBRA-164'} and\n"),
-    (8, "path == 'tests/bootstrap/test_ci_policy.py' and\n"),
-    (8, "path in task['allowed_paths']\n"),
-    (8, "any(matches(path, p) for p in task['allowed_paths']) and\n"),
-    (8, "any(matches(path, p) for p in card['allowed_paths'])\n"),
-    (4, "registered['branch'],registered['base_commit'])!=('APBRA-160','APBRA-DEVOPS','0.1',branch,base):\n"),
-    (5, "rows[0].get('status'))!=(content_id,version,'ACCEPTED')or digest(rows[0])!=expected):\n"),
-    (16, "[row.get('id') for row in appended_rows] !=\n"),
-    (12, "active_branch == 'agent/APBRA-DEVOPS/APBRA-163-durable-conversation-evidence-acceptance' and\n"),
-    (24, "'mvp1-invited-private-case-foundation',\n"),
-    (24, "'mvp1-invited-private-case-foundation-scope-amendment']:\n"),
-    (24, "'mvp1-durable-conversation-evidence-acceptance',\n"),
-    (24, "'mvp1-durable-conversation-evidence-acceptance-ci-amendment',\n"),
-    (24, "'mvp1-durable-conversation-evidence-acceptance-historical-capacity-fixture']:\n"),
-    (24, "model_led_flexible_delivery_task['agent_card_version']) != ('APBRA-174', 'APBRA-DEVOPS', '0.1'):\n"),
-    (24, "model_led_flexible_delivery_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
-    (39, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_SOURCE_ID), None)\n"),
-    (41, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_AMENDMENT_SOURCE_ID), None)\n"),
-    (40, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_CI_CAPACITY_SOURCE_ID), None)\n"),
-    (24, "deployment_portability_entitlement_docs_task['agent_card_version']) != ('APBRA-175', 'APBRA-DEVOPS', '0.1'):\n"),
-    (24, "deployment_portability_entitlement_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
-    (20, "(DEPLOYMENT_PORTABILITY_SOURCE_ID, '9568258', DEPLOYMENT_PORTABILITY_SOURCE_SHA256),\n"),
-    (20, "(ENTITLEMENT_ARCHITECTURE_SOURCE_ID, '9535525', ENTITLEMENT_ARCHITECTURE_SOURCE_SHA256),\n"),
-    (32, "package_source.get('version') != 1 or package_source.get('status') != 'ACCEPTED'):\n"),
-    (24, "owner_onboarding_identity_docs_task['agent_card_version']) != ('APBRA-176', 'APBRA-DOCS', '0.1'):\n"),
-    (24, "owner_onboarding_identity_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
-    (20, "(OWNER_ONBOARDING_IDENTITY_SOURCE_ID, '4030847', 4, OWNER_ONBOARDING_IDENTITY_SOURCE_SHA256),\n"),
-    (20, "(OWNER_ONBOARDING_REQUIREMENTS_SOURCE_ID, '3932362', 7, OWNER_ONBOARDING_REQUIREMENTS_SOURCE_SHA256),\n"),
-    (24, "candidate_source_safety_task['agent_card_version']) != ('APBRA-108', 'APBRA-DEVOPS', '0.1'):\n"),
-    (24, "len(candidate_source_safety_task['allowed_paths']) != len(CANDIDATE_SOURCE_SAFETY_PATHS)):\n"),
-    (24, "candidate_source_safety_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
-    (12, "root, catalog, sources, filename='APBRA-160-provider-retrieval.json', label='provider retrieval',\n"),
-    (12, "branch=PROVIDER_RETRIEVAL_BRANCH, base='e3f782535e41bef1034222227ef706e1cf0bfac1', paths=PROVIDER_RETRIEVAL_PATHS,\n"),
-    (12, "count_label='29')\n"),
-    (12, "root, catalog, sources, filename='APBRA-160-foundry-host.json', label='Foundry host',\n"),
-    (12, "branch=FOUNDRY_HOST_BRANCH, base='78346bb7d253e7f649858f4a251a04d8663670b7', paths=FOUNDRY_HOST_PATHS,\n"),
-    (12, "count_label='six')\n"),
-    (12, "root, catalog, sources, filename='APBRA-160-foundry-qualification.json', label='Foundry qualification',\n"),
-    (12, "branch=FOUNDRY_QUALIFICATION_BRANCH, base='3f27674158d0924545ccf9f9f70e549c0292377b', paths=FOUNDRY_QUALIFICATION_PATHS,\n"),
-    (12, "count_label='three')\n"),
-    (20, "foundry_schema_task, sort_keys=True, separators=(',', ':'),\n"),
-    (20, "foundry_schema_task['task_id'],\n"),
-    (20, "foundry_schema_task['assigned_agent'],\n"),
-    (20, "foundry_schema_task['agent_card_version'],\n"),
-    (16, ") != ('APBRA-160', 'APBRA-DEVOPS', '0.1'):\n"),
-    (20, "set(foundry_schema_task['allowed_paths']) != FOUNDRY_SCHEMA_PATHS\n"),
-    (20, "or len(foundry_schema_task['allowed_paths']) != len(FOUNDRY_SCHEMA_PATHS)\n"),
-    (20, "foundry_schema_task['task_mode'],\n"),
-    (20, "foundry_schema_task['readiness'],\n"),
-    (20, "foundry_schema_task['owner_acceptance'],\n"),
-    (24, "foundry_schema_task[section], sort_keys=True, separators=(',', ':'),\n"),
-    (20, "demo_ux_task, sort_keys=True, separators=(',', ':'),\n"),
-    (20, "demo_ux_task['task_id'], demo_ux_task['assigned_agent'],\n"),
-    (20, "demo_ux_task['agent_card_version'], demo_ux_task['branch'],\n"),
-    (20, "demo_ux_task['base_commit'],\n"),
-    (20, "'APBRA-160', 'APBRA-DEVOPS', '0.1', DEMO_UX_BRANCH,\n"),
-    (20, "'6ad7ee7e2d6a16fb71cc8f05ebf35f3affaf49a7',\n"),
-    (20, "set(demo_ux_task['allowed_paths']) != DEMO_UX_PATHS\n"),
-    (20, "or len(demo_ux_task['allowed_paths']) != len(DEMO_UX_PATHS)\n"),
-    (20, "or any('*' in path for path in demo_ux_task['allowed_paths'])\n"),
-    (20, "demo_ux_task['task_mode'], demo_ux_task['readiness'],\n"),
-    (20, "demo_ux_task['owner_acceptance'],\n"),
-    (24, "demo_ux_task[section], sort_keys=True, separators=(',', ':'),\n"),
-    (28, "row.get('content_id'), row.get('version'), row.get('status')\n"),
-    (20, "private_content_storage_task, sort_keys=True, separators=(',', ':')\n"),
-    (20, "private_content_storage_task['task_id'],\n"),
-    (20, "private_content_storage_task['assigned_agent'],\n"),
-    (20, "private_content_storage_task['agent_card_version'],\n"),
-    (20, "set(private_content_storage_task['allowed_paths']) != PRIVATE_CONTENT_STORAGE_PATHS\n"),
+	(4, "'apps/web/e2e/tenant-settings.spec.ts',\n"),
+	(4, "'tasks/APBRA-160-demo-ux.json',\n"),
+	(4, "'tests/bootstrap/test_demo_ux_scope.py',\n"),
+	(4, "('apbra-160-historical-business-shell','8388610',2,'b44375446b2ce03e03c22136aa0cd74938253a88ab0c27cb7bbac89fc6ea4304'),\n"),
+	(4, "('apbra-160-conversational-ux-history','3932422',8,'c3eaabbceee9fa5f3f1f4cd18bfb4fe0f6a63a6b447731d920cac35bcbc6174a'),\n"),
+	(4, "('apbra-160-future-native-platform','7864321',2,'10502b3d6cf59134982ec231ed0081aaac7a6c8a1cd070bdd3f969d366494444'),\n"),
+	(4, "('apbra-160-use-cases-acceptance','3932402',5,'3faf1efa272470e3771f72f65d7a47e9d5026e12d31a689c19378f3ac9e644d5'),\n"),
+	(4, "'apps/web/.env.example','apps/web/README.md',\n"),
+	(4, "'apps/web/knowledge/accessibility-standards.md',\n"),
+	(4, "'apps/web/knowledge/corporate-branding.md',\n"),
+	(4, "'apps/web/knowledge/deployment-standards.md',\n"),
+	(4, "'apps/web/knowledge/powerbi-modelling-standards.md',\n"),
+	(4, "'apps/web/knowledge/report-design-standards.md',\n"),
+	(4, "'apps/web/package-lock.json','apps/web/package.json',\n"),
+	(4, "'apps/web/scripts/foundry-smoke.mjs','apps/web/src/App.test.tsx',\n"),
+	(4, "'apps/web/src/App.tsx','apps/web/src/EnterpriseApp.tsx',\n"),
+	(4, "'apps/web/src/archive.ts','apps/web/src/foundry.test.ts',\n"),
+	(4, "'apps/web/src/foundry.ts','apps/web/src/genericFoundry.integration.test.ts',\n"),
+	(4, "'apps/web/src/genericPowerBI.test.ts','apps/web/src/genericPowerBI.ts',\n"),
+	(4, "'apps/web/src/guardrail.test.ts','apps/web/src/guardrail.ts',\n"),
+	(4, "'apps/web/src/guardrailPolicy.json','apps/web/src/main.tsx',\n"),
+	(4, "'apps/web/src/powerbi.test.ts','apps/web/src/powerbi.ts',\n"),
+	(4, "'apps/web/src/rag.test.ts','apps/web/src/rag.ts','apps/web/src/raw.d.ts',\n"),
+	(4, "'apps/web/src/requirements.test.ts','apps/web/src/requirements.ts',\n"),
+	(4, "'apps/web/src/schemaIngestion.test.ts','apps/web/src/schemaIngestion.ts',\n"),
+	(4, "'apps/web/src/style.css','apps/web/src/tenant.ts',\n"),
+	(4, "'apps/web/src/validationProfile.json','apps/web/src/workflow.ts',\n"),
+	(4, "'README.md','AGENTS.md','ARCHITECTURE.md','REQUIREMENTS.md',\n"),
+	(4, "'DATA-MODEL.md','AI-RAG-SPEC.md','POWERBI-GENERATION-SPEC.md',\n"),
+	(4, "'MVP-ACCEPTANCE-CRITERIA.md','docs/source-register.json',\n"),
+	(4, "'agents/catalog.json','tasks/APBRA-85-bootstrap.json',\n"),
+	(4, "'contracts/engineering/task-contract.schema.json',\n"),
+	(4, "'contracts/engineering/agent-catalog.schema.json',\n"),
+	(4, "'.github/CODEOWNERS','.github/pull_request_template.md',\n"),
+	(4, "'.github/workflows/bootstrap.yml','requirements-bootstrap.txt',\n"),
+	(4, "'docs/engineering/repository-controls.md','docs/engineering/codex-handoff.md',\n"),
+	(4, "'docs/decisions/implementation-baseline.md','tests/bootstrap/test_bootstrap.py',\n"),
+	(4, "'PLANNER','ARCH','DEV-BE','DEV-FE','AI','RAG','PBI',\n"),
+	(4, "'QA','SEC','REVIEW','DEVOPS','DOCS')}\n"),
+	(8, "not path.startswith('/')and all(p not in('','.','..')for p in path.split('/'))\n"),
+	(8, "task.get('task_id') in {'APBRA-163', 'APBRA-164'} and\n"),
+	(8, "path == 'tests/bootstrap/test_ci_policy.py' and\n"),
+	(8, "path in task['allowed_paths']\n"),
+	(8, "any(matches(path, p) for p in task['allowed_paths']) and\n"),
+	(8, "any(matches(path, p) for p in card['allowed_paths'])\n"),
+	(4, "registered['branch'],registered['base_commit'])!=('APBRA-160','APBRA-DEVOPS','0.1',branch,base):\n"),
+	(5, "rows[0].get('status'))!=(content_id,version,'ACCEPTED')or digest(rows[0])!=expected):\n"),
+	(16, "[row.get('id') for row in appended_rows] !=\n"),
+	(12, "active_branch == 'agent/APBRA-DEVOPS/APBRA-163-durable-conversation-evidence-acceptance' and\n"),
+	(24, "'mvp1-invited-private-case-foundation',\n"),
+	(24, "'mvp1-invited-private-case-foundation-scope-amendment']:\n"),
+	(24, "'mvp1-durable-conversation-evidence-acceptance',\n"),
+	(24, "'mvp1-durable-conversation-evidence-acceptance-ci-amendment',\n"),
+	(24, "'mvp1-durable-conversation-evidence-acceptance-historical-capacity-fixture']:\n"),
+	(24, "model_led_flexible_delivery_task['agent_card_version']) != ('APBRA-174', 'APBRA-DEVOPS', '0.1'):\n"),
+	(24, "model_led_flexible_delivery_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+	(39, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_SOURCE_ID), None)\n"),
+	(41, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_AMENDMENT_SOURCE_ID), None)\n"),
+	(40, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_CI_CAPACITY_SOURCE_ID), None)\n"),
+	(24, "deployment_portability_entitlement_docs_task['agent_card_version']) != ('APBRA-175', 'APBRA-DEVOPS', '0.1'):\n"),
+	(24, "deployment_portability_entitlement_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+	(20, "(DEPLOYMENT_PORTABILITY_SOURCE_ID, '9568258', DEPLOYMENT_PORTABILITY_SOURCE_SHA256),\n"),
+	(20, "(ENTITLEMENT_ARCHITECTURE_SOURCE_ID, '9535525', ENTITLEMENT_ARCHITECTURE_SOURCE_SHA256),\n"),
+	(32, "package_source.get('version') != 1 or package_source.get('status') != 'ACCEPTED'):\n"),
+	(24, "owner_onboarding_identity_docs_task['agent_card_version']) != ('APBRA-176', 'APBRA-DOCS', '0.1'):\n"),
+	(24, "owner_onboarding_identity_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+	(20, "(OWNER_ONBOARDING_IDENTITY_SOURCE_ID, '4030847', 4, OWNER_ONBOARDING_IDENTITY_SOURCE_SHA256),\n"),
+	(20, "(OWNER_ONBOARDING_REQUIREMENTS_SOURCE_ID, '3932362', 7, OWNER_ONBOARDING_REQUIREMENTS_SOURCE_SHA256),\n"),
+	(24, "candidate_source_safety_task['agent_card_version']) != ('APBRA-108', 'APBRA-DEVOPS', '0.1'):\n"),
+	(24, "len(candidate_source_safety_task['allowed_paths']) != len(CANDIDATE_SOURCE_SAFETY_PATHS)):\n"),
+	(24, "candidate_source_safety_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+	(12, "root, catalog, sources, filename='APBRA-160-provider-retrieval.json', label='provider retrieval',\n"),
+	(12, "branch=PROVIDER_RETRIEVAL_BRANCH, base='e3f782535e41bef1034222227ef706e1cf0bfac1', paths=PROVIDER_RETRIEVAL_PATHS,\n"),
+	(12, "count_label='29')\n"),
+	(12, "root, catalog, sources, filename='APBRA-160-foundry-host.json', label='Foundry host',\n"),
+	(12, "branch=FOUNDRY_HOST_BRANCH, base='78346bb7d253e7f649858f4a251a04d8663670b7', paths=FOUNDRY_HOST_PATHS,\n"),
+	(12, "count_label='six')\n"),
+	(12, "root, catalog, sources, filename='APBRA-160-foundry-qualification.json', label='Foundry qualification',\n"),
+	(12, "branch=FOUNDRY_QUALIFICATION_BRANCH, base='3f27674158d0924545ccf9f9f70e549c0292377b', paths=FOUNDRY_QUALIFICATION_PATHS,\n"),
+	(12, "count_label='three')\n"),
+	(20, "foundry_schema_task, sort_keys=True, separators=(',', ':'),\n"),
+	(20, "foundry_schema_task['task_id'],\n"),
+	(20, "foundry_schema_task['assigned_agent'],\n"),
+	(20, "foundry_schema_task['agent_card_version'],\n"),
+	(16, ") != ('APBRA-160', 'APBRA-DEVOPS', '0.1'):\n"),
+	(20, "set(foundry_schema_task['allowed_paths']) != FOUNDRY_SCHEMA_PATHS\n"),
+	(20, "or len(foundry_schema_task['allowed_paths']) != len(FOUNDRY_SCHEMA_PATHS)\n"),
+	(20, "foundry_schema_task['task_mode'],\n"),
+	(20, "foundry_schema_task['readiness'],\n"),
+	(20, "foundry_schema_task['owner_acceptance'],\n"),
+	(24, "foundry_schema_task[section], sort_keys=True, separators=(',', ':'),\n"),
+	(20, "demo_ux_task, sort_keys=True, separators=(',', ':'),\n"),
+	(20, "demo_ux_task['task_id'], demo_ux_task['assigned_agent'],\n"),
+	(20, "demo_ux_task['agent_card_version'], demo_ux_task['branch'],\n"),
+	(20, "demo_ux_task['base_commit'],\n"),
+	(20, "'APBRA-160', 'APBRA-DEVOPS', '0.1', DEMO_UX_BRANCH,\n"),
+	(20, "'6ad7ee7e2d6a16fb71cc8f05ebf35f3affaf49a7',\n"),
+	(20, "set(demo_ux_task['allowed_paths']) != DEMO_UX_PATHS\n"),
+	(20, "or len(demo_ux_task['allowed_paths']) != len(DEMO_UX_PATHS)\n"),
+	(20, "or any('*' in path for path in demo_ux_task['allowed_paths'])\n"),
+	(20, "demo_ux_task['task_mode'], demo_ux_task['readiness'],\n"),
+	(20, "demo_ux_task['owner_acceptance'],\n"),
+	(24, "demo_ux_task[section], sort_keys=True, separators=(',', ':'),\n"),
+	(28, "row.get('content_id'), row.get('version'), row.get('status')\n"),
+	(20, "private_content_storage_task, sort_keys=True, separators=(',', ':')\n"),
+	(20, "private_content_storage_task['task_id'],\n"),
+	(20, "private_content_storage_task['assigned_agent'],\n"),
+	(20, "private_content_storage_task['agent_card_version'],\n"),
+	(20, "set(private_content_storage_task['allowed_paths']) != PRIVATE_CONTENT_STORAGE_PATHS\n"),
 )] + [
-    ("nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\n", "nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\npn=runpy.run_path(Path(__file__).parent/'check_recovered_native_registration.py') if (Path(__file__).parent/'check_recovered_native_registration.py').is_file() else None\n"),
-    ("        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n", "        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n        pa,na,pg,pe=pn['bind'](root,catalog,sources,schema_errors,task_errors) if pn else (None,None,None,[]);errors+=pe\n"),
-    ("        registered_tasks = {registered['task_id']: registered for registered, _ in\n", "        if pn:bound_authorities+=((pa,pn['scope'](root,'Q')),(na,pn['scope'](root,'N')),(pg,pn['scope'](root,'G')))\n        registered_tasks = {registered['task_id']: registered for registered, _ in\n"),
-    ('        if changed_paths is not None and changed_paths:\n', "        if pn and active_task_id=='APBRA-183':registered_tasks['APBRA-183']=pg if active_branch==pn['R'] else na if active_branch==pn['branch'](root,'N') else None\n        if pn and active_task_id=='APBRA-160' and active_branch==pn['branch'](root,'Q'):registered_tasks['APBRA-160']=pa\n        if changed_paths is not None and changed_paths:\n"),
-    ("            errors+=nv['errors'](nvt,active_branch,changed_paths)\n", "            errors+=nv['errors'](nvt,active_branch,changed_paths)\n            if pn:errors+=pn['errors'](root,pa,na,pg,active_branch,changed_paths)\n"),
-    ('        errors += workflow_errors(workflow_text)\n', "        errors += workflow_errors(pn['workflow_projection'](root,workflow_text) if pn else workflow_text)\n"),
+	("nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\n", "nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\npn=runpy.run_path(Path(__file__).parent/'check_recovered_native_registration.py') if (Path(__file__).parent/'check_recovered_native_registration.py').is_file() else None\n"),
+	("        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n", "        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n        pa,na,pg,pe=pn['bind'](root,catalog,sources,schema_errors,task_errors) if pn else (None,None,None,[]);errors+=pe\n"),
+	("        registered_tasks = {registered['task_id']: registered for registered, _ in\n", "        if pn:bound_authorities+=((pa,pn['scope'](root,'Q')),(na,pn['scope'](root,'N')),(pg,pn['scope'](root,'G')))\n        registered_tasks = {registered['task_id']: registered for registered, _ in\n"),
+	('        if changed_paths is not None and changed_paths:\n', "        if pn and active_task_id=='APBRA-183':registered_tasks['APBRA-183']=pg if active_branch==pn['R'] else na if active_branch==pn['branch'](root,'N') else None\n        if pn and active_task_id=='APBRA-160' and active_branch==pn['branch'](root,'Q'):registered_tasks['APBRA-160']=pa\n        if changed_paths is not None and changed_paths:\n"),
+	("            errors+=nv['errors'](nvt,active_branch,changed_paths)\n", "            errors+=nv['errors'](nvt,active_branch,changed_paths)\n            if pn:errors+=pn['errors'](root,pa,na,pg,active_branch,changed_paths)\n"),
+	('        errors += workflow_errors(workflow_text)\n', "        errors += workflow_errors(pn['workflow_projection'](root,workflow_text) if pn else workflow_text)\n"),
 ]
 # End retained bootstrap edit pairs.
 # Derive the historical public-v2 inverse from the original bootstrap table.
@@ -812,9 +935,9 @@ METADATA_RECOVERED_PREIMAGE = '61ac9f362a90082a69d33d9f0cb4b27e47073813dbe860df4
 METADATA_SCOPE_HELPER = "scripts/check_foundry_v7_metadata_issuance.py"
 METADATA_SCOPE_SHA = "f55a0010fb3d43319112cb896d7af3f825a6255765492a66390be25873bc0daf"
 METADATA_PACKET = {
-    METADATA_SCOPE_HELPER,
-    "tasks/APBRA-160-foundry-v7-metadata-issuance-20261124.json",
-    "tests/bootstrap/test_foundry_v7_metadata_issuance.py",
+	METADATA_SCOPE_HELPER,
+	"tasks/APBRA-160-foundry-v7-metadata-issuance-20261124.json",
+	"tests/bootstrap/test_foundry_v7_metadata_issuance.py",
 }
 METADATA_PRODUCT_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-foundry-v7-metadata"
 METADATA_ISSUANCE_BRANCH = METADATA_PRODUCT_BRANCH + "-issuance-finite-context"
@@ -825,179 +948,179 @@ _metadata_modules = {}
 
 
 def issued_v7_branch(branch):
-    return branch in (METADATA_ISSUANCE_BRANCH, METADATA_PRODUCT_BRANCH)
+	return branch in (METADATA_ISSUANCE_BRANCH, METADATA_PRODUCT_BRANCH)
 
 
 def metadata_task(authorities, branch):
-    return next((task for task, _ in authorities if task['branch'] == branch), None)
+	return next((task for task, _ in authorities if task['branch'] == branch), None)
 
 
 def remove_metadata_bootstrap_hook(source):
-    if source.count(METADATA_BOOT_HOOK) != 1:
-        raise ValueError("Metadata issuance bootstrap hook missing, duplicate or inexact")
-    return source.replace(METADATA_BOOT_HOOK, "", 1)
+	if source.count(METADATA_BOOT_HOOK) != 1:
+		raise ValueError("Metadata issuance bootstrap hook missing, duplicate or inexact")
+	return source.replace(METADATA_BOOT_HOOK, "", 1)
 
 
 def remove_browser_bootstrap_hook(source):
-    # Restore the specific next selector before the earlier structural inverse.
-    if "issued_v7_branch" in source:
-        source = remove_metadata_bootstrap_hook(source)
-    return _pre_metadata_remove_browser_hook(source)
+	# Restore the specific next selector before the earlier structural inverse.
+	if "issued_v7_branch" in source:
+		source = remove_metadata_bootstrap_hook(source)
+	return _pre_metadata_remove_browser_hook(source)
 
 
 def strip_metadata_bootstrap(source):
-    restored = remove_metadata_bootstrap_hook(source.decode()).encode()
-    if hashlib.sha256(restored).hexdigest() != METADATA_BOOT_PREIMAGE:
-        raise ValueError("Metadata issuance canonical preimage differs")
-    return restored
+	restored = remove_metadata_bootstrap_hook(source.decode()).encode()
+	if hashlib.sha256(restored).hexdigest() != METADATA_BOOT_PREIMAGE:
+		raise ValueError("Metadata issuance canonical preimage differs")
+	return restored
 
 
 def strip_metadata_recovered(source):
-    if source.count(METADATA_ISSUANCE_MARKER) != 1:
-        raise ValueError("Metadata issuance recovered marker missing or duplicate")
-    restored = source.split(METADATA_ISSUANCE_MARKER, 1)[0]
-    if hashlib.sha256(restored).hexdigest() != METADATA_RECOVERED_PREIMAGE:
-        raise ValueError("Metadata issuance recovered preimage differs")
-    return restored
+	if source.count(METADATA_ISSUANCE_MARKER) != 1:
+		raise ValueError("Metadata issuance recovered marker missing or duplicate")
+	restored = source.split(METADATA_ISSUANCE_MARKER, 1)[0]
+	if hashlib.sha256(restored).hexdigest() != METADATA_RECOVERED_PREIMAGE:
+		raise ValueError("Metadata issuance recovered preimage differs")
+	return restored
 
 
 def metadata_packet_present(root, active_branch, paths):
-    return (
-        issued_v7_branch(active_branch)
-        or bool(paths and paths & METADATA_PACKET)
-        or any((root / name).exists() or (root / name).is_symlink() for name in METADATA_PACKET)
-    )
+	return (
+		issued_v7_branch(active_branch)
+		or bool(paths and paths & METADATA_PACKET)
+		or any((root / name).exists() or (root / name).is_symlink() for name in METADATA_PACKET)
+	)
 
 
 def metadata_module(root):
-    if not all(safe(root, name) for name in METADATA_PACKET | {
-        "scripts/check_bootstrap.py", "scripts/check_recovered_native_registration.py",
-    }):
-        raise ValueError("Metadata issuance packet missing or unsafe")
-    strip_metadata_bootstrap((root / "scripts/check_bootstrap.py").read_bytes())
-    strip_metadata_recovered((root / "scripts/check_recovered_native_registration.py").read_bytes())
-    helper = root / METADATA_SCOPE_HELPER
-    if hashlib.sha256(helper.read_bytes()).hexdigest() != METADATA_SCOPE_SHA:
-        raise ValueError("Metadata issuance helper bytes differ")
-    if not safe(root, V7_HELPER) or hashlib.sha256((root / V7_HELPER).read_bytes()).hexdigest() != V7_HELPER_SHA:
-        raise ValueError("Original v7 scope helper bytes differ")
-    key = str(root.resolve())
-    if key not in _metadata_modules:
-        _metadata_modules[key] = __import__("runpy").run_path(helper)
-    if key not in _v7_modules:
-        _v7_modules[key] = __import__("runpy").run_path(root / V7_HELPER)
-    return _metadata_modules[key], _v7_modules[key]
+	if not all(safe(root, name) for name in METADATA_PACKET | {
+		"scripts/check_bootstrap.py", "scripts/check_recovered_native_registration.py",
+	}):
+		raise ValueError("Metadata issuance packet missing or unsafe")
+	strip_metadata_bootstrap((root / "scripts/check_bootstrap.py").read_bytes())
+	strip_metadata_recovered((root / "scripts/check_recovered_native_registration.py").read_bytes())
+	helper = root / METADATA_SCOPE_HELPER
+	if hashlib.sha256(helper.read_bytes()).hexdigest() != METADATA_SCOPE_SHA:
+		raise ValueError("Metadata issuance helper bytes differ")
+	if not safe(root, V7_HELPER) or hashlib.sha256((root / V7_HELPER).read_bytes()).hexdigest() != V7_HELPER_SHA:
+		raise ValueError("Original v7 scope helper bytes differ")
+	key = str(root.resolve())
+	if key not in _metadata_modules:
+		_metadata_modules[key] = __import__("runpy").run_path(helper)
+	if key not in _v7_modules:
+		_v7_modules[key] = __import__("runpy").run_path(root / V7_HELPER)
+	return _metadata_modules[key], _v7_modules[key]
 
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    authorities, faults = _pre_metadata_stage_authorities(
-        root, catalog, schema_errors, task_errors, identity, branch, paths,
-    )
-    if not metadata_packet_present(root, branch, paths):
-        return authorities, faults
-    try:
-        module, old = metadata_module(root)
-        selected, errors = module["bind"](root, old, catalog, schema_errors, task_errors, identity, branch, paths)
-        if branch == METADATA_PRODUCT_BRANCH and selected and not errors:
-            # The unmodified registration remains dormant on its own.
-            if faults.count(module["UNISSUED"]) != 1:
-                raise ValueError("Original v7 metadata denial differs")
-            faults = [fault for fault in faults if fault != module["UNISSUED"]]
-        return authorities + selected, faults + errors
-    except (OSError, ValueError, KeyError, TypeError):
-        return authorities, faults + ["Foundry v7 metadata issuance packet or exact integration differs"]
+	authorities, faults = _pre_metadata_stage_authorities(
+		root, catalog, schema_errors, task_errors, identity, branch, paths,
+	)
+	if not metadata_packet_present(root, branch, paths):
+		return authorities, faults
+	try:
+		module, old = metadata_module(root)
+		selected, errors = module["bind"](root, old, catalog, schema_errors, task_errors, identity, branch, paths)
+		if branch == METADATA_PRODUCT_BRANCH and selected and not errors:
+			# The unmodified registration remains dormant on its own.
+			if faults.count(module["UNISSUED"]) != 1:
+				raise ValueError("Original v7 metadata denial differs")
+			faults = [fault for fault in faults if fault != module["UNISSUED"]]
+		return authorities + selected, faults + errors
+	except (OSError, ValueError, KeyError, TypeError):
+		return authorities, faults + ["Foundry v7 metadata issuance packet or exact integration differs"]
 
 
 def metadata_browser_witness(root, checker, context, overlap, candidate, module, old):
-    """Retain the verified browser release across the independently bound v7 layer."""
-    branch, paths = context[1:]
-    if branch == METADATA_ISSUANCE_BRANCH:
-        if paths != module["ISSUANCE_PATHS"] or module["ref"](root, module["MAIN"]) != module["BASE"]:
-            return set()
-        if not module["candidate_head"](root, module["BASE"], paths, old["raw"]):
-            return set()
-    elif not module["released_issuance"](root, old["raw"]):
-        return set()
+	"""Retain the verified browser release across the independently bound v7 layer."""
+	branch, paths = context[1:]
+	if branch == METADATA_ISSUANCE_BRANCH:
+		if paths != module["ISSUANCE_PATHS"] or module["ref"](root, module["MAIN"]) != module["BASE"]:
+			return set()
+		if not module["candidate_head"](root, module["BASE"], paths, old["raw"]):
+			return set()
+	elif not module["released_issuance"](root, old["raw"]):
+		return set()
 
-    browser, original, raw = browser_context_module(root)
-    wrapper = "scripts/check_recovered_native_registration.py"
-    canonical = "scripts/check_bootstrap.py"
-    projections = {
-        wrapper: (METADATA_ISSUANCE_MARKER, strip_metadata_recovered),
-        canonical: (METADATA_BOOT_HOOK.encode(), strip_metadata_bootstrap),
-    }
+	browser, original, raw = browser_context_module(root)
+	wrapper = "scripts/check_recovered_native_registration.py"
+	canonical = "scripts/check_bootstrap.py"
+	projections = {
+		wrapper: (METADATA_ISSUANCE_MARKER, strip_metadata_recovered),
+		canonical: (METADATA_BOOT_HOOK.encode(), strip_metadata_bootstrap),
+	}
 
-    def projected_raw(origin, name):
-        current = raw(origin, name)
-        return projections[name][1](current) if name in projections else current
+	def projected_raw(origin, name):
+		current = raw(origin, name)
+		return projections[name][1](current) if name in projections else current
 
-    def matches(origin, selected, commit, read):
-        # Compare the two strictly governed prefixes and every other source.
-        # The exact next issuance layer was already verified above.
-        for name in selected & projections.keys():
-            current = original["git"](origin, "show", commit + ":" + name)
-            mode = original["git"](origin, "ls-tree", commit, "--", name).split(b" ", 1)[0]
-            marker, inverse = projections[name]
-            if marker in current:
-                current = inverse(current)
-            if mode != b"100644" or current != read(origin, name):
-                return False
-        return original["matches"](origin, selected - projections.keys(), commit, read)
+	def matches(origin, selected, commit, read):
+		# Compare the two strictly governed prefixes and every other source.
+		# The exact next issuance layer was already verified above.
+		for name in selected & projections.keys():
+			current = original["git"](origin, "show", commit + ":" + name)
+			mode = original["git"](origin, "ls-tree", commit, "--", name).split(b" ", 1)[0]
+			marker, inverse = projections[name]
+			if marker in current:
+				current = inverse(current)
+			if mode != b"100644" or current != read(origin, name):
+				return False
+		return original["matches"](origin, selected - projections.keys(), commit, read)
 
-    previous = dict(original, matches=matches)
-    prior = browser["qualified"](
-        root, previous, projected_raw, V3, checker, context, overlap, candidate,
-    )
-    if prior or context[0] != "APBRA-184":
-        return prior
+	previous = dict(original, matches=matches)
+	prior = browser["qualified"](
+		root, previous, projected_raw, V3, checker, context, overlap, candidate,
+	)
+	if prior or context[0] != "APBRA-184":
+		return prior
 
-    # The exact metadata release was verified above. Read the existing browser
-    # snapshot through the committed main version of just the invitation paths.
-    # Both the original browser and invitation witnesses must still pass.
-    modules, faults = finite_modules(root)
-    invitation = next((stage for stage in modules if stage["KEY"] == "184"), None)
-    main = module["ref"](root, module["MAIN"])
-    if (
-        faults or invitation is None or branch != invitation["B"] or paths != invitation["P"]
-        or module["changed"](root, main, "HEAD") != paths
-        or module["git"](root, "status", "--porcelain", "--untracked-files=all", "-z")
-        or not module["matches_commit"](root, paths, "HEAD", projected_raw)
-    ):
-        return set()
+	# The exact metadata release was verified above. Read the existing browser
+	# snapshot through the committed main version of just the invitation paths.
+	# Both the original browser and invitation witnesses must still pass.
+	modules, faults = finite_modules(root)
+	invitation = next((stage for stage in modules if stage["KEY"] == "184"), None)
+	main = module["ref"](root, module["MAIN"])
+	if (
+		faults or invitation is None or branch != invitation["B"] or paths != invitation["P"]
+		or module["changed"](root, main, "HEAD") != paths
+		or module["git"](root, "status", "--porcelain", "--untracked-files=all", "-z")
+		or not module["matches_commit"](root, paths, "HEAD", projected_raw)
+	):
+		return set()
 
-    def invitation_files_match(origin, expected, ref=None):
-        if ref is not None:
-            return V3["files_match"](origin, expected, ref)
-        scoped = {name: digest for name, digest in expected.items() if name in paths}
-        unchanged = {name: digest for name, digest in expected.items() if name not in paths}
-        return (
-            V3["files_match"](origin, unchanged)
-            and V3["files_match"](origin, scoped, main)
-        )
+	def invitation_files_match(origin, expected, ref=None):
+		if ref is not None:
+			return V3["files_match"](origin, expected, ref)
+		scoped = {name: digest for name, digest in expected.items() if name in paths}
+		unchanged = {name: digest for name, digest in expected.items() if name not in paths}
+		return (
+			V3["files_match"](origin, unchanged)
+			and V3["files_match"](origin, scoped, main)
+		)
 
-    historical = dict(V3, files_match=invitation_files_match)
-    earlier = browser["qualified"](
-        root, previous, projected_raw, historical, checker, context, overlap, candidate,
-    )
-    if earlier != set(overlap):
-        return set()
-    return invitation["qualified_paths"](root, checker, *context, overlap, candidate)
+	historical = dict(V3, files_match=invitation_files_match)
+	earlier = browser["qualified"](
+		root, previous, projected_raw, historical, checker, context, overlap, candidate,
+	)
+	if earlier != set(overlap):
+		return set()
+	return invitation["qualified_paths"](root, checker, *context, overlap, candidate)
 
 
 def qualified_paths(root, checker, identity, active_branch, paths, overlap, candidate):
-    if not metadata_packet_present(root, active_branch, paths):
-        return _pre_metadata_qualified_paths(root, checker, identity, active_branch, paths, overlap, candidate)
-    try:
-        module, old = metadata_module(root)
-        if not v3_safe(root):
-            return set()
-        context = (identity, active_branch, paths)
-        prior = metadata_browser_witness(root, checker, context, overlap, candidate, module, old)
-        if prior != set(overlap):
-            return set()
-        return prior | module["metadata_successor"](root, checker, context, old)
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, RecursionError):
-        return set()
+	if not metadata_packet_present(root, active_branch, paths):
+		return _pre_metadata_qualified_paths(root, checker, identity, active_branch, paths, overlap, candidate)
+	try:
+		module, old = metadata_module(root)
+		if not v3_safe(root):
+			return set()
+		context = (identity, active_branch, paths)
+		prior = metadata_browser_witness(root, checker, context, overlap, candidate, module, old)
+		if prior != set(overlap):
+			return set()
+		return prior | module["metadata_successor"](root, checker, context, old)
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, RecursionError):
+		return set()
 
 # APBRA-85 invitation release readback. Retain the complete PR192 sources.
 INVITATION_READBACK_MARKER = b"\n# APBRA-85 invitation release readback. Retain the complete PR192 sources.\n"
@@ -1018,221 +1141,221 @@ _invitation_readback_modules = {}
 
 
 def browser_maintenance_branch(branch):
-    return branch == INVITATION_READBACK_BRANCH or _pre_readback_browser_branch(branch)
+	return branch == INVITATION_READBACK_BRANCH or _pre_readback_browser_branch(branch)
 
 
 def strip_invitation_readback_wrapper(source):
-    if source.count(INVITATION_READBACK_MARKER) != 1:
-        raise ValueError("Invitation readback wrapper marker missing or duplicate")
-    previous = source.split(INVITATION_READBACK_MARKER, 1)[0]
-    if hashlib.sha256(previous).hexdigest() != INVITATION_READBACK_WRAPPER_SHA:
-        raise ValueError("Invitation readback wrapper PR192 preimage differs")
-    return previous
+	if source.count(INVITATION_READBACK_MARKER) != 1:
+		raise ValueError("Invitation readback wrapper marker missing or duplicate")
+	previous = source.split(INVITATION_READBACK_MARKER, 1)[0]
+	if hashlib.sha256(previous).hexdigest() != INVITATION_READBACK_WRAPPER_SHA:
+		raise ValueError("Invitation readback wrapper PR192 preimage differs")
+	return previous
 
 
 def strip_invitation_readback_metadata(source):
-    changes = (
-        (b"def released_issuance(root, raw, *, issuance_matches=matches_commit):",
-         b"def released_issuance(root, raw):", 1),
-        (b"and issuance_matches(root, ISSUANCE_PATHS,", b"and matches_commit(root, ISSUANCE_PATHS,", 2),
-        (b"identity, branch, paths,\n         *, issuance_matches=matches_commit):",
-         b"identity, branch, paths):", 1),
-        (b"def metadata_successor(root, checker, context, old, *, issuance_matches=matches_commit):",
-         b"def metadata_successor(root, checker, context, old):", 1),
-        (b'released_issuance(root, old["raw"], issuance_matches=issuance_matches)',
-         b'released_issuance(root, old["raw"])', 2),
-    )
-    for added, previous, count in changes:
-        if source.count(added) != count:
-            raise ValueError("Invitation readback metadata inverse differs")
-        source = source.replace(added, previous)
-    if hashlib.sha256(source).hexdigest() != METADATA_SCOPE_SHA:
-        raise ValueError("Invitation readback metadata PR192 preimage differs")
-    return source
+	changes = (
+		(b"def released_issuance(root, raw, *, issuance_matches=matches_commit):",
+		 b"def released_issuance(root, raw):", 1),
+		(b"and issuance_matches(root, ISSUANCE_PATHS,", b"and matches_commit(root, ISSUANCE_PATHS,", 2),
+		(b"identity, branch, paths,\n         *, issuance_matches=matches_commit):",
+		 b"identity, branch, paths):", 1),
+		(b"def metadata_successor(root, checker, context, old, *, issuance_matches=matches_commit):",
+		 b"def metadata_successor(root, checker, context, old):", 1),
+		(b'released_issuance(root, old["raw"], issuance_matches=issuance_matches)',
+		 b'released_issuance(root, old["raw"])', 2),
+	)
+	for added, previous, count in changes:
+		if source.count(added) != count:
+			raise ValueError("Invitation readback metadata inverse differs")
+		source = source.replace(added, previous)
+	if hashlib.sha256(source).hexdigest() != METADATA_SCOPE_SHA:
+		raise ValueError("Invitation readback metadata PR192 preimage differs")
+	return source
 
 
 def invitation_readback_present(root, branch, paths):
-    return (branch == INVITATION_READBACK_BRANCH
-            or bool(paths and paths & INVITATION_READBACK_ADDITIONS)
-            or any((root / name).exists() or (root / name).is_symlink()
-                   for name in INVITATION_READBACK_ADDITIONS))
+	return (branch == INVITATION_READBACK_BRANCH
+			or bool(paths and paths & INVITATION_READBACK_ADDITIONS)
+			or any((root / name).exists() or (root / name).is_symlink()
+				   for name in INVITATION_READBACK_ADDITIONS))
 
 
 def invitation_readback_metadata_sources(root):
-    packet = METADATA_PACKET | {"scripts/check_bootstrap.py", INVITATION_READBACK_WRAPPER, V7_HELPER}
-    if not all(safe(root, name) for name in packet):
-        raise ValueError("Invitation readback metadata packet missing or unsafe")
-    strip_metadata_bootstrap((root / "scripts/check_bootstrap.py").read_bytes())
-    wrapper = strip_invitation_readback_wrapper((root / INVITATION_READBACK_WRAPPER).read_bytes())
-    strip_metadata_recovered(wrapper)
-    source = (root / METADATA_SCOPE_HELPER).read_bytes()
-    if hashlib.sha256(source).hexdigest() != INVITATION_READBACK_METADATA_SHA:
-        raise ValueError("Invitation readback metadata helper bytes differ")
-    strip_invitation_readback_metadata(source)
-    if hashlib.sha256((root / V7_HELPER).read_bytes()).hexdigest() != V7_HELPER_SHA:
-        raise ValueError("Original v7 scope helper bytes differ")
-    key = str(root.resolve())
-    metadata_key = (key, INVITATION_READBACK_METADATA_SHA)
-    if metadata_key not in _metadata_modules:
-        _metadata_modules[metadata_key] = __import__("runpy").run_path(root / METADATA_SCOPE_HELPER)
-    if key not in _v7_modules:
-        _v7_modules[key] = __import__("runpy").run_path(root / V7_HELPER)
-    return _metadata_modules[metadata_key], _v7_modules[key]
+	packet = METADATA_PACKET | {"scripts/check_bootstrap.py", INVITATION_READBACK_WRAPPER, V7_HELPER}
+	if not all(safe(root, name) for name in packet):
+		raise ValueError("Invitation readback metadata packet missing or unsafe")
+	strip_metadata_bootstrap((root / "scripts/check_bootstrap.py").read_bytes())
+	wrapper = strip_invitation_readback_wrapper((root / INVITATION_READBACK_WRAPPER).read_bytes())
+	strip_metadata_recovered(wrapper)
+	source = (root / METADATA_SCOPE_HELPER).read_bytes()
+	if hashlib.sha256(source).hexdigest() != INVITATION_READBACK_METADATA_SHA:
+		raise ValueError("Invitation readback metadata helper bytes differ")
+	strip_invitation_readback_metadata(source)
+	if hashlib.sha256((root / V7_HELPER).read_bytes()).hexdigest() != V7_HELPER_SHA:
+		raise ValueError("Original v7 scope helper bytes differ")
+	key = str(root.resolve())
+	metadata_key = (key, INVITATION_READBACK_METADATA_SHA)
+	if metadata_key not in _metadata_modules:
+		_metadata_modules[metadata_key] = __import__("runpy").run_path(root / METADATA_SCOPE_HELPER)
+	if key not in _v7_modules:
+		_v7_modules[key] = __import__("runpy").run_path(root / V7_HELPER)
+	return _metadata_modules[metadata_key], _v7_modules[key]
 
 
 def invitation_readback_sources(root):
-    metadata, old = invitation_readback_metadata_sources(root)
-    if not all(safe(root, name) for name in INVITATION_READBACK_ADDITIONS):
-        raise ValueError("Incomplete or unsafe invitation readback packet")
-    helper = root / INVITATION_READBACK_HELPER
-    if hashlib.sha256(helper.read_bytes()).hexdigest() != INVITATION_READBACK_HELPER_SHA:
-        raise ValueError("Invitation readback helper bytes differ")
-    key = str(root.resolve())
-    if key not in _invitation_readback_modules:
-        _invitation_readback_modules[key] = __import__("runpy").run_path(helper)
-    return _invitation_readback_modules[key], metadata, old
+	metadata, old = invitation_readback_metadata_sources(root)
+	if not all(safe(root, name) for name in INVITATION_READBACK_ADDITIONS):
+		raise ValueError("Incomplete or unsafe invitation readback packet")
+	helper = root / INVITATION_READBACK_HELPER
+	if hashlib.sha256(helper.read_bytes()).hexdigest() != INVITATION_READBACK_HELPER_SHA:
+		raise ValueError("Invitation readback helper bytes differ")
+	key = str(root.resolve())
+	if key not in _invitation_readback_modules:
+		_invitation_readback_modules[key] = __import__("runpy").run_path(helper)
+	return _invitation_readback_modules[key], metadata, old
 
 
 def invitation_readback_context(root):
-    readback, metadata, old = invitation_readback_sources(root)
-    state = readback["amendment_state"](root, metadata, old["raw"])
-    inverses = {
-        INVITATION_READBACK_WRAPPER: strip_invitation_readback_wrapper,
-        METADATA_SCOPE_HELPER: strip_invitation_readback_metadata,
-    }
-    return readback, state, readback["metadata_view"](metadata, state, inverses), old
+	readback, metadata, old = invitation_readback_sources(root)
+	state = readback["amendment_state"](root, metadata, old["raw"])
+	inverses = {
+		INVITATION_READBACK_WRAPPER: strip_invitation_readback_wrapper,
+		METADATA_SCOPE_HELPER: strip_invitation_readback_metadata,
+	}
+	return readback, state, readback["metadata_view"](metadata, state, inverses), old
 
 
 def metadata_module(root):
-    if invitation_readback_present(root, None, None):
-        if not (root / ".git").exists():
-            # Older static source checks copy the tracked tree without Git.
-            # Keep their original inventory and no-ref metadata behaviour.
-            _, metadata, old = invitation_readback_sources(root)
-        else:
-            _, _, metadata, old = invitation_readback_context(root)
-        return metadata, old
+	if invitation_readback_present(root, None, None):
+		if not (root / ".git").exists():
+			# Older static source checks copy the tracked tree without Git.
+			# Keep their original inventory and no-ref metadata behaviour.
+			_, metadata, old = invitation_readback_sources(root)
+		else:
+			_, _, metadata, old = invitation_readback_context(root)
+		return metadata, old
 
-    helper = root / METADATA_SCOPE_HELPER
-    wrapper = root / INVITATION_READBACK_WRAPPER
-    has_readback_marker = (
-        safe(root, INVITATION_READBACK_WRAPPER)
-        and INVITATION_READBACK_MARKER in wrapper.read_bytes()
-    )
-    amended_metadata = (
-        safe(root, METADATA_SCOPE_HELPER)
-        and hashlib.sha256(helper.read_bytes()).hexdigest() == INVITATION_READBACK_METADATA_SHA
-    )
-    if not (has_readback_marker or amended_metadata):
-        return _pre_readback_metadata_module(root)
-    metadata, old = invitation_readback_metadata_sources(root)
-    # The original PR192 tests build an earlier five-file issuance from
-    # current sources and omit later packet files. Keep the original
-    # matcher's exact-byte behaviour in those historical Git contexts.
-    if not (root / ".git").exists() or not metadata["approved_base"](root):
-        raise ValueError("Incomplete invitation readback has no historical scope")
-    for revision in ("HEAD", metadata["MAIN"]):
-        status = subprocess.run(
-            ["git", "--no-replace-objects", "-C", str(root), "merge-base", "--is-ancestor",
-             INVITATION_READBACK_BASE, revision], stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=10,
-        )
-        if status.returncode == 0:
-            raise ValueError("Incomplete invitation readback on or after actual PR192")
-    return metadata, old
+	helper = root / METADATA_SCOPE_HELPER
+	wrapper = root / INVITATION_READBACK_WRAPPER
+	has_readback_marker = (
+		safe(root, INVITATION_READBACK_WRAPPER)
+		and INVITATION_READBACK_MARKER in wrapper.read_bytes()
+	)
+	amended_metadata = (
+		safe(root, METADATA_SCOPE_HELPER)
+		and hashlib.sha256(helper.read_bytes()).hexdigest() == INVITATION_READBACK_METADATA_SHA
+	)
+	if not (has_readback_marker or amended_metadata):
+		return _pre_readback_metadata_module(root)
+	metadata, old = invitation_readback_metadata_sources(root)
+	# The original PR192 tests build an earlier five-file issuance from
+	# current sources and omit later packet files. Keep the original
+	# matcher's exact-byte behaviour in those historical Git contexts.
+	if not (root / ".git").exists() or not metadata["approved_base"](root):
+		raise ValueError("Incomplete invitation readback has no historical scope")
+	for revision in ("HEAD", metadata["MAIN"]):
+		status = subprocess.run(
+			["git", "--no-replace-objects", "-C", str(root), "merge-base", "--is-ancestor",
+			 INVITATION_READBACK_BASE, revision], stdout=subprocess.DEVNULL,
+			stderr=subprocess.DEVNULL, timeout=10,
+		)
+		if status.returncode == 0:
+			raise ValueError("Incomplete invitation readback on or after actual PR192")
+	return metadata, old
 
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    if not invitation_readback_present(root, branch, paths):
-        return _pre_readback_stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths)
-    if not (root / ".git").exists():
-        live_branches = {INVITATION_READBACK_BRANCH, METADATA_PRODUCT_BRANCH, METADATA_ISSUANCE_BRANCH}
-        scope = INVITATION_READBACK_ADDITIONS | {INVITATION_READBACK_WRAPPER, METADATA_SCOPE_HELPER}
-        if branch in live_branches or paths and paths & scope:
-            return (), ["Native invitation release readback packet or exact authority differs"]
-        return _pre_readback_stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths)
-    authorities, faults = _pre_metadata_stage_authorities(
-        root, catalog, schema_errors, task_errors, identity, branch, paths,
-    )
-    try:
-        readback, state, metadata, old = invitation_readback_context(root)
-        scope = readback["SCOPE"]
-        candidate = branch == INVITATION_READBACK_BRANCH
-        if candidate:
-            if identity != readback["ISSUE"] or paths != scope or state[1] is not None:
-                raise ValueError("Invitation readback candidate identity or scope differs")
-        elif paths and paths & readback["ADDITIONS"]:
-            raise ValueError("New invitation readback files require their exact governance branch")
-        selected, errors = metadata["bind"](
-            root, old, catalog, schema_errors, task_errors, identity, branch, None if candidate else paths,
-        )
-        if branch == METADATA_PRODUCT_BRANCH and selected and not errors:
-            if faults.count(metadata["UNISSUED"]) != 1:
-                raise ValueError("Original v7 metadata denial differs")
-            faults = [fault for fault in faults if fault != metadata["UNISSUED"]]
-        if candidate and selected and not errors:
-            authority = readback["issuance_authority"](selected[0][0])
-            selected += ((authority, scope),)
-        return authorities + selected, faults + errors
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        return authorities, faults + ["Native invitation release readback packet or exact authority differs"]
+	if not invitation_readback_present(root, branch, paths):
+		return _pre_readback_stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths)
+	if not (root / ".git").exists():
+		live_branches = {INVITATION_READBACK_BRANCH, METADATA_PRODUCT_BRANCH, METADATA_ISSUANCE_BRANCH}
+		scope = INVITATION_READBACK_ADDITIONS | {INVITATION_READBACK_WRAPPER, METADATA_SCOPE_HELPER}
+		if branch in live_branches or paths and paths & scope:
+			return (), ["Native invitation release readback packet or exact authority differs"]
+		return _pre_readback_stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths)
+	authorities, faults = _pre_metadata_stage_authorities(
+		root, catalog, schema_errors, task_errors, identity, branch, paths,
+	)
+	try:
+		readback, state, metadata, old = invitation_readback_context(root)
+		scope = readback["SCOPE"]
+		candidate = branch == INVITATION_READBACK_BRANCH
+		if candidate:
+			if identity != readback["ISSUE"] or paths != scope or state[1] is not None:
+				raise ValueError("Invitation readback candidate identity or scope differs")
+		elif paths and paths & readback["ADDITIONS"]:
+			raise ValueError("New invitation readback files require their exact governance branch")
+		selected, errors = metadata["bind"](
+			root, old, catalog, schema_errors, task_errors, identity, branch, None if candidate else paths,
+		)
+		if branch == METADATA_PRODUCT_BRANCH and selected and not errors:
+			if faults.count(metadata["UNISSUED"]) != 1:
+				raise ValueError("Original v7 metadata denial differs")
+			faults = [fault for fault in faults if fault != metadata["UNISSUED"]]
+		if candidate and selected and not errors:
+			authority = readback["issuance_authority"](selected[0][0])
+			selected += ((authority, scope),)
+		return authorities + selected, faults + errors
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+		return authorities, faults + ["Native invitation release readback packet or exact authority differs"]
 
 
 def released_invitation_browser_witness(root, checker, context, overlap, candidate, readback,
-                                        invitation, prior):
-    browser, original, raw = browser_context_module(root)
-    canonical = "scripts/check_bootstrap.py"
-    projections = {
-        INVITATION_READBACK_WRAPPER: (METADATA_ISSUANCE_MARKER, strip_metadata_recovered),
-        canonical: (METADATA_BOOT_HOOK.encode(), strip_metadata_bootstrap),
-    }
+										invitation, prior):
+	browser, original, raw = browser_context_module(root)
+	canonical = "scripts/check_bootstrap.py"
+	projections = {
+		INVITATION_READBACK_WRAPPER: (METADATA_ISSUANCE_MARKER, strip_metadata_recovered),
+		canonical: (METADATA_BOOT_HOOK.encode(), strip_metadata_bootstrap),
+	}
 
-    def projected_raw(origin, name):
-        current = raw(origin, name)
-        return projections[name][1](current) if name in projections else current
+	def projected_raw(origin, name):
+		current = raw(origin, name)
+		return projections[name][1](current) if name in projections else current
 
-    def matches(origin, selected, commit, read):
-        for name in selected & projections.keys():
-            current = original["git"](origin, "show", commit + ":" + name)
-            mode = original["git"](origin, "ls-tree", commit, "--", name).split(b" ", 1)[0]
-            marker, inverse = projections[name]
-            if marker in current:
-                current = inverse(current)
-            if mode != b"100644" or current != read(origin, name):
-                return False
-        return original["matches"](origin, selected - projections.keys(), commit, read)
+	def matches(origin, selected, commit, read):
+		for name in selected & projections.keys():
+			current = original["git"](origin, "show", commit + ":" + name)
+			mode = original["git"](origin, "ls-tree", commit, "--", name).split(b" ", 1)[0]
+			marker, inverse = projections[name]
+			if marker in current:
+				current = inverse(current)
+			if mode != b"100644" or current != read(origin, name):
+				return False
+		return original["matches"](origin, selected - projections.keys(), commit, read)
 
-    protected = original["protected_snapshot"](root, V3).keys()
-    historical = readback["historical_with_invitation"](V3, invitation["P"], prior, protected)
-    return browser["qualified"](
-        root, dict(original, matches=matches), projected_raw, historical, checker, context, overlap, candidate,
-    )
+	protected = original["protected_snapshot"](root, V3).keys()
+	historical = readback["historical_with_invitation"](V3, invitation["P"], prior, protected)
+	return browser["qualified"](
+		root, dict(original, matches=matches), projected_raw, historical, checker, context, overlap, candidate,
+	)
 
 
 def qualified_paths(root, checker, identity, active_branch, paths, overlap, candidate):
-    if not invitation_readback_present(root, active_branch, paths):
-        return _pre_readback_qualified_paths(root, checker, identity, active_branch, paths, overlap, candidate)
-    try:
-        readback, state, metadata, old = invitation_readback_context(root)
-        if not v3_safe(root) or not metadata["released_issuance"](root, old["raw"]):
-            return set()
-        context = (identity, active_branch, paths)
-        modules, faults = finite_modules(root)
-        invitation = next((module for module in modules if module["KEY"] == "184"), None)
-        if faults or invitation is None:
-            return set()
-        prior = readback["invitation_release_before"](root, metadata, state, invitation, old["raw"])
-        if prior is None:
-            witness = metadata_browser_witness(root, checker, context, overlap, candidate, metadata, old)
-        else:
-            witness = released_invitation_browser_witness(
-                root, checker, context, overlap, candidate, readback, invitation, prior,
-            )
-        if witness != set(overlap):
-            return set()
-        return witness | metadata["metadata_successor"](root, checker, context, old)
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, RecursionError):
-        return set()
+	if not invitation_readback_present(root, active_branch, paths):
+		return _pre_readback_qualified_paths(root, checker, identity, active_branch, paths, overlap, candidate)
+	try:
+		readback, state, metadata, old = invitation_readback_context(root)
+		if not v3_safe(root) or not metadata["released_issuance"](root, old["raw"]):
+			return set()
+		context = (identity, active_branch, paths)
+		modules, faults = finite_modules(root)
+		invitation = next((module for module in modules if module["KEY"] == "184"), None)
+		if faults or invitation is None:
+			return set()
+		prior = readback["invitation_release_before"](root, metadata, state, invitation, old["raw"])
+		if prior is None:
+			witness = metadata_browser_witness(root, checker, context, overlap, candidate, metadata, old)
+		else:
+			witness = released_invitation_browser_witness(
+				root, checker, context, overlap, candidate, readback, invitation, prior,
+			)
+		if witness != set(overlap):
+			return set()
+		return witness | metadata["metadata_successor"](root, checker, context, old)
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, RecursionError):
+		return set()
 
 # APBRA-160 issue 193 documentation registration. Keep the PR194 prefix exact.
 REPORT_DOCS_MARKER = b"\n# APBRA-160 issue 193 documentation registration. Keep the PR194 prefix exact.\n"
@@ -1249,13 +1372,13 @@ REPORT_DOCS_TEST = "tests/bootstrap/test_foundry_report_documentation_scope.py"
 REPORT_DOCS_ADDITIONS = frozenset({REPORT_DOCS_TASK, REPORT_DOCS_SOURCE, REPORT_DOCS_TEST})
 REPORT_DOCS_REGISTRATION = REPORT_DOCS_ADDITIONS | {INVITATION_READBACK_WRAPPER}
 REPORT_DOCS_PATHS = frozenset({
-    "AI-RAG-SPEC.md", "ARCHITECTURE.md", "MVP-ACCEPTANCE-CRITERIA.md",
-    "POWERBI-GENERATION-SPEC.md", "README.md", "REQUIREMENTS.md",
-    "docs/decisions/implementation-baseline.md", "docs/engineering/codex-handoff.md",
+	"AI-RAG-SPEC.md", "ARCHITECTURE.md", "MVP-ACCEPTANCE-CRITERIA.md",
+	"POWERBI-GENERATION-SPEC.md", "README.md", "REQUIREMENTS.md",
+	"docs/decisions/implementation-baseline.md", "docs/engineering/codex-handoff.md",
 })
 REPORT_DOCS_METADATA_BLOBS = (
-    b"100644 blob e7e37f77f98323c090dfa5f8feda7d74d74df460\tapps/api/src/apbra_api/foundry_owner_metadata.py\x00"
-    b"100644 blob 410620efbdf2f25fe8c97fd1f78d643d3c206a16\tapps/api/tests/test_foundry_owner_metadata.py\x00"
+	b"100644 blob e7e37f77f98323c090dfa5f8feda7d74d74df460\tapps/api/src/apbra_api/foundry_owner_metadata.py\x00"
+	b"100644 blob 410620efbdf2f25fe8c97fd1f78d643d3c206a16\tapps/api/tests/test_foundry_owner_metadata.py\x00"
 )
 import os
 
@@ -1266,8 +1389,8 @@ DOCS_CORRECTION_PATHS = frozenset({INVITATION_READBACK_WRAPPER, REPORT_DOCS_TEST
 DOCS_CORRECTION_WRAPPER_SHA = "0c062e8cfd73c26b650748fe5e8e0a667683a6104ef54687563f36cbc377ad60"
 DOCS_CORRECTION_TEST_SHA = "c165a7d7cbdaa538f6404329353287bc6de5600dbfd401edae336505d1cc2bb7"
 DOCS_ORIGINAL_DIGESTS = {
-    INVITATION_READBACK_WRAPPER: "8579cfa859587f34b0e7fe1d82bfadb2e1cdf2ba12fb740462129a8d66debc20",
-    REPORT_DOCS_TEST: "9ffafe1af9e8ae2f9b5d00253c7f55863689bc15a2522df7e028429c5a39499b",
+	INVITATION_READBACK_WRAPPER: "8579cfa859587f34b0e7fe1d82bfadb2e1cdf2ba12fb740462129a8d66debc20",
+	REPORT_DOCS_TEST: "9ffafe1af9e8ae2f9b5d00253c7f55863689bc15a2522df7e028429c5a39499b",
 }
 
 
@@ -1277,323 +1400,323 @@ _report_docs_previous_readback = invitation_readback_context
 
 
 def issued_v7_branch(branch):
-    return branch == DOCS_CORRECTION_BRANCH or branch in REPORT_DOCS_BRANCHES or _report_docs_previous_branch(branch)
+	return branch == DOCS_CORRECTION_BRANCH or branch in REPORT_DOCS_BRANCHES or _report_docs_previous_branch(branch)
 
 
 def strip_report_docs_wrapper(source):
-    if source.count(REPORT_DOCS_MARKER) != 1:
-        raise ValueError("Documentation registration marker is missing or duplicate")
-    prefix = source.split(REPORT_DOCS_MARKER, 1)[0]
-    if hashlib.sha256(prefix).hexdigest() != REPORT_DOCS_WRAPPER_SHA:
-        raise ValueError("Documentation registration altered the PR194 wrapper")
-    return prefix
+	if source.count(REPORT_DOCS_MARKER) != 1:
+		raise ValueError("Documentation registration marker is missing or duplicate")
+	prefix = source.split(REPORT_DOCS_MARKER, 1)[0]
+	if hashlib.sha256(prefix).hexdigest() != REPORT_DOCS_WRAPPER_SHA:
+		raise ValueError("Documentation registration altered the PR194 wrapper")
+	return prefix
 
 
 def report_docs_packet_present(root):
-    return any((root / path).exists() or (root / path).is_symlink()
-               for path in REPORT_DOCS_ADDITIONS)
+	return any((root / path).exists() or (root / path).is_symlink()
+			   for path in REPORT_DOCS_ADDITIONS)
 
 
 def report_docs_packet(root):
-    if not all(safe(root, path) for path in REPORT_DOCS_REGISTRATION):
-        raise ValueError("Incomplete or unsafe documentation registration packet")
-    strip_report_docs_wrapper((root / INVITATION_READBACK_WRAPPER).read_bytes())
-    sources = (root / REPORT_DOCS_SOURCE).read_bytes()
-    task = (root / REPORT_DOCS_TASK).read_bytes()
-    if (
-        hashlib.sha256(sources).hexdigest() != "70326567649ec96191a88aa704c5a030a5ae69e0b5cae668dcb304ef517a53aa"
-        or hashlib.sha256(task).hexdigest() != "16d803dce1f497884d42a488c6ed51ba129fa6344656ff88eca4e03fe3db3705"
-    ):
-        raise ValueError("Exact documentation task or source pin differs")
-    source = json.loads(sources)
-    historical = source["historical_source_register"]
-    if (
-        historical != "docs/source-register.json" or not safe(root, historical)
-        or hashlib.sha256((root / historical).read_bytes()).hexdigest() != source["historical_source_register_sha256"]
-    ):
-        raise ValueError("Historical source register differs")
-    return json.loads(task), source
+	if not all(safe(root, path) for path in REPORT_DOCS_REGISTRATION):
+		raise ValueError("Incomplete or unsafe documentation registration packet")
+	strip_report_docs_wrapper((root / INVITATION_READBACK_WRAPPER).read_bytes())
+	sources = (root / REPORT_DOCS_SOURCE).read_bytes()
+	task = (root / REPORT_DOCS_TASK).read_bytes()
+	if (
+		hashlib.sha256(sources).hexdigest() != "70326567649ec96191a88aa704c5a030a5ae69e0b5cae668dcb304ef517a53aa"
+		or hashlib.sha256(task).hexdigest() != "16d803dce1f497884d42a488c6ed51ba129fa6344656ff88eca4e03fe3db3705"
+	):
+		raise ValueError("Exact documentation task or source pin differs")
+	source = json.loads(sources)
+	historical = source["historical_source_register"]
+	if (
+		historical != "docs/source-register.json" or not safe(root, historical)
+		or hashlib.sha256((root / historical).read_bytes()).hexdigest() != source["historical_source_register_sha256"]
+	):
+		raise ValueError("Historical source register differs")
+	return json.loads(task), source
 
 
 def report_docs_registration_base(root, readback, metadata, base):
-    if base == REPORT_DOCS_ANCHOR:
-        return True
-    parents = readback["parents"](root, metadata["git"], base)
-    return (
-        len(parents) == 2 and parents[0] == REPORT_DOCS_ANCHOR
-        and metadata["owner_merge"](root, base, METADATA_PRODUCT_BRANCH, metadata["PRODUCT_PATHS"])
-        and readback["entries"](root, metadata, base, metadata["PRODUCT_PATHS"]) == REPORT_DOCS_METADATA_BLOBS
-    )
+	if base == REPORT_DOCS_ANCHOR:
+		return True
+	parents = readback["parents"](root, metadata["git"], base)
+	return (
+		len(parents) == 2 and parents[0] == REPORT_DOCS_ANCHOR
+		and metadata["owner_merge"](root, base, METADATA_PRODUCT_BRANCH, metadata["PRODUCT_PATHS"])
+		and readback["entries"](root, metadata, base, metadata["PRODUCT_PATHS"]) == REPORT_DOCS_METADATA_BLOBS
+	)
 
 
 def docs_checkout_candidate(root, readback, metadata, raw, main, branch, paths):
-    """Distinguish a named direct child from the CI checkout of that same child."""
-    git = metadata["git"]
-    attached = git(root, "branch", "--show-current").decode().strip()
-    parents = readback["parents"](root, git, "HEAD")
-    reported = os.environ.get("GITHUB_HEAD_REF")
-    if attached:
-        if attached != branch or parents != [main]:
-            return False
-        if reported and (reported != branch or os.environ.get("GITHUB_BASE_REF") != "main"):
-            return False
-    elif (
-        len(parents) != 2 or reported != branch or os.environ.get("GITHUB_BASE_REF") != "main"
-        or os.environ.get("PR_HEAD_SHA") != parents[1]
-    ):
-        return False
-    return metadata["candidate_head"](root, main, paths, raw)
+	"""Distinguish a named direct child from the CI checkout of that same child."""
+	git = metadata["git"]
+	attached = git(root, "branch", "--show-current").decode().strip()
+	parents = readback["parents"](root, git, "HEAD")
+	reported = os.environ.get("GITHUB_HEAD_REF")
+	if attached:
+		if attached != branch or parents != [main]:
+			return False
+		if reported and (reported != branch or os.environ.get("GITHUB_BASE_REF") != "main"):
+			return False
+	elif (
+		len(parents) != 2 or reported != branch or os.environ.get("GITHUB_BASE_REF") != "main"
+		or os.environ.get("PR_HEAD_SHA") != parents[1]
+	):
+		return False
+	return metadata["candidate_head"](root, main, paths, raw)
 
 
 def original_docs_file(root, metadata, path):
-    original = metadata["git"](root, "show", DOCS_CORRECTION_BASE + ":" + path)
-    if hashlib.sha256(original).hexdigest() != DOCS_ORIGINAL_DIGESTS[path]:
-        raise ValueError("PR196 original governance source differs")
-    return original
+	original = metadata["git"](root, "show", DOCS_CORRECTION_BASE + ":" + path)
+	if hashlib.sha256(original).hexdigest() != DOCS_ORIGINAL_DIGESTS[path]:
+		raise ValueError("PR196 original governance source differs")
+	return original
 
 
 def docs_correction_state(root, readback, metadata, raw, main):
-    """Verify the independent two-file change against the real PR196 merge."""
-    actual = {path: raw(root, path) for path in DOCS_CORRECTION_PATHS}
-    if any((root / path).stat().st_mode & 0o111 for path in actual):
-        raise ValueError("Issue 193 governance sources must remain regular 100644 files")
-    release = readback["first_touch"](root, metadata, DOCS_CORRECTION_BASE, main, DOCS_CORRECTION_PATHS)
-    if not release and all(hashlib.sha256(data).hexdigest() == DOCS_ORIGINAL_DIGESTS[path]
-                           for path, data in actual.items()):
-        return False
-    # Normalize only the checksum value in its one declaration. This binds the
-    # complete checker and the test digest without a circular source checksum.
-    source = actual[INVITATION_READBACK_WRAPPER]
-    declaration = ('DOCS_CORRECTION_WRAPPER_SHA = "' + DOCS_CORRECTION_WRAPPER_SHA + '"').encode()
-    template = declaration.replace(DOCS_CORRECTION_WRAPPER_SHA.encode(), b"0" * 64)
-    if (
-        source.count(declaration) != 1
-        or hashlib.sha256(source.replace(declaration, template)).hexdigest() != DOCS_CORRECTION_WRAPPER_SHA
-        or hashlib.sha256(actual[REPORT_DOCS_TEST]).hexdigest() != DOCS_CORRECTION_TEST_SHA
-    ):
-        raise ValueError("Exact issue 193 correction sources differ")
-    if not release:
-        if main != DOCS_CORRECTION_BASE or not docs_checkout_candidate(
-            root, readback, metadata, raw, main, DOCS_CORRECTION_BRANCH, DOCS_CORRECTION_PATHS
-        ):
-            raise ValueError("Issue 193 correction requires its clean direct or hosted candidate on PR196")
-    elif (
-        readback["parents"](root, metadata["git"], release)[0] != DOCS_CORRECTION_BASE
-        or not metadata["owner_merge"](root, release, DOCS_CORRECTION_BRANCH, DOCS_CORRECTION_PATHS)
-        or not metadata["ancestor"](root, release, "HEAD")
-        or not all(metadata["matches_commit"](root, DOCS_CORRECTION_PATHS, commit, raw)
-                   for commit in (release, main, "HEAD"))
-    ):
-        raise ValueError("Issue 193 correction release or continued two-file packet differs")
-    return True
+	"""Verify the independent two-file change against the real PR196 merge."""
+	actual = {path: raw(root, path) for path in DOCS_CORRECTION_PATHS}
+	if any((root / path).stat().st_mode & 0o111 for path in actual):
+		raise ValueError("Issue 193 governance sources must remain regular 100644 files")
+	release = readback["first_touch"](root, metadata, DOCS_CORRECTION_BASE, main, DOCS_CORRECTION_PATHS)
+	if not release and all(hashlib.sha256(data).hexdigest() == DOCS_ORIGINAL_DIGESTS[path]
+						   for path, data in actual.items()):
+		return False
+	# Normalize only the checksum value in its one declaration. This binds the
+	# complete checker and the test digest without a circular source checksum.
+	source = actual[INVITATION_READBACK_WRAPPER]
+	declaration = ('DOCS_CORRECTION_WRAPPER_SHA = "' + DOCS_CORRECTION_WRAPPER_SHA + '"').encode()
+	template = declaration.replace(DOCS_CORRECTION_WRAPPER_SHA.encode(), b"0" * 64)
+	if (
+		source.count(declaration) != 1
+		or hashlib.sha256(source.replace(declaration, template)).hexdigest() != DOCS_CORRECTION_WRAPPER_SHA
+		or hashlib.sha256(actual[REPORT_DOCS_TEST]).hexdigest() != DOCS_CORRECTION_TEST_SHA
+	):
+		raise ValueError("Exact issue 193 correction sources differ")
+	if not release:
+		if main != DOCS_CORRECTION_BASE or not docs_checkout_candidate(
+			root, readback, metadata, raw, main, DOCS_CORRECTION_BRANCH, DOCS_CORRECTION_PATHS
+		):
+			raise ValueError("Issue 193 correction requires its clean direct or hosted candidate on PR196")
+	elif (
+		readback["parents"](root, metadata["git"], release)[0] != DOCS_CORRECTION_BASE
+		or not metadata["owner_merge"](root, release, DOCS_CORRECTION_BRANCH, DOCS_CORRECTION_PATHS)
+		or not metadata["ancestor"](root, release, "HEAD")
+		or not all(metadata["matches_commit"](root, DOCS_CORRECTION_PATHS, commit, raw)
+				   for commit in (release, main, "HEAD"))
+	):
+		raise ValueError("Issue 193 correction release or continued two-file packet differs")
+	return True
 
 
 def report_docs_registration_state(root, readback, metadata, raw):
-    """Verify the exact registration commit or its ordinary release from trusted main."""
-    readback["require_checkout"](root, metadata)
-    ref, ancestor = metadata["ref"], metadata["ancestor"]
-    main = ref(root, metadata["MAIN"])
-    if (
-        ref(root, REPORT_DOCS_ANCHOR + "^{tree}") != REPORT_DOCS_ANCHOR_TREE
-        or not all(ancestor(root, REPORT_DOCS_ANCHOR, target) for target in (main, "HEAD"))
-    ):
-        raise ValueError("Documentation registration requires the actual PR194 anchor")
-    release = readback["first_touch"](root, metadata, REPORT_DOCS_ANCHOR, main, REPORT_DOCS_REGISTRATION)
-    if release is None:
-        if (
-            report_docs_registration_base(root, readback, metadata, main)
-            and readback["actual_branch"](root, metadata, REPORT_DOCS_REGISTRATION_BRANCH)
-            and metadata["candidate_head"](root, main, REPORT_DOCS_REGISTRATION, raw)
-        ):
-            return main, None, False
-        raise ValueError("Documentation registration requires its exact four-file candidate on allowed main")
-    corrected = release == DOCS_CORRECTION_BASE and docs_correction_state(root, readback, metadata, raw, main)
+	"""Verify the exact registration commit or its ordinary release from trusted main."""
+	readback["require_checkout"](root, metadata)
+	ref, ancestor = metadata["ref"], metadata["ancestor"]
+	main = ref(root, metadata["MAIN"])
+	if (
+		ref(root, REPORT_DOCS_ANCHOR + "^{tree}") != REPORT_DOCS_ANCHOR_TREE
+		or not all(ancestor(root, REPORT_DOCS_ANCHOR, target) for target in (main, "HEAD"))
+	):
+		raise ValueError("Documentation registration requires the actual PR194 anchor")
+	release = readback["first_touch"](root, metadata, REPORT_DOCS_ANCHOR, main, REPORT_DOCS_REGISTRATION)
+	if release is None:
+		if (
+			report_docs_registration_base(root, readback, metadata, main)
+			and readback["actual_branch"](root, metadata, REPORT_DOCS_REGISTRATION_BRANCH)
+			and metadata["candidate_head"](root, main, REPORT_DOCS_REGISTRATION, raw)
+		):
+			return main, None, False
+		raise ValueError("Documentation registration requires its exact four-file candidate on allowed main")
+	corrected = release == DOCS_CORRECTION_BASE and docs_correction_state(root, readback, metadata, raw, main)
 
-    def registration_matches(commit):
-        def read(origin, path):
-            if corrected and commit == DOCS_CORRECTION_BASE and path in DOCS_CORRECTION_PATHS:
-                return original_docs_file(origin, metadata, path)
-            return raw(origin, path)
+	def registration_matches(commit):
+		def read(origin, path):
+			if corrected and commit == DOCS_CORRECTION_BASE and path in DOCS_CORRECTION_PATHS:
+				return original_docs_file(origin, metadata, path)
+			return raw(origin, path)
 
-        return metadata["matches_commit"](root, REPORT_DOCS_REGISTRATION, commit, read)
+		return metadata["matches_commit"](root, REPORT_DOCS_REGISTRATION, commit, read)
 
-    parents = readback["parents"](root, metadata["git"], release)
-    if (
-        len(parents) != 2 or not report_docs_registration_base(root, readback, metadata, parents[0])
-        or not metadata["owner_merge"](root, release, REPORT_DOCS_REGISTRATION_BRANCH, REPORT_DOCS_REGISTRATION)
-        or not ancestor(root, release, "HEAD")
-        or not all(registration_matches(commit) for commit in (release, main, "HEAD"))
-    ):
-        raise ValueError("Documentation registration requires an ordinary release with its exact packet")
-    return main, release, corrected
+	parents = readback["parents"](root, metadata["git"], release)
+	if (
+		len(parents) != 2 or not report_docs_registration_base(root, readback, metadata, parents[0])
+		or not metadata["owner_merge"](root, release, REPORT_DOCS_REGISTRATION_BRANCH, REPORT_DOCS_REGISTRATION)
+		or not ancestor(root, release, "HEAD")
+		or not all(registration_matches(commit) for commit in (release, main, "HEAD"))
+	):
+		raise ValueError("Documentation registration requires an ordinary release with its exact packet")
+	return main, release, corrected
 
 
 def invitation_readback_context(root):
-    if not report_docs_packet_present(root):
-        return _report_docs_previous_readback(root)
+	if not report_docs_packet_present(root):
+		return _report_docs_previous_readback(root)
 
-    readback, metadata, old = invitation_readback_sources(root)
-    raw = old["raw"]
-    main, release, corrected = report_docs_registration_state(root, readback, metadata, raw)
+	readback, metadata, old = invitation_readback_sources(root)
+	raw = old["raw"]
+	main, release, corrected = report_docs_registration_state(root, readback, metadata, raw)
 
-    def matches(origin, paths, revision, read):
-        commit = metadata["ref"](origin, revision)
-        if corrected and commit == DOCS_CORRECTION_BASE and paths in (readback["SCOPE"], metadata["ISSUANCE_PATHS"]):
-            def pr196_read(checkout, path):
-                if path == INVITATION_READBACK_WRAPPER:
-                    return original_docs_file(checkout, metadata, path)
-                return read(checkout, path)
+	def matches(origin, paths, revision, read):
+		commit = metadata["ref"](origin, revision)
+		if corrected and commit == DOCS_CORRECTION_BASE and paths in (readback["SCOPE"], metadata["ISSUANCE_PATHS"]):
+			def pr196_read(checkout, path):
+				if path == INVITATION_READBACK_WRAPPER:
+					return original_docs_file(checkout, metadata, path)
+				return read(checkout, path)
 
-            return metadata["matches_commit"](origin, paths, commit, pr196_read)
-        prior_readback = paths == readback["SCOPE"] and commit == REPORT_DOCS_ANCHOR
-        prospective_main = (
-            release is None and commit == main
-            and paths in (readback["SCOPE"], metadata["ISSUANCE_PATHS"])
-        )
-        # Compare the original packets against PR194 and against the still
-        # unamended protected main only when the doc registration is prospective.
-        if not (prior_readback or prospective_main):
-            return metadata["matches_commit"](origin, paths, commit, read)
-        if metadata["ref"](origin, metadata["MAIN"]) != main:
-            return False
+			return metadata["matches_commit"](origin, paths, commit, pr196_read)
+		prior_readback = paths == readback["SCOPE"] and commit == REPORT_DOCS_ANCHOR
+		prospective_main = (
+			release is None and commit == main
+			and paths in (readback["SCOPE"], metadata["ISSUANCE_PATHS"])
+		)
+		# Compare the original packets against PR194 and against the still
+		# unamended protected main only when the doc registration is prospective.
+		if not (prior_readback or prospective_main):
+			return metadata["matches_commit"](origin, paths, commit, read)
+		if metadata["ref"](origin, metadata["MAIN"]) != main:
+			return False
 
-        def previous_raw(checkout, path):
-            source = read(checkout, path)
-            return strip_report_docs_wrapper(source) if path == INVITATION_READBACK_WRAPPER else source
+		def previous_raw(checkout, path):
+			source = read(checkout, path)
+			return strip_report_docs_wrapper(source) if path == INVITATION_READBACK_WRAPPER else source
 
-        return metadata["matches_commit"](origin, paths, commit, previous_raw)
+		return metadata["matches_commit"](origin, paths, commit, previous_raw)
 
-    readback_metadata = dict(metadata, matches_commit=matches)
-    state = readback["amendment_state"](root, readback_metadata, raw)
-    inverses = {
-        INVITATION_READBACK_WRAPPER: lambda source: strip_invitation_readback_wrapper(strip_report_docs_wrapper(source)),
-        METADATA_SCOPE_HELPER: strip_invitation_readback_metadata,
-    }
-    return readback, state, readback["metadata_view"](readback_metadata, state, inverses), old
+	readback_metadata = dict(metadata, matches_commit=matches)
+	state = readback["amendment_state"](root, readback_metadata, raw)
+	inverses = {
+		INVITATION_READBACK_WRAPPER: lambda source: strip_invitation_readback_wrapper(strip_report_docs_wrapper(source)),
+		METADATA_SCOPE_HELPER: strip_invitation_readback_metadata,
+	}
+	return readback, state, readback["metadata_view"](readback_metadata, state, inverses), old
 
 
 def report_docs_markdown_matches(root, metadata, commit, source, expected, *, raw=None):
-    git = metadata["git"]
-    for path in sorted(REPORT_DOCS_PATHS):
-        mode = git(root, "ls-tree", commit, "--", path).split(b" ", 1)[0]
-        blob = git(root, "show", commit + ":" + path)
-        if mode != b"100644" or hashlib.sha256(blob).hexdigest() != source["approved_markdown"][path][expected]:
-            return False
-        if raw is not None and (raw(root, path) != blob or (root / path).stat().st_mode & 0o111):
-            return False
-    return True
+	git = metadata["git"]
+	for path in sorted(REPORT_DOCS_PATHS):
+		mode = git(root, "ls-tree", commit, "--", path).split(b" ", 1)[0]
+		blob = git(root, "show", commit + ":" + path)
+		if mode != b"100644" or hashlib.sha256(blob).hexdigest() != source["approved_markdown"][path][expected]:
+			return False
+		if raw is not None and (raw(root, path) != blob or (root / path).stat().st_mode & 0o111):
+			return False
+	return True
 
 
 def report_docs_current_markdown(root, metadata, raw, main, source, expected):
-    head = metadata["ref"](root, "HEAD")
-    return (
-        (head == main or report_docs_markdown_matches(root, metadata, main, source, expected))
-        and report_docs_markdown_matches(root, metadata, head, source, expected, raw=raw)
-    )
+	head = metadata["ref"](root, "HEAD")
+	return (
+		(head == main or report_docs_markdown_matches(root, metadata, main, source, expected))
+		and report_docs_markdown_matches(root, metadata, head, source, expected, raw=raw)
+	)
 
 
 def report_docs_product_authority(root, readback, metadata, raw, source, main, registration, branch, corrected):
-    if not registration:
-        return False
+	if not registration:
+		return False
 
-    recent = readback["first_touch"](root, metadata, registration, main, REPORT_DOCS_PATHS)
-    if recent:
-        parents = readback["parents"](root, metadata["git"], recent)
-        if (
-            len(parents) != 2
-            or not metadata["owner_merge"](root, recent, REPORT_DOCS_BRANCH, REPORT_DOCS_PATHS)
-            or not metadata["ancestor"](root, recent, "HEAD")
-            or not report_docs_markdown_matches(root, metadata, parents[0], source, "preimage_sha256")
-            or not report_docs_markdown_matches(root, metadata, recent, source, "approved_sha256")
-            or not report_docs_current_markdown(root, metadata, raw, main, source, "approved_sha256")
-        ):
-            raise ValueError("Effective issue 193 documentation merge or continued approved bytes differ")
-        return False
+	recent = readback["first_touch"](root, metadata, registration, main, REPORT_DOCS_PATHS)
+	if recent:
+		parents = readback["parents"](root, metadata["git"], recent)
+		if (
+			len(parents) != 2
+			or not metadata["owner_merge"](root, recent, REPORT_DOCS_BRANCH, REPORT_DOCS_PATHS)
+			or not metadata["ancestor"](root, recent, "HEAD")
+			or not report_docs_markdown_matches(root, metadata, parents[0], source, "preimage_sha256")
+			or not report_docs_markdown_matches(root, metadata, recent, source, "approved_sha256")
+			or not report_docs_current_markdown(root, metadata, raw, main, source, "approved_sha256")
+		):
+			raise ValueError("Effective issue 193 documentation merge or continued approved bytes differ")
+		return False
 
-    if branch != REPORT_DOCS_BRANCH and report_docs_current_markdown(
-        root, metadata, raw, main, source, "preimage_sha256"
-    ):
-        return False
-    if corrected:
-        admitted = docs_checkout_candidate(root, readback, metadata, raw, main, REPORT_DOCS_BRANCH, REPORT_DOCS_PATHS)
-    else:
-        admitted = (
-            readback["actual_branch"](root, metadata, REPORT_DOCS_BRANCH)
-            and metadata["candidate_head"](root, main, REPORT_DOCS_PATHS, raw)
-        )
-    admitted = (
-        admitted and report_docs_markdown_matches(root, metadata, main, source, "preimage_sha256")
-        and report_docs_markdown_matches(root, metadata, "HEAD", source, "approved_sha256", raw=raw)
-    )
-    if branch != REPORT_DOCS_BRANCH:
-        if not (corrected and admitted):
-            raise ValueError("Registered issue 193 preimages must remain exact before the documentation release")
-        # The actual checkout has proved the approved eight outputs. A query
-        # about a historical branch receives only its normal historical scope.
-        return False
-    return admitted
+	if branch != REPORT_DOCS_BRANCH and report_docs_current_markdown(
+		root, metadata, raw, main, source, "preimage_sha256"
+	):
+		return False
+	if corrected:
+		admitted = docs_checkout_candidate(root, readback, metadata, raw, main, REPORT_DOCS_BRANCH, REPORT_DOCS_PATHS)
+	else:
+		admitted = (
+			readback["actual_branch"](root, metadata, REPORT_DOCS_BRANCH)
+			and metadata["candidate_head"](root, main, REPORT_DOCS_PATHS, raw)
+		)
+	admitted = (
+		admitted and report_docs_markdown_matches(root, metadata, main, source, "preimage_sha256")
+		and report_docs_markdown_matches(root, metadata, "HEAD", source, "approved_sha256", raw=raw)
+	)
+	if branch != REPORT_DOCS_BRANCH:
+		if not (corrected and admitted):
+			raise ValueError("Registered issue 193 preimages must remain exact before the documentation release")
+		# The actual checkout has proved the approved eight outputs. A query
+		# about a historical branch receives only its normal historical scope.
+		return False
+	return admitted
 
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    authorities, faults = _report_docs_previous_authorities(
-        root, catalog, schema_errors, task_errors, identity, branch, paths,
-    )
-    if branch != DOCS_CORRECTION_BRANCH and branch not in REPORT_DOCS_BRANCHES and not report_docs_packet_present(root):
-        return authorities, faults
+	authorities, faults = _report_docs_previous_authorities(
+		root, catalog, schema_errors, task_errors, identity, branch, paths,
+	)
+	if branch != DOCS_CORRECTION_BRANCH and branch not in REPORT_DOCS_BRANCHES and not report_docs_packet_present(root):
+		return authorities, faults
 
-    try:
-        task, source = report_docs_packet(root)
-        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
-        if schema_errors(schema, task) or task_errors(task, catalog, source):
-            raise ValueError("Issue 193 documentation task contract is invalid")
-        registration = dict(
-            task, assigned_agent="APBRA-DEVOPS", branch=REPORT_DOCS_REGISTRATION_BRANCH,
-            execution_id="APBRA-160-20261125-DOCS-193-REG-01",
-            allowed_paths=sorted(REPORT_DOCS_REGISTRATION),
-            restricted_paths=["apps/**", ".github/**", "infra/**", ".env*", "local-data/**"],
-            task_mode="SPECIFICATION", readiness="READY_FOR_SPECIFICATION",
-        )
-        if not (root / ".git").exists():
-            # Historical source-only fixtures can inventory the exact packet.
-            # Effective branch authority always requires a physical Git checkout.
-            if branch == DOCS_CORRECTION_BRANCH or branch in REPORT_DOCS_BRANCHES or paths and paths & REPORT_DOCS_ADDITIONS:
-                raise ValueError("Documentation authority requires its own Git checkout")
-            return authorities + ((registration, REPORT_DOCS_REGISTRATION),), faults
+	try:
+		task, source = report_docs_packet(root)
+		schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+		if schema_errors(schema, task) or task_errors(task, catalog, source):
+			raise ValueError("Issue 193 documentation task contract is invalid")
+		registration = dict(
+			task, assigned_agent="APBRA-DEVOPS", branch=REPORT_DOCS_REGISTRATION_BRANCH,
+			execution_id="APBRA-160-20261125-DOCS-193-REG-01",
+			allowed_paths=sorted(REPORT_DOCS_REGISTRATION),
+			restricted_paths=["apps/**", ".github/**", "infra/**", ".env*", "local-data/**"],
+			task_mode="SPECIFICATION", readiness="READY_FOR_SPECIFICATION",
+		)
+		if not (root / ".git").exists():
+			# Historical source-only fixtures can inventory the exact packet.
+			# Effective branch authority always requires a physical Git checkout.
+			if branch == DOCS_CORRECTION_BRANCH or branch in REPORT_DOCS_BRANCHES or paths and paths & REPORT_DOCS_ADDITIONS:
+				raise ValueError("Documentation authority requires its own Git checkout")
+			return authorities + ((registration, REPORT_DOCS_REGISTRATION),), faults
 
-        readback, metadata, old = invitation_readback_sources(root)
-        main, release, corrected = report_docs_registration_state(root, readback, metadata, old["raw"])
-        if branch == DOCS_CORRECTION_BRANCH:
-            if not (
-                corrected and main == DOCS_CORRECTION_BASE and identity == REPORT_DOCS_ISSUE
-                and paths == DOCS_CORRECTION_PATHS
-                and report_docs_current_markdown(root, metadata, old["raw"], main, source, "preimage_sha256")
-            ):
-                raise ValueError("Issue 193 correction requires its exact candidate, identity and two paths")
-            amendment = dict(registration, branch=DOCS_CORRECTION_BRANCH, base_commit=main,
-                             execution_id="APBRA-160-20261126-ISSUE193-CONTEXT",
-                             allowed_paths=sorted(DOCS_CORRECTION_PATHS))
-            return authorities + ((registration, REPORT_DOCS_REGISTRATION), (amendment, DOCS_CORRECTION_PATHS)), faults
-        if branch == REPORT_DOCS_REGISTRATION_BRANCH:
-            if (
-                identity != REPORT_DOCS_ISSUE or paths != REPORT_DOCS_REGISTRATION or release is not None
-                or not report_docs_markdown_matches(root, metadata, main, source, "preimage_sha256")
-            ):
-                raise ValueError("Issue 193 registration requires its exact branch, scope and eight preimages")
-            return authorities + ((dict(registration, base_commit=main), REPORT_DOCS_REGISTRATION),), faults
+		readback, metadata, old = invitation_readback_sources(root)
+		main, release, corrected = report_docs_registration_state(root, readback, metadata, old["raw"])
+		if branch == DOCS_CORRECTION_BRANCH:
+			if not (
+				corrected and main == DOCS_CORRECTION_BASE and identity == REPORT_DOCS_ISSUE
+				and paths == DOCS_CORRECTION_PATHS
+				and report_docs_current_markdown(root, metadata, old["raw"], main, source, "preimage_sha256")
+			):
+				raise ValueError("Issue 193 correction requires its exact candidate, identity and two paths")
+			amendment = dict(registration, branch=DOCS_CORRECTION_BRANCH, base_commit=main,
+							 execution_id="APBRA-160-20261126-ISSUE193-CONTEXT",
+							 allowed_paths=sorted(DOCS_CORRECTION_PATHS))
+			return authorities + ((registration, REPORT_DOCS_REGISTRATION), (amendment, DOCS_CORRECTION_PATHS)), faults
+		if branch == REPORT_DOCS_REGISTRATION_BRANCH:
+			if (
+				identity != REPORT_DOCS_ISSUE or paths != REPORT_DOCS_REGISTRATION or release is not None
+				or not report_docs_markdown_matches(root, metadata, main, source, "preimage_sha256")
+			):
+				raise ValueError("Issue 193 registration requires its exact branch, scope and eight preimages")
+			return authorities + ((dict(registration, base_commit=main), REPORT_DOCS_REGISTRATION),), faults
 
-        if paths and paths & REPORT_DOCS_REGISTRATION:
-            raise ValueError("Issue 193 registration paths require their separate branch")
-        authorities += ((registration, REPORT_DOCS_REGISTRATION),)
-        product_admitted = report_docs_product_authority(
-            root, readback, metadata, old["raw"], source, main, release, branch, corrected,
-        )
-        if branch == REPORT_DOCS_BRANCH:
-            if identity != REPORT_DOCS_ISSUE or paths != REPORT_DOCS_PATHS or not product_admitted:
-                raise ValueError("Issue 193 requires a released registration and exact approved documentation bytes")
-            authorities += ((dict(task, base_commit=main), REPORT_DOCS_PATHS),)
-        return authorities, faults
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        return authorities, faults + ["APBRA-160 issue 193 documentation scope denied: " + str(error)]
+		if paths and paths & REPORT_DOCS_REGISTRATION:
+			raise ValueError("Issue 193 registration paths require their separate branch")
+		authorities += ((registration, REPORT_DOCS_REGISTRATION),)
+		product_admitted = report_docs_product_authority(
+			root, readback, metadata, old["raw"], source, main, release, branch, corrected,
+		)
+		if branch == REPORT_DOCS_BRANCH:
+			if identity != REPORT_DOCS_ISSUE or paths != REPORT_DOCS_PATHS or not product_admitted:
+				raise ValueError("Issue 193 requires a released registration and exact approved documentation bytes")
+			authorities += ((dict(task, base_commit=main), REPORT_DOCS_PATHS),)
+		return authorities, faults
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+		return authorities, faults + ["APBRA-160 issue 193 documentation scope denied: " + str(error)]
 
 # APBRA-160 isolated v10 transport registration after the exact PR198 release.
 V10_BASE = "c0952cfcd30aa4ef05b0d2eb96ddf8374febd9d0"
@@ -1606,14 +1729,14 @@ V10_TASK = "tasks/APBRA-160-foundry-v10-report-transport-20261126.json"
 V10_ADDITIONS = frozenset({V10_ADR, V10_SOURCE, V10_TASK})
 V10_REGISTRATION = V10_ADDITIONS | DOCS_CORRECTION_PATHS
 V10_RESERVED = frozenset({
-    "apps/api/src/apbra_api/foundry_v10_report_transport.py",
-    "apps/api/tests/test_foundry_v10_report_transport.py",
+	"apps/api/src/apbra_api/foundry_v10_report_transport.py",
+	"apps/api/tests/test_foundry_v10_report_transport.py",
 })
 V10_PACKET_PINS = {
-    V10_ADR: "912915e273b20f609552ca3a168cc2adc1b5e760d52468ebaacf415a12f186d6",
-    V10_SOURCE: "72a9d06e2fbf97e51b24c8ec691f2c1da0852f0698de4e1511675218101a2aa0",
-    V10_TASK: "02c07d305bf069c5149fb0154fa100e08f213b828c8b5cec8af862e9435ff630",
-    REPORT_DOCS_TEST: "b2894f28867914ba29f337c5b31e1f7ad089046268364347a528abb44a9acda9",
+	V10_ADR: "912915e273b20f609552ca3a168cc2adc1b5e760d52468ebaacf415a12f186d6",
+	V10_SOURCE: "72a9d06e2fbf97e51b24c8ec691f2c1da0852f0698de4e1511675218101a2aa0",
+	V10_TASK: "02c07d305bf069c5149fb0154fa100e08f213b828c8b5cec8af862e9435ff630",
+	REPORT_DOCS_TEST: "b2894f28867914ba29f337c5b31e1f7ad089046268364347a528abb44a9acda9",
 }
 V10_WRAPPER_SHA = "5af26d0c60afaed49a643bc4d4104c3e1dec08698eb33a0c9e30d3b688be68d2"
 _v10_previous_branch = issued_v7_branch
@@ -1622,133 +1745,133 @@ _v10_previous_sources = invitation_readback_sources
 
 
 def issued_v7_branch(branch):
-    return branch in (V10_REGISTRATION_BRANCH, V10_PRODUCT_BRANCH) or _v10_previous_branch(branch)
+	return branch in (V10_REGISTRATION_BRANCH, V10_PRODUCT_BRANCH) or _v10_previous_branch(branch)
 
 
 def v10_packet_present(root):
-    return any(os.path.lexists(root / path) for path in V10_ADDITIONS)
+	return any(os.path.lexists(root / path) for path in V10_ADDITIONS)
 
 
 def v10_packet(root):
-    if not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
-               for path in V10_REGISTRATION):
-        raise ValueError("Incomplete or unsafe v10 registration packet")
-    for path, expected in V10_PACKET_PINS.items():
-        if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
-            raise ValueError("v10 registration source differs: " + path)
-    source = (root / INVITATION_READBACK_WRAPPER).read_bytes()
-    declaration = ('V10_WRAPPER_SHA = "' + V10_WRAPPER_SHA + '"').encode()
-    normalized = declaration.replace(V10_WRAPPER_SHA.encode(), b"0" * 64)
-    if (source.count(declaration) != 1
-            or hashlib.sha256(source.replace(declaration, normalized)).hexdigest() != V10_WRAPPER_SHA):
-        raise ValueError("v10 registration checker differs")
-    if any(os.path.lexists(root / path) for path in V10_RESERVED):
-        raise ValueError("v10 product execution has not been issued")
+	if not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
+			   for path in V10_REGISTRATION):
+		raise ValueError("Incomplete or unsafe v10 registration packet")
+	for path, expected in V10_PACKET_PINS.items():
+		if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
+			raise ValueError("v10 registration source differs: " + path)
+	source = (root / INVITATION_READBACK_WRAPPER).read_bytes()
+	declaration = ('V10_WRAPPER_SHA = "' + V10_WRAPPER_SHA + '"').encode()
+	normalized = declaration.replace(V10_WRAPPER_SHA.encode(), b"0" * 64)
+	if (source.count(declaration) != 1
+			or hashlib.sha256(source.replace(declaration, normalized)).hexdigest() != V10_WRAPPER_SHA):
+		raise ValueError("v10 registration checker differs")
+	if any(os.path.lexists(root / path) for path in V10_RESERVED):
+		raise ValueError("v10 product execution has not been issued")
 
 
 def v10_registration_state(root, readback, metadata, raw):
-    """Prove the physical candidate or the ordinary registration on protected main."""
-    v10_packet(root)
-    readback["require_checkout"](root, metadata)
-    ref, ancestor = metadata["ref"], metadata["ancestor"]
-    main = ref(root, metadata["MAIN"])
-    head = ref(root, "HEAD")
-    if (ref(root, V10_BASE + "^{tree}") != V10_BASE_TREE
-            or not all(ancestor(root, V10_BASE, revision) for revision in (main, head))):
-        raise ValueError("v10 registration requires the actual PR198 base")
-    # A reservation must hold in Git even when the working copy omits a path.
-    for revision in {main, head}:
-        if metadata["git"](root, "ls-tree", "-z", revision, "--", *sorted(V10_RESERVED)):
-            raise ValueError("Unissued v10 transport path is present in the Git tree")
-    if main == V10_BASE:
-        if not docs_checkout_candidate(
-            root, readback, metadata, raw, main, V10_REGISTRATION_BRANCH, V10_REGISTRATION
-        ):
-            raise ValueError("v10 registration requires its exact clean direct or hosted PR198 child")
-        return main, head, None
-    release = readback["first_touch"](root, metadata, V10_BASE, main, V10_REGISTRATION)
-    if (not release or readback["parents"](root, metadata["git"], release)[0] != V10_BASE
-            or not metadata["owner_merge"](root, release, V10_REGISTRATION_BRANCH, V10_REGISTRATION)
-            or not ancestor(root, release, head)
-            or readback["first_touch"](root, metadata, release, main, V10_REGISTRATION | V10_RESERVED)
-            or not all(metadata["matches_commit"](root, V10_REGISTRATION, commit, raw)
-                       for commit in (release, main, head))):
-        raise ValueError("v10 registration requires its exact ordinary release and continued packet")
-    return main, head, release
+	"""Prove the physical candidate or the ordinary registration on protected main."""
+	v10_packet(root)
+	readback["require_checkout"](root, metadata)
+	ref, ancestor = metadata["ref"], metadata["ancestor"]
+	main = ref(root, metadata["MAIN"])
+	head = ref(root, "HEAD")
+	if (ref(root, V10_BASE + "^{tree}") != V10_BASE_TREE
+			or not all(ancestor(root, V10_BASE, revision) for revision in (main, head))):
+		raise ValueError("v10 registration requires the actual PR198 base")
+	# A reservation must hold in Git even when the working copy omits a path.
+	for revision in {main, head}:
+		if metadata["git"](root, "ls-tree", "-z", revision, "--", *sorted(V10_RESERVED)):
+			raise ValueError("Unissued v10 transport path is present in the Git tree")
+	if main == V10_BASE:
+		if not docs_checkout_candidate(
+			root, readback, metadata, raw, main, V10_REGISTRATION_BRANCH, V10_REGISTRATION
+		):
+			raise ValueError("v10 registration requires its exact clean direct or hosted PR198 child")
+		return main, head, None
+	release = readback["first_touch"](root, metadata, V10_BASE, main, V10_REGISTRATION)
+	if (not release or readback["parents"](root, metadata["git"], release)[0] != V10_BASE
+			or not metadata["owner_merge"](root, release, V10_REGISTRATION_BRANCH, V10_REGISTRATION)
+			or not ancestor(root, release, head)
+			or readback["first_touch"](root, metadata, release, main, V10_REGISTRATION | V10_RESERVED)
+			or not all(metadata["matches_commit"](root, V10_REGISTRATION, commit, raw)
+					   for commit in (release, main, head))):
+		raise ValueError("v10 registration requires its exact ordinary release and continued packet")
+	return main, head, release
 
 
 def invitation_readback_sources(root):
-    readback, metadata, old = _v10_previous_sources(root)
-    if not v10_packet_present(root) or not (root / ".git").exists():
-        return readback, metadata, old
+	readback, metadata, old = _v10_previous_sources(root)
+	if not v10_packet_present(root) or not (root / ".git").exists():
+		return readback, metadata, old
 
-    main, head, release = v10_registration_state(root, readback, metadata, old["raw"])
-    # The two changed PR197 files are restored only in the historical readers.
-    # Each new byte and every relevant checkout tree entry has already been
-    # verified above. Historical callers still run their original hash checks.
-    preimages = {
-        path: metadata["git"](root, "show", V10_BASE + ":" + path)
-        for path in DOCS_CORRECTION_PATHS
-    }
+	main, head, release = v10_registration_state(root, readback, metadata, old["raw"])
+	# The two changed PR197 files are restored only in the historical readers.
+	# Each new byte and every relevant checkout tree entry has already been
+	# verified above. Historical callers still run their original hash checks.
+	preimages = {
+		path: metadata["git"](root, "show", V10_BASE + ":" + path)
+		for path in DOCS_CORRECTION_PATHS
+	}
 
-    def previous_raw(origin, path):
-        if path in preimages:
-            return preimages[path]
-        return old["raw"](origin, path)
+	def previous_raw(origin, path):
+		if path in preimages:
+			return preimages[path]
+		return old["raw"](origin, path)
 
-    def previous_matches(origin, paths, revision, read):
-        overlap = paths & DOCS_CORRECTION_PATHS
-        if overlap and metadata["ref"](origin, revision) in {main, head, release}:
-            return (metadata["matches_commit"](origin, overlap, V10_BASE, read)
-                    and metadata["matches_commit"](origin, paths - overlap, revision, read))
-        return metadata["matches_commit"](origin, paths, revision, read)
+	def previous_matches(origin, paths, revision, read):
+		overlap = paths & DOCS_CORRECTION_PATHS
+		if overlap and metadata["ref"](origin, revision) in {main, head, release}:
+			return (metadata["matches_commit"](origin, overlap, V10_BASE, read)
+					and metadata["matches_commit"](origin, paths - overlap, revision, read))
+		return metadata["matches_commit"](origin, paths, revision, read)
 
-    return readback, dict(metadata, matches_commit=previous_matches), dict(old, raw=previous_raw)
+	return readback, dict(metadata, matches_commit=previous_matches), dict(old, raw=previous_raw)
 
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    selected = branch == V10_REGISTRATION_BRANCH
-    if (not v10_packet_present(root) and not selected and branch != V10_PRODUCT_BRANCH
-            and not (paths and paths & (V10_RESERVED | V10_ADDITIONS))):
-        return _v10_previous_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
-    try:
-        v10_packet(root)
-        task = json.loads((root / V10_TASK).read_bytes())
-        source = json.loads((root / V10_SOURCE).read_bytes())
-        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
-        historical = source["historical_source_register"]
-        if (historical != "docs/source-register.json" or not safe(root, historical)
-                or hashlib.sha256((root / historical).read_bytes()).hexdigest()
-                != source["historical_source_register_sha256"]
-                or schema_errors(schema, task) or task_errors(task, catalog, source)
-                or set(task["allowed_paths"]) != V10_REGISTRATION
-                or set(source["reserved_product_paths"]) != V10_RESERVED
-                or source["product_execution_issued"] is not False):
-            raise ValueError("v10 registration task, source or reservation differs")
-        if branch == V10_PRODUCT_BRANCH or paths and paths & V10_RESERVED:
-            raise ValueError("v10 transport implementation requires a separately issued execution")
-        if selected:
-            if identity != REPORT_DOCS_ISSUE or paths != V10_REGISTRATION:
-                raise ValueError("v10 registration requires APBRA-160 and its exact five paths")
-        elif paths and paths & V10_REGISTRATION:
-            raise ValueError("v10 registration files require their exact branch")
-        if (root / ".git").exists():
-            readback, metadata, old = _v10_previous_sources(root)
-            _, _, release = v10_registration_state(root, readback, metadata, old["raw"])
-            if selected and release is not None:
-                raise ValueError("v10 registration has already been released")
-        elif selected:
-            raise ValueError("v10 registration requires a physical Git checkout")
+	selected = branch == V10_REGISTRATION_BRANCH
+	if (not v10_packet_present(root) and not selected and branch != V10_PRODUCT_BRANCH
+			and not (paths and paths & (V10_RESERVED | V10_ADDITIONS))):
+		return _v10_previous_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+	try:
+		v10_packet(root)
+		task = json.loads((root / V10_TASK).read_bytes())
+		source = json.loads((root / V10_SOURCE).read_bytes())
+		schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+		historical = source["historical_source_register"]
+		if (historical != "docs/source-register.json" or not safe(root, historical)
+				or hashlib.sha256((root / historical).read_bytes()).hexdigest()
+				!= source["historical_source_register_sha256"]
+				or schema_errors(schema, task) or task_errors(task, catalog, source)
+				or set(task["allowed_paths"]) != V10_REGISTRATION
+				or set(source["reserved_product_paths"]) != V10_RESERVED
+				or source["product_execution_issued"] is not False):
+			raise ValueError("v10 registration task, source or reservation differs")
+		if branch == V10_PRODUCT_BRANCH or paths and paths & V10_RESERVED:
+			raise ValueError("v10 transport implementation requires a separately issued execution")
+		if selected:
+			if identity != REPORT_DOCS_ISSUE or paths != V10_REGISTRATION:
+				raise ValueError("v10 registration requires APBRA-160 and its exact five paths")
+		elif paths and paths & V10_REGISTRATION:
+			raise ValueError("v10 registration files require their exact branch")
+		if (root / ".git").exists():
+			readback, metadata, old = _v10_previous_sources(root)
+			_, _, release = v10_registration_state(root, readback, metadata, old["raw"])
+			if selected and release is not None:
+				raise ValueError("v10 registration has already been released")
+		elif selected:
+			raise ValueError("v10 registration requires a physical Git checkout")
 
-        # Both the physical checkout and the five declared changes were proved.
-        # The earlier registrations inventory their original files without being
-        # asked to authorize a change to the two files shared across stages.
-        authorities, faults = _v10_previous_stage(
-            root, catalog, schema_errors, task_errors, identity, branch, None if selected else paths,
-        )
-        return authorities + ((task, V10_REGISTRATION),), faults
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        return (), ["APBRA-160 v10 transport registration denied: " + str(error)]
+		# Both the physical checkout and the five declared changes were proved.
+		# The earlier registrations inventory their original files without being
+		# asked to authorize a change to the two files shared across stages.
+		authorities, faults = _v10_previous_stage(
+			root, catalog, schema_errors, task_errors, identity, branch, None if selected else paths,
+		)
+		return authorities + ((task, V10_REGISTRATION),), faults
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+		return (), ["APBRA-160 v10 transport registration denied: " + str(error)]
 
 # APBRA-160 issue the reserved v10 transport on the verified PR199 merge.
 V10_ISSUANCE_BASE = "7312873d998efa7b420115114ae2f43535123d2c"
@@ -1769,166 +1892,166 @@ _v10_registration_branch = issued_v7_branch
 
 
 def issued_v7_branch(branch):
-    return branch == V10_ISSUANCE_BRANCH or _v10_registration_branch(branch)
+	return branch == V10_ISSUANCE_BRANCH or _v10_registration_branch(branch)
 
 
 def v10_issuance_present(root):
-    return any(os.path.lexists(root / path) for path in (V10_ISSUANCE_TASK, V10_ISSUANCE_TEST))
+	return any(os.path.lexists(root / path) for path in (V10_ISSUANCE_TASK, V10_ISSUANCE_TEST))
 
 
 def v10_packet(root):
-    if not v10_issuance_present(root):
-        return _v10_registration_packet(root)
-    for path in V10_ISSUANCE_PATHS | V10_REGISTRATION:
-        if not safe(root, path) or (root / path).stat().st_mode & 0o111:
-            raise ValueError("Incomplete or unsafe v10 issuance source: " + path)
-    pins = {**V10_PACKET_PINS, V10_ISSUANCE_TASK: V10_ISSUANCE_TASK_SHA,
-            V10_ISSUANCE_TEST: V10_ISSUANCE_TEST_SHA}
-    for path, expected in pins.items():
-        if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
-            raise ValueError("v10 issuance source differs: " + path)
-    checker = (root / INVITATION_READBACK_WRAPPER).read_bytes()
-    boundary = b"\n# APBRA-160 issue the reserved v10 transport on the verified PR199 merge.\n"
-    if (checker.count(boundary) != 1
-            or hashlib.sha256(checker.partition(boundary)[0]).hexdigest() != V10_REGISTRATION_CHECKER_SHA):
-        raise ValueError("Historical v10 registration checker differs")
-    declaration = ('V10_ISSUANCE_WRAPPER_SHA = "' + V10_ISSUANCE_WRAPPER_SHA + '"').encode()
-    normalized = declaration.replace(V10_ISSUANCE_WRAPPER_SHA.encode(), b"0" * 64)
-    if (checker.count(declaration) != 1
-            or hashlib.sha256(checker.replace(declaration, normalized)).hexdigest() != V10_ISSUANCE_WRAPPER_SHA):
-        raise ValueError("v10 transport issuance checker differs")
+	if not v10_issuance_present(root):
+		return _v10_registration_packet(root)
+	for path in V10_ISSUANCE_PATHS | V10_REGISTRATION:
+		if not safe(root, path) or (root / path).stat().st_mode & 0o111:
+			raise ValueError("Incomplete or unsafe v10 issuance source: " + path)
+	pins = {**V10_PACKET_PINS, V10_ISSUANCE_TASK: V10_ISSUANCE_TASK_SHA,
+			V10_ISSUANCE_TEST: V10_ISSUANCE_TEST_SHA}
+	for path, expected in pins.items():
+		if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
+			raise ValueError("v10 issuance source differs: " + path)
+	checker = (root / INVITATION_READBACK_WRAPPER).read_bytes()
+	boundary = b"\n# APBRA-160 issue the reserved v10 transport on the verified PR199 merge.\n"
+	if (checker.count(boundary) != 1
+			or hashlib.sha256(checker.partition(boundary)[0]).hexdigest() != V10_REGISTRATION_CHECKER_SHA):
+		raise ValueError("Historical v10 registration checker differs")
+	declaration = ('V10_ISSUANCE_WRAPPER_SHA = "' + V10_ISSUANCE_WRAPPER_SHA + '"').encode()
+	normalized = declaration.replace(V10_ISSUANCE_WRAPPER_SHA.encode(), b"0" * 64)
+	if (checker.count(declaration) != 1
+			or hashlib.sha256(checker.replace(declaration, normalized)).hexdigest() != V10_ISSUANCE_WRAPPER_SHA):
+		raise ValueError("v10 transport issuance checker differs")
 
 
 def v10_working_product(root):
-    present = {path for path in V10_RESERVED if os.path.lexists(root / path)}
-    if present and (present != V10_RESERVED or not all(
-            safe(root, path) and not (root / path).stat().st_mode & 0o111 for path in present)):
-        raise ValueError("v10 transport requires both regular files")
-    return bool(present)
+	present = {path for path in V10_RESERVED if os.path.lexists(root / path)}
+	if present and (present != V10_RESERVED or not all(
+			safe(root, path) and not (root / path).stat().st_mode & 0o111 for path in present)):
+		raise ValueError("v10 transport requires both regular files")
+	return bool(present)
 
 
 def v10_issuance_state(root, readback, metadata, raw):
-    """Prove the actual registration, issuance and product in their first-parent order."""
-    readback["require_checkout"](root, metadata)
-    git, ref = metadata["git"], metadata["ref"]
-    main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
-    first_touch, parents = readback["first_touch"], readback["parents"]
-    ancestor, owner_merge = metadata["ancestor"], metadata["owner_merge"]
-    matches = metadata["matches_commit"]
-    historical = (V10_REGISTRATION - {INVITATION_READBACK_WRAPPER}) | REPORT_DOCS_PATHS | metadata["PRODUCT_PATHS"]
-    protected = historical | V10_ISSUANCE_PATHS | V10_RESERVED
-    if (ref(root, V10_ISSUANCE_BASE + "^{tree}") != V10_ISSUANCE_BASE_TREE
-            or parents(root, git, V10_ISSUANCE_BASE) != [V10_BASE, V10_REGISTRATION_HEAD]
-            or not owner_merge(root, V10_ISSUANCE_BASE, V10_REGISTRATION_BRANCH, V10_REGISTRATION)
-            or not ancestor(root, V10_ISSUANCE_BASE, main) or not ancestor(root, main, head)
-            or first_touch(root, metadata, V10_BASE, main, protected) != V10_ISSUANCE_BASE
-            or git(root, "ls-tree", "-z", V10_ISSUANCE_BASE, "--", *sorted(V10_RESERVED))):
-        raise ValueError("v10 issuance requires the actual first ordinary PR199 release")
-    # Verify the historical checker against the retained merge, then its four
-    # companion files and the current working copies of the continued products.
-    if (hashlib.sha256(git(root, "show", V10_ISSUANCE_BASE + ":" + INVITATION_READBACK_WRAPPER)).hexdigest()
-            != V10_REGISTRATION_CHECKER_SHA):
-        raise ValueError("Retained PR199 checker differs")
-    if (not all(safe(root, path) and not (root / path).stat().st_mode & 0o111 for path in historical)
-            or not matches(root, historical, V10_ISSUANCE_BASE, raw)
-            or readback["entries"](root, metadata, head, historical)
-            != readback["entries"](root, metadata, V10_ISSUANCE_BASE, historical)):
-        raise ValueError("Continued documentation, metadata or registration entries differ")
+	"""Prove the actual registration, issuance and product in their first-parent order."""
+	readback["require_checkout"](root, metadata)
+	git, ref = metadata["git"], metadata["ref"]
+	main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
+	first_touch, parents = readback["first_touch"], readback["parents"]
+	ancestor, owner_merge = metadata["ancestor"], metadata["owner_merge"]
+	matches = metadata["matches_commit"]
+	historical = (V10_REGISTRATION - {INVITATION_READBACK_WRAPPER}) | REPORT_DOCS_PATHS | metadata["PRODUCT_PATHS"]
+	protected = historical | V10_ISSUANCE_PATHS | V10_RESERVED
+	if (ref(root, V10_ISSUANCE_BASE + "^{tree}") != V10_ISSUANCE_BASE_TREE
+			or parents(root, git, V10_ISSUANCE_BASE) != [V10_BASE, V10_REGISTRATION_HEAD]
+			or not owner_merge(root, V10_ISSUANCE_BASE, V10_REGISTRATION_BRANCH, V10_REGISTRATION)
+			or not ancestor(root, V10_ISSUANCE_BASE, main) or not ancestor(root, main, head)
+			or first_touch(root, metadata, V10_BASE, main, protected) != V10_ISSUANCE_BASE
+			or git(root, "ls-tree", "-z", V10_ISSUANCE_BASE, "--", *sorted(V10_RESERVED))):
+		raise ValueError("v10 issuance requires the actual first ordinary PR199 release")
+	# Verify the historical checker against the retained merge, then its four
+	# companion files and the current working copies of the continued products.
+	if (hashlib.sha256(git(root, "show", V10_ISSUANCE_BASE + ":" + INVITATION_READBACK_WRAPPER)).hexdigest()
+			!= V10_REGISTRATION_CHECKER_SHA):
+		raise ValueError("Retained PR199 checker differs")
+	if (not all(safe(root, path) and not (root / path).stat().st_mode & 0o111 for path in historical)
+			or not matches(root, historical, V10_ISSUANCE_BASE, raw)
+			or readback["entries"](root, metadata, head, historical)
+			!= readback["entries"](root, metadata, V10_ISSUANCE_BASE, historical)):
+		raise ValueError("Continued documentation, metadata or registration entries differ")
 
-    issuance = first_touch(root, metadata, V10_ISSUANCE_BASE, main, protected)
-    working_product = v10_working_product(root)
-    head_product = git(root, "ls-tree", "-z", head, "--", *sorted(V10_RESERVED))
-    if issuance is None:
-        if (main != V10_ISSUANCE_BASE or working_product or head_product
-                or not docs_checkout_candidate(root, readback, metadata, raw, main,
-                                               V10_ISSUANCE_BRANCH, V10_ISSUANCE_PATHS)):
-            raise ValueError("v10 transport issuance requires its clean three-path PR199 child")
-        return main, head, None, None, V10_ISSUANCE_BRANCH
-    if (parents(root, git, issuance)[0] != V10_ISSUANCE_BASE
-            or not owner_merge(root, issuance, V10_ISSUANCE_BRANCH, V10_ISSUANCE_PATHS)
-            or not matches(root, V10_ISSUANCE_PATHS, issuance, raw)
-            or readback["entries"](root, metadata, issuance, V10_ISSUANCE_PATHS)
-            != readback["entries"](root, metadata, head, V10_ISSUANCE_PATHS)):
-        raise ValueError("v10 transport requires its exact ordinary three-path issuance")
+	issuance = first_touch(root, metadata, V10_ISSUANCE_BASE, main, protected)
+	working_product = v10_working_product(root)
+	head_product = git(root, "ls-tree", "-z", head, "--", *sorted(V10_RESERVED))
+	if issuance is None:
+		if (main != V10_ISSUANCE_BASE or working_product or head_product
+				or not docs_checkout_candidate(root, readback, metadata, raw, main,
+											   V10_ISSUANCE_BRANCH, V10_ISSUANCE_PATHS)):
+			raise ValueError("v10 transport issuance requires its clean three-path PR199 child")
+		return main, head, None, None, V10_ISSUANCE_BRANCH
+	if (parents(root, git, issuance)[0] != V10_ISSUANCE_BASE
+			or not owner_merge(root, issuance, V10_ISSUANCE_BRANCH, V10_ISSUANCE_PATHS)
+			or not matches(root, V10_ISSUANCE_PATHS, issuance, raw)
+			or readback["entries"](root, metadata, issuance, V10_ISSUANCE_PATHS)
+			!= readback["entries"](root, metadata, head, V10_ISSUANCE_PATHS)):
+		raise ValueError("v10 transport requires its exact ordinary three-path issuance")
 
-    product = first_touch(root, metadata, issuance, main, protected)
-    if product is not None:
-        if (not owner_merge(root, product, V10_PRODUCT_BRANCH, V10_RESERVED)
-                or first_touch(root, metadata, product, main, protected)
-                or not working_product or not matches(root, V10_RESERVED, product, raw)
-                or readback["entries"](root, metadata, head, V10_RESERVED)
-                != readback["entries"](root, metadata, product, V10_RESERVED)):
-            raise ValueError("v10 transport product release or continued entries differ")
-        return main, head, issuance, product, None
-    if working_product or head_product:
-        if (not working_product
-                or not docs_checkout_candidate(root, readback, metadata, raw, main, V10_PRODUCT_BRANCH, V10_RESERVED)):
-            raise ValueError("v10 transport requires its exact clean two-path candidate on issued main")
-        return main, head, issuance, None, V10_PRODUCT_BRANCH
-    return main, head, issuance, None, None
+	product = first_touch(root, metadata, issuance, main, protected)
+	if product is not None:
+		if (not owner_merge(root, product, V10_PRODUCT_BRANCH, V10_RESERVED)
+				or first_touch(root, metadata, product, main, protected)
+				or not working_product or not matches(root, V10_RESERVED, product, raw)
+				or readback["entries"](root, metadata, head, V10_RESERVED)
+				!= readback["entries"](root, metadata, product, V10_RESERVED)):
+			raise ValueError("v10 transport product release or continued entries differ")
+		return main, head, issuance, product, None
+	if working_product or head_product:
+		if (not working_product
+				or not docs_checkout_candidate(root, readback, metadata, raw, main, V10_PRODUCT_BRANCH, V10_RESERVED)):
+			raise ValueError("v10 transport requires its exact clean two-path candidate on issued main")
+		return main, head, issuance, None, V10_PRODUCT_BRANCH
+	return main, head, issuance, None, None
 
 
 def v10_registration_state(root, readback, metadata, raw):
-    if not v10_issuance_present(root):
-        return _v10_registration_state(root, readback, metadata, raw)
-    v10_packet(root)
-    main, head, _, _, _ = v10_issuance_state(root, readback, metadata, raw)
-    return main, head, V10_ISSUANCE_BASE
+	if not v10_issuance_present(root):
+		return _v10_registration_state(root, readback, metadata, raw)
+	v10_packet(root)
+	main, head, _, _, _ = v10_issuance_state(root, readback, metadata, raw)
+	return main, head, V10_ISSUANCE_BASE
 
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    new_paths = {V10_ISSUANCE_TASK, V10_ISSUANCE_TEST}
-    if not v10_issuance_present(root):
-        if branch == V10_ISSUANCE_BRANCH or paths and paths & new_paths:
-            return (), ["APBRA-160 v10 transport issuance is absent"]
-        return _v10_registration_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
-    try:
-        v10_packet(root)
-        task = json.loads((root / V10_ISSUANCE_TASK).read_bytes())
-        source = json.loads((root / V10_SOURCE).read_bytes())
-        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
-        if (schema_errors(schema, task) or task_errors(task, catalog, source)
-                or task["task_id"] != REPORT_DOCS_ISSUE or task["branch"] != V10_PRODUCT_BRANCH
-                or task["assigned_agent"] != "APBRA-DEV-BE" or task["base_commit"] != V10_ISSUANCE_BASE
-                or task["execution_id"] != "APBRA-160-20261126-V10-REPORT-TRANSPORT"
-                or task["task_mode"] != "IMPLEMENTATION" or task["readiness"] != "READY_FOR_IMPLEMENTATION"
-                or task["owner_acceptance"] != "RECORDED" or set(task["allowed_paths"]) != V10_RESERVED):
-            raise ValueError("v10 transport implementation contract differs")
-        selected = branch in (V10_ISSUANCE_BRANCH, V10_PRODUCT_BRANCH)
-        expected = V10_ISSUANCE_PATHS if branch == V10_ISSUANCE_BRANCH else V10_RESERVED
-        if selected and (identity != REPORT_DOCS_ISSUE or paths != expected):
-            raise ValueError("v10 transport requires its issued identity and exact path set")
-        if not selected and paths and paths & (V10_ISSUANCE_PATHS | V10_RESERVED):
-            raise ValueError("v10 transport paths require their exact issued branch")
-        main, product, physical_branch = None, None, None
-        source_inventory = False
-        if os.path.lexists(root / ".git"):
-            readback, metadata, old = _v10_previous_sources(root)
-            main, _, _, product, physical_branch = v10_issuance_state(root, readback, metadata, old["raw"])
-        else:
-            # Historical static checks copy all tracked files without Git. Only
-            # inventory the exact regular pair; these copies cannot select a stage.
-            source_inventory = v10_working_product(root)
-        if selected and physical_branch != branch:
-            raise ValueError("v10 transport requires its actual clean issued Git checkout")
-        # The earlier registration remains individually inventoried. Its own
-        # five-path execution cannot be selected again after its release.
-        authorities, faults = _v10_registration_stage(
-            root, catalog, schema_errors, task_errors, identity, None if selected else branch,
-            None if selected else paths,
-        )
-        registration = json.loads((root / V10_TASK).read_bytes())
-        issuer = dict(registration, branch=V10_ISSUANCE_BRANCH, base_commit=V10_ISSUANCE_BASE,
-                      execution_id="APBRA-160-20261126-V10-TRANSPORT-ISSUANCE",
-                      allowed_paths=sorted(V10_ISSUANCE_PATHS))
-        authorities += ((issuer, V10_ISSUANCE_PATHS),)
-        if source_inventory:
-            authorities += ((task, V10_RESERVED),)
-        elif physical_branch == V10_PRODUCT_BRANCH or product:
-            authorities += ((dict(task, base_commit=main), V10_RESERVED),)
-        return authorities, faults
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        return (), ["APBRA-160 v10 transport issuance denied: " + str(error)]
+	new_paths = {V10_ISSUANCE_TASK, V10_ISSUANCE_TEST}
+	if not v10_issuance_present(root):
+		if branch == V10_ISSUANCE_BRANCH or paths and paths & new_paths:
+			return (), ["APBRA-160 v10 transport issuance is absent"]
+		return _v10_registration_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+	try:
+		v10_packet(root)
+		task = json.loads((root / V10_ISSUANCE_TASK).read_bytes())
+		source = json.loads((root / V10_SOURCE).read_bytes())
+		schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+		if (schema_errors(schema, task) or task_errors(task, catalog, source)
+				or task["task_id"] != REPORT_DOCS_ISSUE or task["branch"] != V10_PRODUCT_BRANCH
+				or task["assigned_agent"] != "APBRA-DEV-BE" or task["base_commit"] != V10_ISSUANCE_BASE
+				or task["execution_id"] != "APBRA-160-20261126-V10-REPORT-TRANSPORT"
+				or task["task_mode"] != "IMPLEMENTATION" or task["readiness"] != "READY_FOR_IMPLEMENTATION"
+				or task["owner_acceptance"] != "RECORDED" or set(task["allowed_paths"]) != V10_RESERVED):
+			raise ValueError("v10 transport implementation contract differs")
+		selected = branch in (V10_ISSUANCE_BRANCH, V10_PRODUCT_BRANCH)
+		expected = V10_ISSUANCE_PATHS if branch == V10_ISSUANCE_BRANCH else V10_RESERVED
+		if selected and (identity != REPORT_DOCS_ISSUE or paths != expected):
+			raise ValueError("v10 transport requires its issued identity and exact path set")
+		if not selected and paths and paths & (V10_ISSUANCE_PATHS | V10_RESERVED):
+			raise ValueError("v10 transport paths require their exact issued branch")
+		main, product, physical_branch = None, None, None
+		source_inventory = False
+		if os.path.lexists(root / ".git"):
+			readback, metadata, old = _v10_previous_sources(root)
+			main, _, _, product, physical_branch = v10_issuance_state(root, readback, metadata, old["raw"])
+		else:
+			# Historical static checks copy all tracked files without Git. Only
+			# inventory the exact regular pair; these copies cannot select a stage.
+			source_inventory = v10_working_product(root)
+		if selected and physical_branch != branch:
+			raise ValueError("v10 transport requires its actual clean issued Git checkout")
+		# The earlier registration remains individually inventoried. Its own
+		# five-path execution cannot be selected again after its release.
+		authorities, faults = _v10_registration_stage(
+			root, catalog, schema_errors, task_errors, identity, None if selected else branch,
+			None if selected else paths,
+		)
+		registration = json.loads((root / V10_TASK).read_bytes())
+		issuer = dict(registration, branch=V10_ISSUANCE_BRANCH, base_commit=V10_ISSUANCE_BASE,
+					  execution_id="APBRA-160-20261126-V10-TRANSPORT-ISSUANCE",
+					  allowed_paths=sorted(V10_ISSUANCE_PATHS))
+		authorities += ((issuer, V10_ISSUANCE_PATHS),)
+		if source_inventory:
+			authorities += ((task, V10_RESERVED),)
+		elif physical_branch == V10_PRODUCT_BRANCH or product:
+			authorities += ((dict(task, base_commit=main), V10_RESERVED),)
+		return authorities, faults
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+		return (), ["APBRA-160 v10 transport issuance denied: " + str(error)]
 
 # APBRA-160 issue the signed-in demo on the actual v10 transport release.
 SIGNEDIN_BASE = "959f39a89911b05e278feedd0cdc8edd8e1d77d9"
@@ -1942,20 +2065,20 @@ SIGNEDIN_TASK = "tasks/APBRA-160-foundry-v10-signed-in-demo-20261126.json"
 SIGNEDIN_TEST = "tests/bootstrap/test_foundry_v10_signed_in_demo_scope.py"
 SIGNEDIN_PACKET = frozenset({INVITATION_READBACK_WRAPPER, SIGNEDIN_TASK, SIGNEDIN_TEST})
 SIGNEDIN_NEW = frozenset({
-    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
-    "apps/api/tests/test_foundry_v10_demo_receiver.py",
+	"apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+	"apps/api/tests/test_foundry_v10_demo_receiver.py",
 })
 SIGNEDIN_PATHS = SIGNEDIN_NEW | {
-    "apps/api/src/apbra_api/api.py",
-    "apps/api/src/apbra_api/foundry_browser_handoff.py",
-    "apps/api/src/apbra_api/foundry_memory_handoff.py",
-    "apps/api/src/apbra_api/native_response_api.py",
-    "apps/api/src/apbra_api/request_outputs.py",
-    "apps/api/tests/test_native_response_integration.py",
-    "apps/web/e2e/native-outputs.spec.ts",
-    "apps/web/src/BusinessReportJourney.test.tsx",
-    "apps/web/src/BusinessReportJourney.tsx",
-    "apps/web/src/api.ts",
+	"apps/api/src/apbra_api/api.py",
+	"apps/api/src/apbra_api/foundry_browser_handoff.py",
+	"apps/api/src/apbra_api/foundry_memory_handoff.py",
+	"apps/api/src/apbra_api/native_response_api.py",
+	"apps/api/src/apbra_api/request_outputs.py",
+	"apps/api/tests/test_native_response_integration.py",
+	"apps/web/e2e/native-outputs.spec.ts",
+	"apps/web/src/BusinessReportJourney.test.tsx",
+	"apps/web/src/BusinessReportJourney.tsx",
+	"apps/web/src/api.ts",
 }
 SIGNEDIN_INVITE_SHARED = frozenset({"apps/api/src/apbra_api/api.py", "apps/web/src/api.ts"})
 SIGNEDIN_TASK_SHA = "c81c95e385ba9f5878746cb22ede4c0f53b19213178e7baef8b9be54c60562c7"
@@ -1970,295 +2093,295 @@ _before_signedin_branch = issued_v7_branch
 
 
 def signedin_present(root):
-    return any(os.path.lexists(root / path) for path in (SIGNEDIN_TASK, SIGNEDIN_TEST))
+	return any(os.path.lexists(root / path) for path in (SIGNEDIN_TASK, SIGNEDIN_TEST))
 
 
 def issued_v7_branch(branch):
-    return branch in (SIGNEDIN_ISSUER, SIGNEDIN_PRODUCT) or _before_signedin_branch(branch)
+	return branch in (SIGNEDIN_ISSUER, SIGNEDIN_PRODUCT) or _before_signedin_branch(branch)
 
 
 def signedin_packet(root, checker_bytes=None):
-    pins = {**V10_PACKET_PINS, V10_ISSUANCE_TASK: V10_ISSUANCE_TASK_SHA,
-            V10_ISSUANCE_TEST: V10_ISSUANCE_TEST_SHA,
-            SIGNEDIN_TASK: SIGNEDIN_TASK_SHA, SIGNEDIN_TEST: SIGNEDIN_TEST_SHA}
-    if not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
-               for path in pins.keys() | {INVITATION_READBACK_WRAPPER}):
-        raise ValueError("Unsafe or incomplete signed-in registration or predecessor")
-    for path, expected in pins.items():
-        if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
-            raise ValueError("Signed-in registration or predecessor bytes differ: " + path)
-    checker = (root / INVITATION_READBACK_WRAPPER).read_bytes() if checker_bytes is None else checker_bytes
-    marker = b"\n# APBRA-160 issue the signed-in demo on the actual v10 transport release.\n"
-    declaration = ('SIGNEDIN_CHECKER_SHA = "' + SIGNEDIN_CHECKER_SHA + '"').encode()
-    zero = declaration.replace(SIGNEDIN_CHECKER_SHA.encode(), b"0" * 64)
-    if (checker.count(marker) != 1 or checker.count(declaration) != 1
-            or hashlib.sha256(checker.partition(marker)[0]).hexdigest() != SIGNEDIN_PRIOR_CHECKER_SHA
-            or hashlib.sha256(checker.replace(declaration, zero)).hexdigest() != SIGNEDIN_CHECKER_SHA):
-        raise ValueError("Signed-in checker or original transport checker differs")
+	pins = {**V10_PACKET_PINS, V10_ISSUANCE_TASK: V10_ISSUANCE_TASK_SHA,
+			V10_ISSUANCE_TEST: V10_ISSUANCE_TEST_SHA,
+			SIGNEDIN_TASK: SIGNEDIN_TASK_SHA, SIGNEDIN_TEST: SIGNEDIN_TEST_SHA}
+	if not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
+			   for path in pins.keys() | {INVITATION_READBACK_WRAPPER}):
+		raise ValueError("Unsafe or incomplete signed-in registration or predecessor")
+	for path, expected in pins.items():
+		if hashlib.sha256((root / path).read_bytes()).hexdigest() != expected:
+			raise ValueError("Signed-in registration or predecessor bytes differ: " + path)
+	checker = (root / INVITATION_READBACK_WRAPPER).read_bytes() if checker_bytes is None else checker_bytes
+	marker = b"\n# APBRA-160 issue the signed-in demo on the actual v10 transport release.\n"
+	declaration = ('SIGNEDIN_CHECKER_SHA = "' + SIGNEDIN_CHECKER_SHA + '"').encode()
+	zero = declaration.replace(SIGNEDIN_CHECKER_SHA.encode(), b"0" * 64)
+	if (checker.count(marker) != 1 or checker.count(declaration) != 1
+			or hashlib.sha256(checker.partition(marker)[0]).hexdigest() != SIGNEDIN_PRIOR_CHECKER_SHA
+			or hashlib.sha256(checker.replace(declaration, zero)).hexdigest() != SIGNEDIN_CHECKER_SHA):
+		raise ValueError("Signed-in checker or original transport checker differs")
 
 
 def v10_packet(root):
-    if signedin_present(root):
-        return signedin_packet(root)
-    return _before_signedin_packet(root)
+	if signedin_present(root):
+		return signedin_packet(root)
+	return _before_signedin_packet(root)
 
 
 def signedin_invitation(root, reader, metadata, base, revision, paths, *, released):
-    """The frozen 28-path branch may contribute the two shared preimages first."""
-    git, ref = metadata["git"], metadata["ref"]
-    parents = reader["parents"]
-    delta = metadata["changed"]
-    frozen = reader["FROZEN"]
-    if released:
-        pair = parents(root, git, revision)
-        expected = "Merge pull request #185 from haseebulhaque/" + reader["INVITATION_BRANCH"]
-        if (len(pair) != 2 or pair[0] != base
-                or git(root, "show", "-s", "--format=%cn <%ce>%n%s", revision).decode().splitlines()
-                != ["GitHub <noreply@github.com>", expected]):
-            raise ValueError("Signed-in predecessor is not the original ordinary invitation merge")
-        child = pair[1]
-    else:
-        branch = reader["INVITATION_BRANCH"]
-        if not reader["actual_branch"](root, metadata, branch):
-            raise ValueError("Invitation proposal requires its original branch")
-        attached = git(root, "branch", "--show-current").decode().strip()
-        child = revision if attached else os.environ.get("PR_HEAD_SHA", "")
-        if (attached and (attached != branch or os.environ.get("PR_HEAD_SHA") not in (None, "", child))
-                or not attached and parents(root, git, revision) != [base, child]
-                or git(root, "status", "--porcelain", "--untracked-files=all", "-z")):
-            raise ValueError("Invitation proposal checkout differs")
-    if (ref(root, frozen + "^{tree}") != reader["FROZEN_TREE"]
-            or parents(root, git, frozen) != [reader["FROZEN_PARENT"]]
-            or parents(root, git, child) != [frozen, base]
-            or ref(root, revision + "^{tree}") != ref(root, child + "^{tree}")
-            or delta(root, base, revision) != paths
-            or reader["entries"](root, metadata, revision, paths)
-            != reader["entries"](root, metadata, frozen, paths)):
-        raise ValueError("Invitation ancestry or its 28 frozen entries differ")
+	"""The frozen 28-path branch may contribute the two shared preimages first."""
+	git, ref = metadata["git"], metadata["ref"]
+	parents = reader["parents"]
+	delta = metadata["changed"]
+	frozen = reader["FROZEN"]
+	if released:
+		pair = parents(root, git, revision)
+		expected = "Merge pull request #185 from haseebulhaque/" + reader["INVITATION_BRANCH"]
+		if (len(pair) != 2 or pair[0] != base
+				or git(root, "show", "-s", "--format=%cn <%ce>%n%s", revision).decode().splitlines()
+				!= ["GitHub <noreply@github.com>", expected]):
+			raise ValueError("Signed-in predecessor is not the original ordinary invitation merge")
+		child = pair[1]
+	else:
+		branch = reader["INVITATION_BRANCH"]
+		if not reader["actual_branch"](root, metadata, branch):
+			raise ValueError("Invitation proposal requires its original branch")
+		attached = git(root, "branch", "--show-current").decode().strip()
+		child = revision if attached else os.environ.get("PR_HEAD_SHA", "")
+		if (attached and (attached != branch or os.environ.get("PR_HEAD_SHA") not in (None, "", child))
+				or not attached and parents(root, git, revision) != [base, child]
+				or git(root, "status", "--porcelain", "--untracked-files=all", "-z")):
+			raise ValueError("Invitation proposal checkout differs")
+	if (ref(root, frozen + "^{tree}") != reader["FROZEN_TREE"]
+			or parents(root, git, frozen) != [reader["FROZEN_PARENT"]]
+			or parents(root, git, child) != [frozen, base]
+			or ref(root, revision + "^{tree}") != ref(root, child + "^{tree}")
+			or delta(root, base, revision) != paths
+			or reader["entries"](root, metadata, revision, paths)
+			!= reader["entries"](root, metadata, frozen, paths)):
+		raise ValueError("Invitation ancestry or its 28 frozen entries differ")
 
 
 def signedin_state(root, readback, metadata, raw):
-    """Prove the actual transport release and record only the first legitimate transitions."""
-    readback["require_checkout"](root, metadata)
-    git, ref, changed = metadata["git"], metadata["ref"], metadata["changed"]
-    parents, entries = readback["parents"], readback["entries"]
-    main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
-    if (ref(root, SIGNEDIN_BASE + "^{tree}") != SIGNEDIN_BASE_TREE
-            or parents(root, git, SIGNEDIN_BASE) != [SIGNEDIN_TRANSPORT_ISSUANCE, SIGNEDIN_TRANSPORT_HEAD]
-            or not metadata["owner_merge"](root, SIGNEDIN_BASE, V10_PRODUCT_BRANCH, V10_RESERVED)
-            or not metadata["ancestor"](root, SIGNEDIN_BASE, main) or not metadata["ancestor"](root, main, head)):
-        raise ValueError("Signed-in issuance requires the actual PR201 merge on protected main")
-    invite_paths = changed(root, readback["FROZEN_PARENT"], readback["FROZEN"])
-    if len(invite_paths) != 28 or invite_paths & SIGNEDIN_PATHS != SIGNEDIN_INVITE_SHARED:
-        raise ValueError("Invitation source overlap differs")
+	"""Prove the actual transport release and record only the first legitimate transitions."""
+	readback["require_checkout"](root, metadata)
+	git, ref, changed = metadata["git"], metadata["ref"], metadata["changed"]
+	parents, entries = readback["parents"], readback["entries"]
+	main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
+	if (ref(root, SIGNEDIN_BASE + "^{tree}") != SIGNEDIN_BASE_TREE
+			or parents(root, git, SIGNEDIN_BASE) != [SIGNEDIN_TRANSPORT_ISSUANCE, SIGNEDIN_TRANSPORT_HEAD]
+			or not metadata["owner_merge"](root, SIGNEDIN_BASE, V10_PRODUCT_BRANCH, V10_RESERVED)
+			or not metadata["ancestor"](root, SIGNEDIN_BASE, main) or not metadata["ancestor"](root, main, head)):
+		raise ValueError("Signed-in issuance requires the actual PR201 merge on protected main")
+	invite_paths = changed(root, readback["FROZEN_PARENT"], readback["FROZEN"])
+	if len(invite_paths) != 28 or invite_paths & SIGNEDIN_PATHS != SIGNEDIN_INVITE_SHARED:
+		raise ValueError("Invitation source overlap differs")
 
-    issuer = product = invitation = None
-    for revision in git(root, "rev-list", "--first-parent", "--reverse", SIGNEDIN_BASE + ".." + main).decode().split():
-        base = parents(root, git, revision)[0]
-        delta = changed(root, base, revision)
-        if delta & SIGNEDIN_PACKET:
-            if (issuer or base != SIGNEDIN_BASE
-                    or not metadata["owner_merge"](root, revision, SIGNEDIN_ISSUER, SIGNEDIN_PACKET)
-                    or not metadata["matches_commit"](root, SIGNEDIN_PACKET, revision, raw)):
-                raise ValueError("Signed-in issuance requires the original three-file ordinary release")
-            issuer = revision
-        if delta & (SIGNEDIN_PATHS | invite_paths):
-            if delta == SIGNEDIN_PATHS and issuer and not product:
-                if not metadata["owner_merge"](root, revision, SIGNEDIN_PRODUCT, SIGNEDIN_PATHS):
-                    raise ValueError("Signed-in implementation requires its ordinary twelve-file release")
-                product = revision
-            elif delta == invite_paths and not invitation and not product:
-                signedin_invitation(root, readback, metadata, base, revision, invite_paths, released=True)
-                invitation = revision
-            else:
-                raise ValueError("Unissued change to signed-in or frozen invitation entries")
+	issuer = product = invitation = None
+	for revision in git(root, "rev-list", "--first-parent", "--reverse", SIGNEDIN_BASE + ".." + main).decode().split():
+		base = parents(root, git, revision)[0]
+		delta = changed(root, base, revision)
+		if delta & SIGNEDIN_PACKET:
+			if (issuer or base != SIGNEDIN_BASE
+					or not metadata["owner_merge"](root, revision, SIGNEDIN_ISSUER, SIGNEDIN_PACKET)
+					or not metadata["matches_commit"](root, SIGNEDIN_PACKET, revision, raw)):
+				raise ValueError("Signed-in issuance requires the original three-file ordinary release")
+			issuer = revision
+		if delta & (SIGNEDIN_PATHS | invite_paths):
+			if delta == SIGNEDIN_PATHS and issuer and not product:
+				if not metadata["owner_merge"](root, revision, SIGNEDIN_PRODUCT, SIGNEDIN_PATHS):
+					raise ValueError("Signed-in implementation requires its ordinary twelve-file release")
+				product = revision
+			elif delta == invite_paths and not invitation and not product:
+				signedin_invitation(root, readback, metadata, base, revision, invite_paths, released=True)
+				invitation = revision
+			else:
+				raise ValueError("Unissued change to signed-in or frozen invitation entries")
 
-    physical = None
-    delta = changed(root, main, head)
-    if not issuer:
-        if (main != SIGNEDIN_BASE or not docs_checkout_candidate(root, readback, metadata, raw, main,
-                                                                SIGNEDIN_ISSUER, SIGNEDIN_PACKET)):
-            raise ValueError("Signed-in issuance requires its exact clean three-file PR201 child")
-        physical = SIGNEDIN_ISSUER
-    elif (not metadata["matches_commit"](root, SIGNEDIN_PACKET, head, raw)
-          or entries(root, metadata, issuer, SIGNEDIN_PACKET) != entries(root, metadata, head, SIGNEDIN_PACKET)):
-        raise ValueError("Current signed-in issuer entries differ")
+	physical = None
+	delta = changed(root, main, head)
+	if not issuer:
+		if (main != SIGNEDIN_BASE or not docs_checkout_candidate(root, readback, metadata, raw, main,
+																SIGNEDIN_ISSUER, SIGNEDIN_PACKET)):
+			raise ValueError("Signed-in issuance requires its exact clean three-file PR201 child")
+		physical = SIGNEDIN_ISSUER
+	elif (not metadata["matches_commit"](root, SIGNEDIN_PACKET, head, raw)
+		  or entries(root, metadata, issuer, SIGNEDIN_PACKET) != entries(root, metadata, head, SIGNEDIN_PACKET)):
+		raise ValueError("Current signed-in issuer entries differ")
 
-    if delta & (SIGNEDIN_PATHS | invite_paths):
-        if delta == SIGNEDIN_PATHS and issuer and not product:
-            if not docs_checkout_candidate(root, readback, metadata, raw, main, SIGNEDIN_PRODUCT, SIGNEDIN_PATHS):
-                raise ValueError("Signed-in implementation requires its exact clean twelve-file candidate")
-            physical = SIGNEDIN_PRODUCT
-        elif delta == invite_paths and not invitation and not product:
-            signedin_invitation(root, readback, metadata, main, head, invite_paths, released=False)
-            if not metadata["matches_commit"](root, invite_paths, head, raw):
-                raise ValueError("Physical invitation entries differ")
-        else:
-            raise ValueError("Checkout changes signed-in or invitation entries outside its issued scope")
+	if delta & (SIGNEDIN_PATHS | invite_paths):
+		if delta == SIGNEDIN_PATHS and issuer and not product:
+			if not docs_checkout_candidate(root, readback, metadata, raw, main, SIGNEDIN_PRODUCT, SIGNEDIN_PATHS):
+				raise ValueError("Signed-in implementation requires its exact clean twelve-file candidate")
+			physical = SIGNEDIN_PRODUCT
+		elif delta == invite_paths and not invitation and not product:
+			signedin_invitation(root, readback, metadata, main, head, invite_paths, released=False)
+			if not metadata["matches_commit"](root, invite_paths, head, raw):
+				raise ValueError("Physical invitation entries differ")
+		else:
+			raise ValueError("Checkout changes signed-in or invitation entries outside its issued scope")
 
-    expected_existing = SIGNEDIN_PATHS if product or physical == SIGNEDIN_PRODUCT else SIGNEDIN_PATHS - SIGNEDIN_NEW
-    if (not all(safe(root, path) and not (root / path).stat().st_mode & 0o111 for path in expected_existing)
-            or not metadata["matches_commit"](root, expected_existing, head, raw)
-            or any(os.path.lexists(root / path) for path in SIGNEDIN_PATHS - expected_existing)):
-        raise ValueError("Working signed-in source differs from the authenticated Git entries")
-    if product and entries(root, metadata, product, SIGNEDIN_PATHS) != entries(root, metadata, head, SIGNEDIN_PATHS):
-        raise ValueError("Effective twelve-file product differs from its ordinary release")
-    return main, head, issuer, product, physical
+	expected_existing = SIGNEDIN_PATHS if product or physical == SIGNEDIN_PRODUCT else SIGNEDIN_PATHS - SIGNEDIN_NEW
+	if (not all(safe(root, path) and not (root / path).stat().st_mode & 0o111 for path in expected_existing)
+			or not metadata["matches_commit"](root, expected_existing, head, raw)
+			or any(os.path.lexists(root / path) for path in SIGNEDIN_PATHS - expected_existing)):
+		raise ValueError("Working signed-in source differs from the authenticated Git entries")
+	if product and entries(root, metadata, product, SIGNEDIN_PATHS) != entries(root, metadata, head, SIGNEDIN_PATHS):
+		raise ValueError("Effective twelve-file product differs from its ordinary release")
+	return main, head, issuer, product, physical
 
 
 def v10_issuance_state(root, readback, metadata, raw):
-    if not signedin_present(root):
-        return _before_signedin_transport(root, readback, metadata, raw)
-    v10_packet(root)
-    main, head, issuer, _, _ = signedin_state(root, readback, metadata, raw)
-    shared = {INVITATION_READBACK_WRAPPER}
+	if not signedin_present(root):
+		return _before_signedin_transport(root, readback, metadata, raw)
+	v10_packet(root)
+	main, head, issuer, _, _ = signedin_state(root, readback, metadata, raw)
+	shared = {INVITATION_READBACK_WRAPPER}
 
-    def previous_entries(checkout, sources, revision, paths):
-        result = readback["entries"](checkout, sources, revision, paths)
-        if paths == V10_ISSUANCE_PATHS and sources["ref"](checkout, revision) == head:
-            current = readback["entries"](checkout, sources, revision, shared)
-            before = readback["entries"](checkout, sources, SIGNEDIN_BASE, shared)
-            if not current or result.count(current) != 1:
-                raise ValueError("Actual transport checker entry differs")
-            return result.replace(current, before, 1)
-        return result
+	def previous_entries(checkout, sources, revision, paths):
+		result = readback["entries"](checkout, sources, revision, paths)
+		if paths == V10_ISSUANCE_PATHS and sources["ref"](checkout, revision) == head:
+			current = readback["entries"](checkout, sources, revision, shared)
+			before = readback["entries"](checkout, sources, SIGNEDIN_BASE, shared)
+			if not current or result.count(current) != 1:
+				raise ValueError("Actual transport checker entry differs")
+			return result.replace(current, before, 1)
+		return result
 
-    def previous_touch(checkout, sources, lower, upper, paths):
-        found = readback["first_touch"](checkout, sources, lower, upper, paths)
-        if issuer and found == issuer and paths & SIGNEDIN_PACKET == shared:
-            return readback["first_touch"](checkout, sources, issuer, upper, paths)
-        return found
+	def previous_touch(checkout, sources, lower, upper, paths):
+		found = readback["first_touch"](checkout, sources, lower, upper, paths)
+		if issuer and found == issuer and paths & SIGNEDIN_PACKET == shared:
+			return readback["first_touch"](checkout, sources, issuer, upper, paths)
+		return found
 
-    def previous_raw(checkout, path):
-        if path == INVITATION_READBACK_WRAPPER:
-            return metadata["git"](checkout, "show", SIGNEDIN_BASE + ":" + path)
-        return raw(checkout, path)
+	def previous_raw(checkout, path):
+		if path == INVITATION_READBACK_WRAPPER:
+			return metadata["git"](checkout, "show", SIGNEDIN_BASE + ":" + path)
+		return raw(checkout, path)
 
-    return _before_signedin_transport(
-        root, dict(readback, entries=previous_entries, first_touch=previous_touch), metadata, previous_raw,
-    )
+	return _before_signedin_transport(
+		root, dict(readback, entries=previous_entries, first_touch=previous_touch), metadata, previous_raw,
+	)
 
 
 def signedin_product_parent(root):
-    reader, metadata, original = _v10_previous_sources(root)
-    main, _, _, product, physical = signedin_state(root, reader, metadata, original["raw"])
-    if product:
-        return reader["parents"](root, metadata["git"], product)[0], product
-    return (main, None) if physical == SIGNEDIN_PRODUCT else (None, None)
+	reader, metadata, original = _v10_previous_sources(root)
+	main, _, _, product, physical = signedin_state(root, reader, metadata, original["raw"])
+	if product:
+		return reader["parents"](root, metadata["git"], product)[0], product
+	return (main, None) if physical == SIGNEDIN_PRODUCT else (None, None)
 
 
 def invitation_readback_context(root):
-    readback, state, metadata, old = _before_signedin_context(root)
-    if not signedin_present(root) or not all(safe(root, path) for path in SIGNEDIN_NEW):
-        return readback, state, metadata, old
-    before, released = signedin_product_parent(root)
-    if not before:
-        return readback, state, metadata, old
+	readback, state, metadata, old = _before_signedin_context(root)
+	if not signedin_present(root) or not all(safe(root, path) for path in SIGNEDIN_NEW):
+		return readback, state, metadata, old
+	before, released = signedin_product_parent(root)
+	if not before:
+		return readback, state, metadata, old
 
-    def prior(checkout, sources, historical_state, invitation, raw):
-        # The original reader still verifies the complete frozen invitation at
-        # its release. Its two shared files have a separately proved successor.
-        git, ref = sources["git"], sources["ref"]
-        if invitation["P"] & SIGNEDIN_PATHS != SIGNEDIN_INVITE_SHARED:
-            raise ValueError("Signed-in invitation intersection differs")
+	def prior(checkout, sources, historical_state, invitation, raw):
+		# The original reader still verifies the complete frozen invitation at
+		# its release. Its two shared files have a separately proved successor.
+		git, ref = sources["git"], sources["ref"]
+		if invitation["P"] & SIGNEDIN_PATHS != SIGNEDIN_INVITE_SHARED:
+			raise ValueError("Signed-in invitation intersection differs")
 
-        def changed(origin, lower, upper):
-            delta = sources["changed"](origin, lower, upper)
-            if released and (lower, upper) == (before, released) and delta == SIGNEDIN_PATHS:
-                return delta - SIGNEDIN_INVITE_SHARED
-            return delta
+		def changed(origin, lower, upper):
+			delta = sources["changed"](origin, lower, upper)
+			if released and (lower, upper) == (before, released) and delta == SIGNEDIN_PATHS:
+				return delta - SIGNEDIN_INVITE_SHARED
+			return delta
 
-        def historical_git(origin, *args):
-            result = git(origin, *args)
-            if (args[:2] == ("ls-tree", "-rz") and args[3:] == ("--", *sorted(invitation["P"]))
-                    and ref(origin, args[2]) in {ref(origin, "HEAD"), ref(origin, sources["MAIN"])}
-                    and ref(origin, args[2]) != before):
-                for path in sorted(SIGNEDIN_INVITE_SHARED):
-                    current = readback["entries"](origin, sources, args[2], {path})
-                    earlier = readback["entries"](origin, sources, before, {path})
-                    if not current or not earlier or result.count(current) != 1:
-                        raise ValueError("Effective signed-in invitation entry differs")
-                    result = result.replace(current, earlier, 1)
-            return result
+		def historical_git(origin, *args):
+			result = git(origin, *args)
+			if (args[:2] == ("ls-tree", "-rz") and args[3:] == ("--", *sorted(invitation["P"]))
+					and ref(origin, args[2]) in {ref(origin, "HEAD"), ref(origin, sources["MAIN"])}
+					and ref(origin, args[2]) != before):
+				for path in sorted(SIGNEDIN_INVITE_SHARED):
+					current = readback["entries"](origin, sources, args[2], {path})
+					earlier = readback["entries"](origin, sources, before, {path})
+					if not current or not earlier or result.count(current) != 1:
+						raise ValueError("Effective signed-in invitation entry differs")
+					result = result.replace(current, earlier, 1)
+			return result
 
-        return readback["invitation_release_before"](
-            checkout, dict(sources, git=historical_git, changed=changed), historical_state, invitation, raw,
-        )
+		return readback["invitation_release_before"](
+			checkout, dict(sources, git=historical_git, changed=changed), historical_state, invitation, raw,
+		)
 
-    def historical(original, paths, parent, protected):
-        project = readback["historical_with_invitation"]
-        earlier = project(original, paths, parent, protected)
-        return project(earlier, SIGNEDIN_PATHS - paths, before, protected)
+	def historical(original, paths, parent, protected):
+		project = readback["historical_with_invitation"]
+		earlier = project(original, paths, parent, protected)
+		return project(earlier, SIGNEDIN_PATHS - paths, before, protected)
 
-    return dict(readback, invitation_release_before=prior, historical_with_invitation=historical), state, metadata, old
+	return dict(readback, invitation_release_before=prior, historical_with_invitation=historical), state, metadata, old
 
 
 def metadata_browser_witness(root, checker, context, overlap, candidate, module, old):
-    if not signedin_present(root) or not all(safe(root, path) for path in SIGNEDIN_NEW):
-        return _before_signedin_browser(root, checker, context, overlap, candidate, module, old)
-    before, _ = signedin_product_parent(root)
-    if not before or not module["released_issuance"](root, old["raw"]):
-        return set()
-    readback, _, _, _ = _before_signedin_context(root)
-    return released_invitation_browser_witness(
-        root, checker, context, overlap, candidate, readback, {"P": SIGNEDIN_PATHS}, before,
-    )
+	if not signedin_present(root) or not all(safe(root, path) for path in SIGNEDIN_NEW):
+		return _before_signedin_browser(root, checker, context, overlap, candidate, module, old)
+	before, _ = signedin_product_parent(root)
+	if not before or not module["released_issuance"](root, old["raw"]):
+		return set()
+	readback, _, _, _ = _before_signedin_context(root)
+	return released_invitation_browser_witness(
+		root, checker, context, overlap, candidate, readback, {"P": SIGNEDIN_PATHS}, before,
+	)
 
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    selected = branch in (SIGNEDIN_ISSUER, SIGNEDIN_PRODUCT)
-    additions = {SIGNEDIN_TASK, SIGNEDIN_TEST} | SIGNEDIN_NEW
-    if not signedin_present(root):
-        if selected or paths and paths & additions:
-            return (), ["Signed-in demo issuance is absent"]
-        return _before_signedin_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
-    try:
-        v10_packet(root)
-        task = json.loads((root / SIGNEDIN_TASK).read_bytes())
-        source = json.loads((root / V10_SOURCE).read_bytes())
-        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
-        if (schema_errors(schema, task) or task_errors(task, catalog, source)
-                or task["task_id"] != REPORT_DOCS_ISSUE or task["branch"] != SIGNEDIN_PRODUCT
-                or task["assigned_agent"] != "APBRA-DEVOPS" or task["base_commit"] != SIGNEDIN_BASE
-                or task["execution_id"] != "APBRA-160-20261126-V10-SIGNED-IN-DEMO"
-                or task["task_mode"] != "IMPLEMENTATION" or task["readiness"] != "READY_FOR_IMPLEMENTATION"
-                or task["owner_acceptance"] != "RECORDED" or len(task["allowed_paths"]) != 12
-                or set(task["allowed_paths"]) != SIGNEDIN_PATHS):
-            raise ValueError("Signed-in demo implementation contract differs")
-        expected = SIGNEDIN_PACKET if branch == SIGNEDIN_ISSUER else SIGNEDIN_PATHS
-        if selected and (identity != REPORT_DOCS_ISSUE or paths != expected):
-            raise ValueError("Signed-in demo requires its issued identity and exact path set")
-        if not selected and paths and paths & additions:
-            raise ValueError("Signed-in demo additions require their exact issued branch")
-        main, product, physical = None, None, None
-        inventory = False
-        if os.path.lexists(root / ".git"):
-            readback, metadata, old = _v10_previous_sources(root)
-            main, _, _, product, physical = signedin_state(root, readback, metadata, old["raw"])
-        else:
-            # Historical static inventories carry no live branch authority.
-            inventory = any(os.path.lexists(root / path) for path in SIGNEDIN_NEW)
-            if inventory and not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
-                                     for path in SIGNEDIN_PATHS):
-                raise ValueError("Incomplete signed-in source inventory")
-        if selected and physical != branch:
-            raise ValueError("Signed-in demo requires its actual clean Git checkout")
-        authorities, faults = _before_signedin_stage(
-            root, catalog, schema_errors, task_errors, identity, None if selected else branch,
-            None if selected else paths,
-        )
-        registration = json.loads((root / V10_TASK).read_bytes())
-        issuer = dict(registration, branch=SIGNEDIN_ISSUER, base_commit=SIGNEDIN_BASE,
-                      execution_id="APBRA-160-20261126-V10-SIGNED-IN-DEMO-ISSUANCE",
-                      allowed_paths=sorted(SIGNEDIN_PACKET))
-        authorities += ((issuer, SIGNEDIN_PACKET),)
-        if inventory:
-            authorities += ((task, SIGNEDIN_PATHS),)
-        elif physical == SIGNEDIN_PRODUCT or product:
-            authorities += ((dict(task, base_commit=main), SIGNEDIN_PATHS),)
-        return authorities, faults
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        return (), ["APBRA-160 signed-in demo issuance denied: " + str(error)]
+	selected = branch in (SIGNEDIN_ISSUER, SIGNEDIN_PRODUCT)
+	additions = {SIGNEDIN_TASK, SIGNEDIN_TEST} | SIGNEDIN_NEW
+	if not signedin_present(root):
+		if selected or paths and paths & additions:
+			return (), ["Signed-in demo issuance is absent"]
+		return _before_signedin_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+	try:
+		v10_packet(root)
+		task = json.loads((root / SIGNEDIN_TASK).read_bytes())
+		source = json.loads((root / V10_SOURCE).read_bytes())
+		schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+		if (schema_errors(schema, task) or task_errors(task, catalog, source)
+				or task["task_id"] != REPORT_DOCS_ISSUE or task["branch"] != SIGNEDIN_PRODUCT
+				or task["assigned_agent"] != "APBRA-DEVOPS" or task["base_commit"] != SIGNEDIN_BASE
+				or task["execution_id"] != "APBRA-160-20261126-V10-SIGNED-IN-DEMO"
+				or task["task_mode"] != "IMPLEMENTATION" or task["readiness"] != "READY_FOR_IMPLEMENTATION"
+				or task["owner_acceptance"] != "RECORDED" or len(task["allowed_paths"]) != 12
+				or set(task["allowed_paths"]) != SIGNEDIN_PATHS):
+			raise ValueError("Signed-in demo implementation contract differs")
+		expected = SIGNEDIN_PACKET if branch == SIGNEDIN_ISSUER else SIGNEDIN_PATHS
+		if selected and (identity != REPORT_DOCS_ISSUE or paths != expected):
+			raise ValueError("Signed-in demo requires its issued identity and exact path set")
+		if not selected and paths and paths & additions:
+			raise ValueError("Signed-in demo additions require their exact issued branch")
+		main, product, physical = None, None, None
+		inventory = False
+		if os.path.lexists(root / ".git"):
+			readback, metadata, old = _v10_previous_sources(root)
+			main, _, _, product, physical = signedin_state(root, readback, metadata, old["raw"])
+		else:
+			# Historical static inventories carry no live branch authority.
+			inventory = any(os.path.lexists(root / path) for path in SIGNEDIN_NEW)
+			if inventory and not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
+									 for path in SIGNEDIN_PATHS):
+				raise ValueError("Incomplete signed-in source inventory")
+		if selected and physical != branch:
+			raise ValueError("Signed-in demo requires its actual clean Git checkout")
+		authorities, faults = _before_signedin_stage(
+			root, catalog, schema_errors, task_errors, identity, None if selected else branch,
+			None if selected else paths,
+		)
+		registration = json.loads((root / V10_TASK).read_bytes())
+		issuer = dict(registration, branch=SIGNEDIN_ISSUER, base_commit=SIGNEDIN_BASE,
+					  execution_id="APBRA-160-20261126-V10-SIGNED-IN-DEMO-ISSUANCE",
+					  allowed_paths=sorted(SIGNEDIN_PACKET))
+		authorities += ((issuer, SIGNEDIN_PACKET),)
+		if inventory:
+			authorities += ((task, SIGNEDIN_PATHS),)
+		elif physical == SIGNEDIN_PRODUCT or product:
+			authorities += ((dict(task, base_commit=main), SIGNEDIN_PATHS),)
+		return authorities, faults
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+		return (), ["APBRA-160 signed-in demo issuance denied: " + str(error)]
 
 # APBRA-160 issue the one-file Home pagination correction on the actual PR202 merge.
 PAGER_BASE = "959f39a89911b05e278feedd0cdc8edd8e1d77d9"
@@ -3276,198 +3399,198 @@ _before_copy_fixture_stage = stage_authorities
 
 
 def issued_v7_branch(branch):
-    return branch == COPY_FIXTURE_BRANCH or _before_copy_fixture_branch(branch)
+	return branch == COPY_FIXTURE_BRANCH or _before_copy_fixture_branch(branch)
 
 
 def copy_fixture_prefix(root):
-    if not safe(root, INVITATION_READBACK_WRAPPER):
-        raise ValueError("Missing or unsafe isolated-copy fixture checker")
-    source = (root / INVITATION_READBACK_WRAPPER).read_bytes()
-    if COPY_FIXTURE_MARKER not in source:
-        return None
-    declaration = ('COPY_FIXTURE_CHECKER_SHA = "' + COPY_FIXTURE_CHECKER_SHA + '"').encode()
-    normalized = declaration.replace(COPY_FIXTURE_CHECKER_SHA.encode(), b"0" * 64)
-    prior = source.partition(COPY_FIXTURE_MARKER)[0]
-    if (source.count(COPY_FIXTURE_MARKER) != 1 or source.count(declaration) != 1
-            or hashlib.sha256(prior).hexdigest() != COPY_FIXTURE_PREVIOUS_CHECKER_SHA
-            or hashlib.sha256(source.replace(declaration, normalized, 1)).hexdigest()
-            != COPY_FIXTURE_CHECKER_SHA):
-        raise ValueError("Isolated-copy fixture checker or retained PR206 checker bytes differ")
-    return prior
+	if not safe(root, INVITATION_READBACK_WRAPPER):
+		raise ValueError("Missing or unsafe isolated-copy fixture checker")
+	source = (root / INVITATION_READBACK_WRAPPER).read_bytes()
+	if COPY_FIXTURE_MARKER not in source:
+		return None
+	declaration = ('COPY_FIXTURE_CHECKER_SHA = "' + COPY_FIXTURE_CHECKER_SHA + '"').encode()
+	normalized = declaration.replace(COPY_FIXTURE_CHECKER_SHA.encode(), b"0" * 64)
+	prior = source.partition(COPY_FIXTURE_MARKER)[0]
+	if (source.count(COPY_FIXTURE_MARKER) != 1 or source.count(declaration) != 1
+			or hashlib.sha256(prior).hexdigest() != COPY_FIXTURE_PREVIOUS_CHECKER_SHA
+			or hashlib.sha256(source.replace(declaration, normalized, 1)).hexdigest()
+			!= COPY_FIXTURE_CHECKER_SHA):
+		raise ValueError("Isolated-copy fixture checker or retained PR206 checker bytes differ")
+	return prior
 
 
 def isolated_copy_prefix(root):
-    prior = historical_fixture_proof(root, "copy-fixture-prefix", lambda: copy_fixture_prefix(root))
-    if prior is None:
-        return _before_copy_fixture_prefix(root)
-    return prior.partition(ISOLATED_COPY_MARKER)[0]
+	prior = historical_fixture_proof(root, "copy-fixture-prefix", lambda: copy_fixture_prefix(root))
+	if prior is None:
+		return _before_copy_fixture_prefix(root)
+	return prior.partition(ISOLATED_COPY_MARKER)[0]
 
 
 def copy_fixture_state(root):
-    """Authenticate the physical two-file transition before projecting any older bytes."""
-    def verify():
-        prior = historical_fixture_proof(root, "copy-fixture-prefix", lambda: copy_fixture_prefix(root))
-        if prior is None or not os.path.lexists(root / ".git"):
-            return None
-        readback, metadata, old = _before_copy_fixture_sources(root)
-        readback["require_checkout"](root, metadata)
-        git, ref, ancestor = metadata["git"], metadata["ref"], metadata["ancestor"]
-        try:
-            ref(root, COPY_FIXTURE_BASE + "^{commit}")
-        except subprocess.CalledProcessError:
-            # Immutable fixtures for the earlier stages do not contain PR206.
-            return None
-        main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
-        if not any(ancestor(root, COPY_FIXTURE_BASE, revision) for revision in (main, head)):
-            return None
-        parents = readback["parents"]
-        if (ref(root, COPY_FIXTURE_BASE + "^{tree}") != COPY_FIXTURE_BASE_TREE
-                or parents(root, git, COPY_FIXTURE_BASE) != [ISOLATED_COPY_BASE, COPY_FIXTURE_ISSUER_HEAD]
-                or not metadata["owner_merge"](root, COPY_FIXTURE_BASE,
-                                               ISOLATED_COPY_ISSUER, ISOLATED_COPY_PACKET)
-                or not ancestor(root, COPY_FIXTURE_BASE, main) or not ancestor(root, main, head)):
-            raise ValueError("Isolated-copy fixture correction requires actual protected PR206 history")
-        expected = {
-            INVITATION_READBACK_WRAPPER: COPY_FIXTURE_PREVIOUS_CHECKER_SHA,
-            HISTORICAL_FIXTURE_RECEIVER_TEST: HISTORICAL_FIXTURE_TEST_DIGESTS[HISTORICAL_FIXTURE_RECEIVER_TEST],
-        }
-        preimages = {path: git(root, "show", COPY_FIXTURE_BASE + ":" + path) for path in COPY_FIXTURE_PATHS}
-        if (not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
-                    for path in COPY_FIXTURE_PATHS)
-                or any(hashlib.sha256(content).hexdigest() != expected[path]
-                       for path, content in preimages.items())
-                or hashlib.sha256(old["raw"](root, HISTORICAL_FIXTURE_RECEIVER_TEST)).hexdigest()
-                != COPY_FIXTURE_TEST_SHA):
-            raise ValueError("Isolated-copy fixture packet or protected predecessor differs")
-        if main == COPY_FIXTURE_BASE:
-            if not docs_checkout_candidate(root, readback, metadata, old["raw"], main,
-                                           COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS):
-                raise ValueError("Isolated-copy fixture correction requires its clean two-file candidate")
-            return main, head, None, preimages, frozenset({head})
-        first_touch = readback["first_touch"]
-        release = first_touch(root, metadata, COPY_FIXTURE_BASE, main, COPY_FIXTURE_PATHS)
-        if (not release or parents(root, git, release)[0] != COPY_FIXTURE_BASE
-                or not metadata["owner_merge"](root, release, COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS)
-                or first_touch(root, metadata, release, main, COPY_FIXTURE_PATHS)
-                or first_touch(root, metadata, main, head, COPY_FIXTURE_PATHS)
-                or not all(metadata["matches_commit"](root, COPY_FIXTURE_PATHS, revision, old["raw"])
-                           for revision in {release, main, head})):
-            raise ValueError("Isolated-copy fixture correction requires its ordinary merge and exact entries")
-        successors = git(root, "rev-list", "--first-parent", release + ".." + main).decode().split()
-        return main, head, release, preimages, frozenset({release, head, *successors})
+	"""Authenticate the physical two-file transition before projecting any older bytes."""
+	def verify():
+		prior = historical_fixture_proof(root, "copy-fixture-prefix", lambda: copy_fixture_prefix(root))
+		if prior is None or not os.path.lexists(root / ".git"):
+			return None
+		readback, metadata, old = _before_copy_fixture_sources(root)
+		readback["require_checkout"](root, metadata)
+		git, ref, ancestor = metadata["git"], metadata["ref"], metadata["ancestor"]
+		try:
+			ref(root, COPY_FIXTURE_BASE + "^{commit}")
+		except subprocess.CalledProcessError:
+			# Immutable fixtures for the earlier stages do not contain PR206.
+			return None
+		main, head = ref(root, metadata["MAIN"]), ref(root, "HEAD")
+		if not any(ancestor(root, COPY_FIXTURE_BASE, revision) for revision in (main, head)):
+			return None
+		parents = readback["parents"]
+		if (ref(root, COPY_FIXTURE_BASE + "^{tree}") != COPY_FIXTURE_BASE_TREE
+				or parents(root, git, COPY_FIXTURE_BASE) != [ISOLATED_COPY_BASE, COPY_FIXTURE_ISSUER_HEAD]
+				or not metadata["owner_merge"](root, COPY_FIXTURE_BASE,
+											   ISOLATED_COPY_ISSUER, ISOLATED_COPY_PACKET)
+				or not ancestor(root, COPY_FIXTURE_BASE, main) or not ancestor(root, main, head)):
+			raise ValueError("Isolated-copy fixture correction requires actual protected PR206 history")
+		expected = {
+			INVITATION_READBACK_WRAPPER: COPY_FIXTURE_PREVIOUS_CHECKER_SHA,
+			HISTORICAL_FIXTURE_RECEIVER_TEST: HISTORICAL_FIXTURE_TEST_DIGESTS[HISTORICAL_FIXTURE_RECEIVER_TEST],
+		}
+		preimages = {path: git(root, "show", COPY_FIXTURE_BASE + ":" + path) for path in COPY_FIXTURE_PATHS}
+		if (not all(safe(root, path) and not (root / path).stat().st_mode & 0o111
+					for path in COPY_FIXTURE_PATHS)
+				or any(hashlib.sha256(content).hexdigest() != expected[path]
+					   for path, content in preimages.items())
+				or hashlib.sha256(old["raw"](root, HISTORICAL_FIXTURE_RECEIVER_TEST)).hexdigest()
+				!= COPY_FIXTURE_TEST_SHA):
+			raise ValueError("Isolated-copy fixture packet or protected predecessor differs")
+		if main == COPY_FIXTURE_BASE:
+			if not docs_checkout_candidate(root, readback, metadata, old["raw"], main,
+										   COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS):
+				raise ValueError("Isolated-copy fixture correction requires its clean two-file candidate")
+			return main, head, None, preimages, frozenset({head})
+		first_touch = readback["first_touch"]
+		release = first_touch(root, metadata, COPY_FIXTURE_BASE, main, COPY_FIXTURE_PATHS)
+		if (not release or parents(root, git, release)[0] != COPY_FIXTURE_BASE
+				or not metadata["owner_merge"](root, release, COPY_FIXTURE_BRANCH, COPY_FIXTURE_PATHS)
+				or first_touch(root, metadata, release, main, COPY_FIXTURE_PATHS)
+				or first_touch(root, metadata, main, head, COPY_FIXTURE_PATHS)
+				or not all(metadata["matches_commit"](root, COPY_FIXTURE_PATHS, revision, old["raw"])
+						   for revision in {release, main, head})):
+			raise ValueError("Isolated-copy fixture correction requires its ordinary merge and exact entries")
+		successors = git(root, "rev-list", "--first-parent", release + ".." + main).decode().split()
+		return main, head, release, preimages, frozenset({release, head, *successors})
 
-    return historical_fixture_proof(root, "copy-fixture-correction", verify)
+	return historical_fixture_proof(root, "copy-fixture-correction", verify)
 
 
 def _before_isolated_copy_sources(root):
-    readback, metadata, old = _before_copy_fixture_sources(root)
-    proof = copy_fixture_state(root)
-    if proof is None:
-        return readback, metadata, old
-    _, _, _, preimages, successors = proof
-    ref, changed, matches = metadata["ref"], metadata["changed"], metadata["matches_commit"]
+	readback, metadata, old = _before_copy_fixture_sources(root)
+	proof = copy_fixture_state(root)
+	if proof is None:
+		return readback, metadata, old
+	_, _, _, preimages, successors = proof
+	ref, changed, matches = metadata["ref"], metadata["changed"], metadata["matches_commit"]
 
-    def affected(origin, revision):
-        return origin == root and ref(origin, revision) in successors
+	def affected(origin, revision):
+		return origin == root and ref(origin, revision) in successors
 
-    def historical_raw(origin, path):
-        if origin == root and path in preimages:
-            return preimages[path]
-        return old["raw"](origin, path)
+	def historical_raw(origin, path):
+		if origin == root and path in preimages:
+			return preimages[path]
+		return old["raw"](origin, path)
 
-    def historical_changed(origin, lower, upper):
-        delta = changed(origin, lower, upper)
-        if affected(origin, lower):
-            delta -= COPY_FIXTURE_PATHS
-            if not affected(origin, upper):
-                delta |= changed(origin, COPY_FIXTURE_BASE, upper) & COPY_FIXTURE_PATHS
-        elif affected(origin, upper):
-            delta = (delta - COPY_FIXTURE_PATHS) | (changed(origin, lower, COPY_FIXTURE_BASE) & COPY_FIXTURE_PATHS)
-        return delta
+	def historical_changed(origin, lower, upper):
+		delta = changed(origin, lower, upper)
+		if affected(origin, lower):
+			delta -= COPY_FIXTURE_PATHS
+			if not affected(origin, upper):
+				delta |= changed(origin, COPY_FIXTURE_BASE, upper) & COPY_FIXTURE_PATHS
+		elif affected(origin, upper):
+			delta = (delta - COPY_FIXTURE_PATHS) | (changed(origin, lower, COPY_FIXTURE_BASE) & COPY_FIXTURE_PATHS)
+		return delta
 
-    def historical_matches(origin, paths, revision, raw):
-        restored = paths & COPY_FIXTURE_PATHS if affected(origin, revision) else frozenset()
-        return (matches(origin, restored, COPY_FIXTURE_BASE, raw)
-                and matches(origin, paths - restored, revision, raw))
+	def historical_matches(origin, paths, revision, raw):
+		restored = paths & COPY_FIXTURE_PATHS if affected(origin, revision) else frozenset()
+		return (matches(origin, restored, COPY_FIXTURE_BASE, raw)
+				and matches(origin, paths - restored, revision, raw))
 
-    def historical_entries(origin, sources, revision, paths):
-        entries = readback["entries"]
-        restored = paths & COPY_FIXTURE_PATHS if affected(origin, revision) else frozenset()
-        if not restored:
-            return entries(origin, sources, revision, paths)
-        earlier = entries(origin, sources, COPY_FIXTURE_BASE, restored)
-        current = entries(origin, sources, revision, paths - restored) if paths - restored else b""
-        rows = (earlier + current).split(b"\0")[:-1]
-        return b"".join(row + b"\0" for row in sorted(rows, key=lambda row: row.split(b"\t", 1)[1]))
+	def historical_entries(origin, sources, revision, paths):
+		entries = readback["entries"]
+		restored = paths & COPY_FIXTURE_PATHS if affected(origin, revision) else frozenset()
+		if not restored:
+			return entries(origin, sources, revision, paths)
+		earlier = entries(origin, sources, COPY_FIXTURE_BASE, restored)
+		current = entries(origin, sources, revision, paths - restored) if paths - restored else b""
+		rows = (earlier + current).split(b"\0")[:-1]
+		return b"".join(row + b"\0" for row in sorted(rows, key=lambda row: row.split(b"\t", 1)[1]))
 
-    return (dict(readback, entries=historical_entries),
-            dict(metadata, changed=historical_changed, matches_commit=historical_matches),
-            dict(old, raw=historical_raw))
+	return (dict(readback, entries=historical_entries),
+			dict(metadata, changed=historical_changed, matches_commit=historical_matches),
+			dict(old, raw=historical_raw))
 
 
 def historical_fixture_packet(root):
-    proof = copy_fixture_state(root)
-    preimages = {}
-    digests = HISTORICAL_FIXTURE_TEST_DIGESTS
-    if proof is None:
-        if os.path.lexists(root / ".git") or copy_fixture_prefix(root) is None:
-            return _before_copy_fixture_packet(root)
-        # Earlier schema tests copy today's files into static directories. They
-        # can validate the exact corrected bytes but gain no Git authority.
-        digests = dict(digests, **{HISTORICAL_FIXTURE_RECEIVER_TEST: COPY_FIXTURE_TEST_SHA})
-    else:
-        preimages = proof[3]
-    prior = isolated_copy_prefix(root)
-    for path in HISTORICAL_FIXTURE_PATHS:
-        if not safe(root, path) or (root / path).stat().st_mode & 0o111:
-            raise ValueError("Missing or unsafe historical fixture: " + path)
-    for path, expected in digests.items():
-        data = preimages[path] if path in preimages else parallel_test_bytes(root, path)
-        if hashlib.sha256(data).hexdigest() != expected:
-            raise ValueError("Historical fixture correction test bytes differ: " + path)
-    return prior.partition(HISTORICAL_FIXTURE_MARKER)[0]
+	proof = copy_fixture_state(root)
+	preimages = {}
+	digests = HISTORICAL_FIXTURE_TEST_DIGESTS
+	if proof is None:
+		if os.path.lexists(root / ".git") or copy_fixture_prefix(root) is None:
+			return _before_copy_fixture_packet(root)
+		# Earlier schema tests copy today's files into static directories. They
+		# can validate the exact corrected bytes but gain no Git authority.
+		digests = dict(digests, **{HISTORICAL_FIXTURE_RECEIVER_TEST: COPY_FIXTURE_TEST_SHA})
+	else:
+		preimages = proof[3]
+	prior = isolated_copy_prefix(root)
+	for path in HISTORICAL_FIXTURE_PATHS:
+		if not safe(root, path) or (root / path).stat().st_mode & 0o111:
+			raise ValueError("Missing or unsafe historical fixture: " + path)
+	for path, expected in digests.items():
+		data = preimages[path] if path in preimages else parallel_test_bytes(root, path)
+		if hashlib.sha256(data).hexdigest() != expected:
+			raise ValueError("Historical fixture correction test bytes differ: " + path)
+	return prior.partition(HISTORICAL_FIXTURE_MARKER)[0]
 
 
 @historical_fixture_invocation
 def verify_isolated_copy_receiver_fixture(root, receiver):
-    """Let the shared historical inverse use PR205 only for the retained product receiver."""
-    path = root / COPY_FIXTURE_RECEIVER
-    if (receiver.resolve() != path.resolve() or receiver.is_symlink()
-            or not safe(root, COPY_FIXTURE_RECEIVER)
-            or hashlib.sha256(path.read_bytes()).hexdigest() != COPY_FIXTURE_RETAINED_RECEIVER_SHA):
-        raise ValueError("Unrecognized physical isolated-copy receiver bytes")
-    proof = copy_fixture_state(root)
-    if proof is None or proof[2] is None:
-        raise ValueError("Isolated-copy receiver fixture requires its ordinary correction merge")
-    _, _, _, released, physical = checked_isolated_copy_state(root)
-    if not released and physical != ISOLATED_COPY_PRODUCT:
-        raise ValueError("Isolated-copy receiver fixture requires the exact issued product checkout")
+	"""Let the shared historical inverse use PR205 only for the retained product receiver."""
+	path = root / COPY_FIXTURE_RECEIVER
+	if (receiver.resolve() != path.resolve() or receiver.is_symlink()
+			or not safe(root, COPY_FIXTURE_RECEIVER)
+			or hashlib.sha256(runtime_receiver_bytes(root, path)).hexdigest() != COPY_FIXTURE_RETAINED_RECEIVER_SHA):
+		raise ValueError("Unrecognized physical isolated-copy receiver bytes")
+	proof = copy_fixture_state(root)
+	if proof is None or proof[2] is None:
+		raise ValueError("Isolated-copy receiver fixture requires its ordinary correction merge")
+	_, _, _, released, physical = checked_isolated_copy_state(root)
+	if not released and physical != ISOLATED_COPY_PRODUCT:
+		raise ValueError("Isolated-copy receiver fixture requires the exact issued product checkout")
 
 
 @historical_fixture_invocation
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    if branch != COPY_FIXTURE_BRANCH:
-        return _before_copy_fixture_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
-    try:
-        proof = copy_fixture_state(root)
-        if identity != REPORT_DOCS_ISSUE or paths != COPY_FIXTURE_PATHS or proof is None or proof[2]:
-            raise ValueError("Isolated-copy fixture correction requires its exact identity, paths and candidate")
-        authorities, faults = _before_copy_fixture_stage(
-            root, catalog, schema_errors, task_errors, identity, None, None,
-        )
-        task = dict(
-            json.loads((root / ISOLATED_COPY_TASK).read_bytes()),
-            branch=COPY_FIXTURE_BRANCH, base_commit=COPY_FIXTURE_BASE,
-            execution_id="APBRA-160-20261202-ISOLATED-COPY-FIXTURE-CORRECTION",
-            objective="Preserve the immutable receiver history while qualifying the issued isolated copy.",
-            allowed_paths=sorted(COPY_FIXTURE_PATHS),
-            restricted_paths=[".github/**", "docs/**", "tasks/**", "infra/**", "packages/**", "workers/**",
-                              ".env*", "**/.env", "local-data/**"],
-            actual_authenticated_actor="Codex through GitHub haseebulhaque (30074430), APBRA-DEVOPS 0.1.",
-        )
-        return authorities + ((task, COPY_FIXTURE_PATHS),), faults
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        return (), ["APBRA-160 isolated-copy fixture denied: " + str(error)]
+	if branch != COPY_FIXTURE_BRANCH:
+		return _before_copy_fixture_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+	try:
+		proof = copy_fixture_state(root)
+		if identity != REPORT_DOCS_ISSUE or paths != COPY_FIXTURE_PATHS or proof is None or proof[2]:
+			raise ValueError("Isolated-copy fixture correction requires its exact identity, paths and candidate")
+		authorities, faults = _before_copy_fixture_stage(
+			root, catalog, schema_errors, task_errors, identity, None, None,
+		)
+		task = dict(
+			json.loads((root / ISOLATED_COPY_TASK).read_bytes()),
+			branch=COPY_FIXTURE_BRANCH, base_commit=COPY_FIXTURE_BASE,
+			execution_id="APBRA-160-20261202-ISOLATED-COPY-FIXTURE-CORRECTION",
+			objective="Preserve the immutable receiver history while qualifying the issued isolated copy.",
+			allowed_paths=sorted(COPY_FIXTURE_PATHS),
+			restricted_paths=[".github/**", "docs/**", "tasks/**", "infra/**", "packages/**", "workers/**",
+							  ".env*", "**/.env", "local-data/**"],
+			actual_authenticated_actor="Codex through GitHub haseebulhaque (30074430), APBRA-DEVOPS 0.1.",
+		)
+		return authorities + ((task, COPY_FIXTURE_PATHS),), faults
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+		return (), ["APBRA-160 isolated-copy fixture denied: " + str(error)]
 
 # APBRA-85 preserve the frozen invitation after the signed-in Foundry release.
 ORDER_MARKER = b"\n# APBRA-85 preserve the frozen invitation after the signed-in Foundry release.\n"
@@ -3983,9 +4106,9 @@ DOWNLOAD_PACKET = frozenset(DOWNLOAD_PINS) | {INVITATION_READBACK_WRAPPER}
 DOWNLOAD_PRODUCT = "agent/APBRA-DEVOPS/APBRA-160-foundry-v10-native-download-compatibility"
 DOWNLOAD_ISSUER = DOWNLOAD_PRODUCT + "-issuance"
 DOWNLOAD_PATHS = V10_RESERVED | {
-    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
-    "apps/api/src/apbra_api/request_outputs.py",
-    "apps/api/tests/test_native_response_integration.py",
+	"apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+	"apps/api/src/apbra_api/request_outputs.py",
+	"apps/api/tests/test_native_response_integration.py",
 }
 _download_previous_prefix = order_prefix
 _download_physical_readers = order_git_inputs
@@ -3995,40 +4118,40 @@ _download_previous_issued = issued_v7_branch
 
 
 def download_prior_bytes(data):
-    if DOWNLOAD_MARKER not in data:
-        return None
-    compact = data.partition(DOWNLOAD_MARKER)[0]
-    begin = b"# Derive the historical public-v2 inverse from the original bootstrap table.\n"
-    end = b"# End historical public-v2 inverse.\n"
-    if compact.count(begin) != 1 or compact.count(end) != 1:
-        raise ValueError("Historical native inverse table is missing or ambiguous")
-    before, _, table = compact.partition(begin)
-    _, _, after = table.partition(end)
-    # The earlier table stored the bootstrap edits a second time as a literal.
-    # Reconstruct its exact historical spelling before applying the existing pins.
-    prior = before + ("NV_EDITS = " + repr(NV_EDITS) + "\n").encode() + after
-    declaration = ('DOWNLOAD_CHECKER_SHA = "' + DOWNLOAD_CHECKER_SHA + '"').encode()
-    normalized = declaration.replace(DOWNLOAD_CHECKER_SHA.encode(), b"0" * 64)
-    if (data.count(DOWNLOAD_MARKER) != 1 or data.count(declaration) != 1
-            or hashlib.sha256(prior).hexdigest() != DOWNLOAD_PREVIOUS_CHECKER
-            or hashlib.sha256(data.replace(declaration, normalized, 1)).hexdigest() != DOWNLOAD_CHECKER_SHA):
-        raise ValueError("Download compatibility checker or predecessor differs")
-    return prior
+	if DOWNLOAD_MARKER not in data:
+		return None
+	compact = data.partition(DOWNLOAD_MARKER)[0]
+	begin = b"# Derive the historical public-v2 inverse from the original bootstrap table.\n"
+	end = b"# End historical public-v2 inverse.\n"
+	if compact.count(begin) != 1 or compact.count(end) != 1:
+		raise ValueError("Historical native inverse table is missing or ambiguous")
+	before, _, table = compact.partition(begin)
+	_, _, after = table.partition(end)
+	# The earlier table stored the bootstrap edits a second time as a literal.
+	# Reconstruct its exact historical spelling before applying the existing pins.
+	prior = before + ("NV_EDITS = " + repr(NV_EDITS) + "\n").encode() + after
+	declaration = ('DOWNLOAD_CHECKER_SHA = "' + DOWNLOAD_CHECKER_SHA + '"').encode()
+	normalized = declaration.replace(DOWNLOAD_CHECKER_SHA.encode(), b"0" * 64)
+	if (data.count(DOWNLOAD_MARKER) != 1 or data.count(declaration) != 1
+			or hashlib.sha256(prior).hexdigest() != DOWNLOAD_PREVIOUS_CHECKER
+			or hashlib.sha256(data.replace(declaration, normalized, 1)).hexdigest() != DOWNLOAD_CHECKER_SHA):
+		raise ValueError("Download compatibility checker or predecessor differs")
+	return prior
 
 
 def download_prefix(root):
-    if not safe(root, INVITATION_READBACK_WRAPPER):
-        raise ValueError("Missing or unsafe download compatibility checker")
-    return download_prior_bytes((root / INVITATION_READBACK_WRAPPER).read_bytes())
+	if not safe(root, INVITATION_READBACK_WRAPPER):
+		raise ValueError("Missing or unsafe download compatibility checker")
+	return download_prior_bytes((root / INVITATION_READBACK_WRAPPER).read_bytes())
 
 
 def download_historical_reader(original):
-    """Pass the authenticated preimage to earlier prefix-specific digest checks."""
-    @wraps(original)
-    def verify(source):
-        previous = download_prior_bytes(source)
-        return original(source if previous is None else previous)
-    return verify
+	"""Pass the authenticated preimage to earlier prefix-specific digest checks."""
+	@wraps(original)
+	def verify(source):
+		previous = download_prior_bytes(source)
+		return original(source if previous is None else previous)
+	return verify
 
 
 strip_browser_recovered = download_historical_reader(strip_browser_recovered)
@@ -4039,98 +4162,104 @@ strip_report_docs_wrapper = download_historical_reader(strip_report_docs_wrapper
 
 
 def order_prefix(root):
-    prior = historical_fixture_proof(root, "native-download-prefix", lambda: download_prefix(root))
-    if prior is None:
-        return _download_previous_prefix(root)
-    return prior.partition(ORDER_MARKER)[0]
+	prior = historical_fixture_proof(root, "native-download-prefix", lambda: download_prefix(root))
+	if prior is None:
+		return _download_previous_prefix(root)
+	return prior.partition(ORDER_MARKER)[0]
 
 
 def download_packet(root):
-    for path, checksum in DOWNLOAD_PINS.items():
-        if (not safe(root, path) or (root / path).stat().st_mode & 0o111
-                or hashlib.sha256((root / path).read_bytes()).hexdigest() != checksum):
-            raise ValueError("Missing or changed compatibility registration file: " + path)
+	for path, checksum in DOWNLOAD_PINS.items():
+		if (not safe(root, path) or (root / path).stat().st_mode & 0o111
+				or hashlib.sha256((root / path).read_bytes()).hexdigest() != checksum):
+			raise ValueError("Missing or changed compatibility registration file: " + path)
 
 
 def download_earlier_fixture(root):
-    """Historical consumers can copy the current checker into a pre-PR210 fixture."""
-    if any(os.path.lexists(root / path) for path in DOWNLOAD_PINS):
-        return False
-    locator = root / ".git"
-    if not os.path.lexists(locator):
-        return True
-    if locator.is_symlink() or not (locator.is_dir() or locator.is_file()):
-        raise ValueError("Unusable historical checkout")
-    # Resolve exclusively in this physical, full checkout. A missing ref, a
-    # shallow boundary or an unrelated Git error cannot establish precedence.
-    def query(*args, source=None, check=True):
-        return subprocess.run(
-            ["git", "--no-replace-objects", "-C", str(root), *args], input=source,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10, check=check,
-            env={"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull},
-        )
-    if (Path(query("rev-parse", "--show-toplevel").stdout.decode().strip()).resolve() != root.resolve()
-            or query("rev-parse", "--is-shallow-repository").stdout != b"false\n"):
-        raise ValueError("Historical fixture requires its own full checkout")
-    commits = query("rev-list", "--max-count=1", "HEAD").stdout.strip()
-    protected = query("rev-parse", "--verify", "refs/remotes/origin/main^{commit}").stdout.strip()
-    if not all(re.fullmatch(rb"[0-9a-f]{40}", c) for c in (commits, protected)):
-        raise ValueError("Historical fixture refs are unavailable")
-    result = query("cat-file", "--batch-check=%(objecttype)", source=(DOWNLOAD_BASE + "\n").encode()).stdout
-    if result == (DOWNLOAD_BASE + " missing\n").encode():
-        return True
-    if result != b"commit\n":
-        raise ValueError("Unexpected isolated-copy release object")
-    ancestry = [query("merge-base", "--is-ancestor", DOWNLOAD_BASE, c.decode(), check=False).returncode
-                for c in (commits, protected)]
-    return ancestry == [1, 1]
+	"""Historical consumers can copy the current checker into a pre-PR210 fixture."""
+	if any(os.path.lexists(root / path) for path in DOWNLOAD_PINS):
+		return False
+	locator = root / ".git"
+	if not os.path.lexists(locator):
+		return True
+	if locator.is_symlink() or not (locator.is_dir() or locator.is_file()):
+		raise ValueError("Unusable historical checkout")
+	# Resolve exclusively in this physical, full checkout. A missing ref, a
+	# shallow boundary or an unrelated Git error cannot establish precedence.
+	def query(*args, source=None, check=True):
+		return subprocess.run(
+			["git", "--no-replace-objects", "-C", str(root), *args], input=source,
+			stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10, check=check,
+			env={"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull},
+		)
+	if (Path(query("rev-parse", "--show-toplevel").stdout.decode().strip()).resolve() != root.resolve()
+			or query("rev-parse", "--is-shallow-repository").stdout != b"false\n"):
+		raise ValueError("Historical fixture requires its own full checkout")
+	commits = query("rev-list", "--max-count=1", "HEAD").stdout.strip()
+	protected = query("rev-parse", "--verify", "refs/remotes/origin/main^{commit}").stdout.strip()
+	if not all(re.fullmatch(rb"[0-9a-f]{40}", c) for c in (commits, protected)):
+		raise ValueError("Historical fixture refs are unavailable")
+	result = query("cat-file", "--batch-check=%(objecttype)", source=(DOWNLOAD_BASE + "\n").encode()).stdout
+	if result == (DOWNLOAD_BASE + " missing\n").encode():
+		return True
+	if result != b"commit\n":
+		raise ValueError("Unexpected isolated-copy release object")
+	ancestry = [query("merge-base", "--is-ancestor", DOWNLOAD_BASE, c.decode(), check=False).returncode
+				for c in (commits, protected)]
+	return ancestry == [1, 1]
 
 
 def download_before_release(root):
-    return historical_fixture_proof(root, "native download predecessor fixture",
-                                    lambda: download_earlier_fixture(root))
+	return historical_fixture_proof(root, "native download predecessor fixture",
+									lambda: download_earlier_fixture(root))
 
 
-def download_physical_state(root):
-    if not os.path.lexists(root / ".git") or download_prefix(root) is None or download_before_release(root):
+def download_physical_state(root, runtime=None):
+    base, packet, paths, issuer, product_branch = runtime or (
+        DOWNLOAD_BASE, DOWNLOAD_PACKET, DOWNLOAD_PATHS, DOWNLOAD_ISSUER, DOWNLOAD_PRODUCT)
+    if runtime is None and (not os.path.lexists(root / ".git") or download_prefix(root) is None or download_before_release(root)):
         return None
-    reader, meta = _download_physical_readers(root)
+    reader, meta = (_runtime_readers if runtime else _download_physical_readers)(root)
     reader["require_checkout"](root, meta)
     git, ref, delta = meta["git"], meta["ref"], meta["changed"]
     parents, main = reader["parents"], ref(root, meta["MAIN"])
     head = ref(root, "HEAD")
-    if (parents(root, git, DOWNLOAD_BASE) != [DOWNLOAD_PREVIOUS_BASE, DOWNLOAD_PREVIOUS_HEAD]
+    if runtime:
+        if not meta["owner_merge"](root, base, PARALLEL_BRANCH, PARALLEL_PATHS):
+            raise ValueError("Runtime source release required")
+    elif (parents(root, git, DOWNLOAD_BASE) != [DOWNLOAD_PREVIOUS_BASE, DOWNLOAD_PREVIOUS_HEAD]
             or ref(root, DOWNLOAD_BASE + "^{tree}") != DOWNLOAD_PREVIOUS_TREE
-            or not meta["owner_merge"](root, DOWNLOAD_BASE, ISOLATED_COPY_PRODUCT, ISOLATED_COPY_PRODUCT_PATHS)
-            or not meta["ancestor"](root, DOWNLOAD_BASE, main) or not meta["ancestor"](root, main, head)):
+            or not meta["owner_merge"](root, DOWNLOAD_BASE, ISOLATED_COPY_PRODUCT, ISOLATED_COPY_PRODUCT_PATHS)):
         raise ValueError("Native download scope requires the exact ordinary isolated-copy release")
-    if git(root, "status", "--porcelain", "--untracked-files=all", "-z"):
+    if (not meta["ancestor"](root, base, main) or not meta["ancestor"](root, main, head)
+            or git(root, "status", "--porcelain", "--untracked-files=all", "-z")):
         raise ValueError("Native download proof requires a clean working tree")
-    download_packet(root)
+    if not runtime:
+        download_packet(root)
     raw = lambda checkout, path: (checkout / path).read_bytes()
-    for path in DOWNLOAD_PACKET | DOWNLOAD_PATHS:
+    for path in packet | paths:
         if not safe(root, path) or (root / path).stat().st_mode & 0o111:
             raise ValueError("Unsafe compatibility file: " + path)
-    if not meta["matches_commit"](root, DOWNLOAD_PACKET | DOWNLOAD_PATHS, head, raw):
+    if not meta["matches_commit"](root, packet | paths, head, raw):
         raise ValueError("Native download physical entries differ")
 
     registered = product = active = None
-    previous = DOWNLOAD_BASE
+    previous = base
     covered = {}
     overlay = frozenset()
-    for revision in git(root, "rev-list", "--first-parent", "--reverse", DOWNLOAD_BASE + ".." + main).decode().split():
+    for revision in git(root, "rev-list", "--first-parent", "--reverse", base + ".." + main).decode().split():
         changed = delta(root, previous, revision)
-        if changed & (DOWNLOAD_PACKET | DOWNLOAD_PATHS):
-            if (changed == DOWNLOAD_PACKET and registered is None and previous == DOWNLOAD_BASE
-                    and meta["owner_merge"](root, revision, DOWNLOAD_ISSUER, DOWNLOAD_PACKET)
-                    and meta["matches_commit"](root, DOWNLOAD_PACKET, revision, raw)):
+        if changed & (packet | paths):
+            if (changed == packet and registered is None and previous == base
+                    and meta["owner_merge"](root, revision, issuer, packet)
+                    and meta["matches_commit"](root, packet, revision, raw)):
                 registered = revision
                 overlay = frozenset({INVITATION_READBACK_WRAPPER})
-            elif (changed == DOWNLOAD_PATHS and registered and product is None
-                  and meta["owner_merge"](root, revision, DOWNLOAD_PRODUCT, DOWNLOAD_PATHS)
-                  and meta["matches_commit"](root, DOWNLOAD_PATHS, revision, raw)):
+            elif (changed == paths and registered and product is None and (not runtime or previous == registered)
+                  and meta["owner_merge"](root, revision, product_branch, paths)
+                  and meta["matches_commit"](root, paths, revision, raw)):
                 product = revision
-                overlay = overlay | DOWNLOAD_PATHS
+                overlay = overlay | paths
             else:
                 raise ValueError("Native download history contains an unissued or altered transition")
         covered[revision] = overlay
@@ -4144,16 +4273,16 @@ def download_physical_state(root):
 
     proposed = delta(root, main, head)
     if not registered:
-        if (main != DOWNLOAD_BASE or not docs_checkout_candidate(
-                root, reader, meta, raw, main, DOWNLOAD_ISSUER, DOWNLOAD_PACKET)):
+        if (main != base or not docs_checkout_candidate(
+                root, reader, meta, raw, main, issuer, packet)):
             raise ValueError("Native download registration must be the selected single child of its actual base")
-        active = DOWNLOAD_ISSUER
+        active = issuer
         overlay = frozenset({INVITATION_READBACK_WRAPPER})
-    elif proposed & (DOWNLOAD_PACKET | DOWNLOAD_PATHS):
-        if product or not docs_checkout_candidate(root, reader, meta, raw, main, DOWNLOAD_PRODUCT, DOWNLOAD_PATHS):
-            raise ValueError("Only the issued five-path native download successor is eligible")
-        active = DOWNLOAD_PRODUCT
-        overlay = overlay | DOWNLOAD_PATHS
+    elif proposed & (packet | paths):
+        if product or (runtime and main != registered) or not docs_checkout_candidate(root, reader, meta, raw, main, product_branch, paths):
+            raise ValueError("Wrong runtime product scope" if runtime else "Only the issued five-path native download successor is eligible")
+        active = product_branch
+        overlay = overlay | paths
     covered[head] = overlay
     return main, head, registered, product, active, covered
 
@@ -4162,14 +4291,14 @@ def download_state(root):
     return historical_fixture_proof(root, "native-download-release", lambda: download_physical_state(root))
 
 
-def download_previous_view(root, reader, meta, original_raw):
+def download_previous_view(root, reader, meta, original_raw, *, base=DOWNLOAD_BASE, state=None):
     """Expose only the authenticated successor entries as their immutable isolated-copy release entries."""
-    proof = download_state(root)
+    proof = (state or download_state)(root)
     if proof is None:
         return reader, meta, original_raw
     _, head, _, _, _, covered = proof
     git, ref, changed = meta["git"], meta["ref"], meta["changed"]
-    preimages = {p: git(root, "show", DOWNLOAD_BASE + ":" + p) for p in covered[head]}
+    preimages = {p: git(root, "show", base + ":" + p) for p in covered[head]}
     physical = {p: (root / p).read_bytes() for p in preimages}
 
     def overlay(revision):
@@ -4186,9 +4315,9 @@ def download_previous_view(root, reader, meta, original_raw):
         left, right = overlay(lower), overlay(upper)
         result = actual - (left | right)
         if left - right:
-            result |= changed(origin, DOWNLOAD_BASE, upper) & (left - right)
+            result |= changed(origin, base, upper) & (left - right)
         if right - left:
-            result |= changed(origin, lower, DOWNLOAD_BASE) & (right - left)
+            result |= changed(origin, lower, base) & (right - left)
         return result
 
     def matches(origin, paths, revision, contents):
@@ -4196,7 +4325,7 @@ def download_previous_view(root, reader, meta, original_raw):
         def previous_raw(checkout, path):
             data = contents(checkout, path)
             return preimages[path] if path in preimages and data == physical[path] else data
-        return (meta["matches_commit"](origin, restored, DOWNLOAD_BASE, previous_raw)
+        return (meta["matches_commit"](origin, restored, base, previous_raw)
                 and meta["matches_commit"](origin, paths - restored, revision, previous_raw))
 
     def entries(origin, sources, revision, paths):
@@ -4204,7 +4333,7 @@ def download_previous_view(root, reader, meta, original_raw):
         if not restored:
             return reader["entries"](origin, sources, revision, paths)
         rows = order_rows(reader, origin, sources, revision, paths - restored)
-        rows.update(order_rows(reader, origin, sources, DOWNLOAD_BASE, restored))
+        rows.update(order_rows(reader, origin, sources, base, restored))
         return b"".join(rows[p] + b"\t" + p.encode() + b"\0" for p in sorted(rows))
 
     return dict(reader, entries=entries), dict(meta, changed=previous_changed, matches_commit=matches), raw
@@ -4220,6 +4349,7 @@ def _order_previous_sources(root):
     reader, meta, old = _download_previous_sources(root)
     reader, meta, raw = download_previous_view(root, reader, meta, old["raw"])
     reader, meta, raw = parallel_history(root, reader, meta, raw)
+    reader, meta, raw = download_previous_view(root, reader, meta, raw, base=RUNTIME_BASE, state=runtime_state)
     return reader, meta, dict(old, raw=raw)
 
 
@@ -4537,3 +4667,164 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         return tasks, faults
     except (KeyError, OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
         return (), ["Parallel governance denied: " + str(error)]
+
+# APBRA-160 fixed v4 runtime issuance.
+RUNTIME_MARKER = b"\n# APBRA-160 fixed v4 runtime issuance.\n"
+RUNTIME_SHA = "4a6cc50cd0278736a17cb2d9360f0e1e1a22f35d2e9f111211c7cfdd292e6bd5"
+RUNTIME_BASE = "75e382c2bcf2e96610950dc3273da350ded4e007"
+RUNTIME_PRODUCT = "agent/APBRA-DEVOPS/APBRA-160-foundry-mvp-v4-runtime"
+RUNTIME_ISSUER = RUNTIME_PRODUCT + "-reissue"
+RUNTIME_PINS = {
+    "tasks/APBRA-160-foundry-mvp-v4-runtime-20261204.json": "0e0ae7dc89df735eae7d0eaad68b78fcfd4203f11397f6a1262b9b6a3e201386",
+    "tests/bootstrap/test_foundry_mvp_v4_runtime_scope.py": "7b21380a6dd6cd9a2e24bcc3a0599367a1cbc431d5ed7ee93dc2239eb4c7a3ba",
+}
+RUNTIME_TASK = next(iter(RUNTIME_PINS))
+WRAPPER = INVITATION_READBACK_WRAPPER
+RUNTIME_PACKET = RUNTIME_PINS.keys() | {WRAPPER}
+_runtime_readers = _parallel_readers
+_runtime_prefix = parallel_previous
+_runtime_stage = stage_authorities
+_runtime_issued = issued_v7_branch
+
+
+def runtime_preimage(data):
+    before, marker, _ = data.partition(RUNTIME_MARKER)
+    if not marker:
+        return data
+    declaration = f'RUNTIME_SHA = "{RUNTIME_SHA}"'.encode()
+    if (data.count(marker) != 1 or data.count(declaration) != 1
+            or hashlib.sha256(data.replace(declaration, b'RUNTIME_SHA = "' + b"0" * 64 + b'"', 1)).hexdigest()
+            != RUNTIME_SHA):
+        raise ValueError("Wrong checker")
+    prefix, _, rest = before.partition(b"# Ordered path inventory retained from public v2.\n")
+    _, _, rest = rest.partition(b"# End ordered public-v2 path inventory.\n")
+    inventory = "".join(name + " = {" + ", ".join(map(repr, _expand_paths(paths))) + "}\n"
+                        for name, paths in zip("GQN", (_G_PATHS, _Q_PATHS, _N_PATHS)))
+    view, _, tail = rest.partition(b"def download_previous_view(")
+    body, _, following = tail.partition(b"\n\ndef order_git_inputs(")
+    body = re.sub(rb"\bbase\b", b"DOWNLOAD_BASE", body)
+    body = body.replace(b", *, DOWNLOAD_BASE=DOWNLOAD_BASE, state=None", b"", 1)
+    body = body.replace(b"(state or download_state)(root)", b"download_state(root)", 1)
+    body = body.replace(b'paths - restored, revision,\n                                             previous_raw if state else contents))',
+                        b'paths - restored, revision, contents))', 1)
+    restored = prefix + inventory.encode() + view + b"def download_previous_view(" + body + b"\n\ndef order_git_inputs(" + following
+    lead, _, physical = restored.partition(b"def download_physical_state(")
+    _, _, physical = physical.partition(b"    raw = ")
+    shared, _, last = physical.partition(b"\n\ndef download_state(")
+    shared = shared.replace(b" and (not runtime or previous == registered)", b"")
+    shared = shared.replace(b" or (runtime and main != registered)", b"")
+    shared = shared.replace(b'"Wrong runtime product scope" if runtime else ', b"")
+    names = dict(base=b"DOWNLOAD_BASE", packet=b"DOWNLOAD_PACKET", paths=b"DOWNLOAD_PATHS",
+                 issuer=b"DOWNLOAD_ISSUER", product_branch=b"DOWNLOAD_PRODUCT")
+    shared = re.sub(rb"\b(base|packet|paths|issuer|product_branch)\b",
+                    lambda m: names[m[0].decode()], shared).replace(b"actual DOWNLOAD_BASE", b"actual base")
+    header = b'''def download_physical_state(root):
+    if not os.path.lexists(root / ".git") or download_prefix(root) is None or download_before_release(root):
+        return None
+    reader, meta = _download_physical_readers(root)
+    reader["require_checkout"](root, meta)
+    git, ref, delta = meta["git"], meta["ref"], meta["changed"]
+    parents, main = reader["parents"], ref(root, meta["MAIN"])
+    head = ref(root, "HEAD")
+    if (parents(root, git, DOWNLOAD_BASE) != [DOWNLOAD_PREVIOUS_BASE, DOWNLOAD_PREVIOUS_HEAD]
+            or ref(root, DOWNLOAD_BASE + "^{tree}") != DOWNLOAD_PREVIOUS_TREE
+            or not meta["owner_merge"](root, DOWNLOAD_BASE, ISOLATED_COPY_PRODUCT, ISOLATED_COPY_PRODUCT_PATHS)
+            or not meta["ancestor"](root, DOWNLOAD_BASE, main) or not meta["ancestor"](root, main, head)):
+        raise ValueError("Native download scope requires the exact ordinary isolated-copy release")
+    if git(root, "status", "--porcelain", "--untracked-files=all", "-z"):
+        raise ValueError("Native download proof requires a clean working tree")
+    download_packet(root)
+'''
+    restored = lead + header + b"    raw = " + shared + b"\n\ndef download_state(" + last
+    restored = restored.replace(
+        b'    reader, meta, raw = download_previous_view(root, reader, meta, raw, base=RUNTIME_BASE, state=runtime_state)\n', b"", 1)
+    for first, last in (
+        (b"\n# APBRA-160 v7 metadata issuance.", b"\n# APBRA-160 issue the one-file Home"),
+        (b"\n# APBRA-160 bind the isolated-copy receiver history", b"\n# APBRA-85 preserve the frozen invitation"),
+        (b"\n# APBRA-160 register the native catalogue", b"\ndef download_physical_state("),
+    ):
+        lead, token, block = restored.partition(first)
+        historical, end, last = block.partition(last)
+        historical = re.sub(rb"^\t+", lambda m: b" " * (4 * len(m[0])), historical, flags=re.M)
+        restored = lead + token + historical + end + last
+    restored = re.sub(rb"^\t(?=\()", b"    ", restored, flags=re.M)
+    restored = restored.replace(b"runtime_receiver_bytes(root, path)", b"path.read_bytes()", 1)
+    if hashlib.sha256(restored).hexdigest() != "0d3a3b9ff9ac791bbbaa4d306ed23f56cf61e166a2f6223bb060b0e9770954d3":
+        raise ValueError("Wrong predecessor")
+    return restored
+
+
+def parallel_previous(data):
+    return _runtime_prefix(runtime_preimage(data))
+
+
+def runtime_packet(root):
+    for path in RUNTIME_PACKET:
+        if not safe(root, path) or (root / path).stat().st_mode & 0o111:
+            raise ValueError("Unsafe runtime file: " + path)
+    if any(hashlib.sha256((root / p).read_bytes()).hexdigest() != h for p, h in RUNTIME_PINS.items()):
+        raise ValueError("Wrong packet")
+    checker = (root / WRAPPER).read_bytes()
+    if runtime_preimage(checker) == checker:
+        raise ValueError("Missing checker")
+    return json.loads((root / RUNTIME_TASK).read_bytes())
+
+
+def runtime_state(root):
+    if not any(os.path.lexists(root / name) for name in RUNTIME_PINS):
+        return None
+    task = historical_fixture_proof(root, RUNTIME_TASK, lambda: runtime_packet(root))
+    if not os.path.lexists(root / ".git"):
+        return None
+    return historical_fixture_proof(
+        root, "v4-runtime-physical", lambda: download_physical_state(
+            root, (RUNTIME_BASE, RUNTIME_PACKET, set(task["allowed_paths"]), RUNTIME_ISSUER, RUNTIME_PRODUCT)))
+
+
+def runtime_receiver_bytes(root, path):
+    proof = runtime_state(root)
+    if proof and COPY_FIXTURE_RECEIVER in proof[5][proof[1]]:
+        _, meta = _runtime_readers(root)
+        return meta["git"](root, "show", RUNTIME_BASE + ":" + COPY_FIXTURE_RECEIVER)
+    return path.read_bytes()
+
+
+def _parallel_readers(root):
+    reader, meta = _runtime_readers(root)
+    reader, meta, _ = download_previous_view(
+        root, reader, meta, lambda checkout, name: (checkout / name).read_bytes(),
+        base=RUNTIME_BASE, state=runtime_state)
+    return reader, meta
+
+
+def issued_v7_branch(branch):
+    return branch in {RUNTIME_ISSUER, RUNTIME_PRODUCT} or _runtime_issued(branch)
+
+
+@historical_fixture_invocation
+def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    selected = branch in {RUNTIME_ISSUER, RUNTIME_PRODUCT}
+    try:
+        proof = runtime_state(root)
+        if selected and (not proof or proof[4] != branch or identity != REPORT_DOCS_ISSUE):
+            raise ValueError("Unissued runtime branch")
+        authorities, faults = _runtime_stage(root, catalog, schema_errors, task_errors, identity,
+                                            None if selected else branch, None if selected else paths)
+        if proof is None:
+            return authorities, faults
+        task = historical_fixture_proof(root, RUNTIME_TASK, lambda: runtime_packet(root))
+        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+        source = json.loads((root / V10_SOURCE).read_bytes())
+        if schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task):
+            raise ValueError("Invalid runtime contract")
+        product = frozenset(task["allowed_paths"])
+        if selected and paths != (RUNTIME_PACKET if branch == RUNTIME_ISSUER else product):
+            raise ValueError("Wrong runtime scope")
+        issuer = dict(task, branch=RUNTIME_ISSUER, execution_id=task["execution_id"] + "-ISSUANCE",
+                      allowed_paths=sorted(RUNTIME_PACKET), restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
+        result = authorities + ((issuer, frozenset(RUNTIME_PACKET)),)
+        if proof[2]:
+            result += ((dict(task, base_commit=proof[2]), product),)
+        return result, faults
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        return (), ["Runtime denied: " + str(error)]
