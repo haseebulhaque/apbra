@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261204-MVP-V4-REGISTRATION",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Register the selected fixed-model Foundry v4 source for a separately issued disposable maintenance demonstration.",
+  "requirements": [
+    "Preserve the approved historical isolated v10 copy, shared v7, owner data and previews. The new source is the saved v4 in the independent MVP project, with fixed GPT-5.4 mini 2026-03-17 Global Standard, sole Code Interpreter and no connected Knowledge.",
+    "Bind the authenticated v4 definition SHA-256 e8c50616c48834ecaeb7efe743798a13123672e84243b2abd7b40aa06fbfa452, REQUIREMENT_ANALYSIS schema SHA-256 16055f0d3c59d1cadf018acdb9a9665cd50c84007d65336f4b8b2170dcecc343 and REPORT_DESIGN schema SHA-256 a853369cf7a90dea7512baff4e7708d58bbe146fe94efd730511bf08f274b44e. Keep raw private provider evidence out of the repository.",
+    "Retain the owner-observed fixed v4 Playground file attachment and browser timeout as distinct from verified original bytes. The earlier v3 authenticated smoke file read proves only that diagnostic path.",
+    "Require separate bounded product issuance, exact caller and case, explicit confirmation, current file-specific independent origin and writer verification through commit, authorization, original bytes and the existing A$25 overall live-test allowance. The accepted two deliberate actions remain subject to current admission."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 owner selection and PLAN 11213. Verified PR212 protected-main merge is the registration base.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "scripts/check_recovered_native_registration.py",
+    "tasks/APBRA-160-foundry-mvp-v4-20261204.json",
+    "tests/bootstrap/test_foundry_mvp_v4_registration_scope.py"
+  ],
+  "restricted_paths": [
+    "apps/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "packages/**",
+    "workers/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "The three-path registration is eligible only at the exact issued base and after a matching ordinary protected-main merge. Its protected source and historical preimages are invariant.",
+    "The registry issues no product paths, credential, runtime grant, cloud change or model action."
+  ],
+  "verification_required": [
+    "Prove direct branch, GitHub merge checkout and ordinary release. Reject altered contents or modes, mixed paths, wrong Git topology and unissued successor authority.",
+    "Run applicable policy, canonical, full bootstrap and pinned secret scanning. Obtain separate exact-head review and required hosted CI."
+  ],
+  "out_of_scope": [
+    "Product edits, Azure actions, new permissions, paid execution, inference, report retrieval, automatic merge, production deployment or sales implementation."
+  ],
+  "escalate_when": [
+    "The approved three paths cannot preserve historical or current controls, or an exact-model runtime change requires separate product authority."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "3eb2cbbc008b8dafa357fe4bcc43805633623172",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-mvp-v4-registration",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "The ordinary manual merge records the selected source only. Runtime, report delivery and product issuance require their own verified contracts.",
+  "dependencies": [
+    "Exact PR212 release, authenticated saved v4 receipt, owner selection recorded in PLAN 11213."
+  ]
+}

@@ -18,7 +18,126 @@ SOURCE_SHA = '05882f360cdb4dbbe3a3492716b89af0a5e4b24e79a4e67fea00b394a46e7bcb'
 MANIFEST = 'docs/engineering/recovered-native-frozen-manifests.json'
 MANIFEST_SHA = '78fbc2dc6597d885344321cf668f8df28ffaa76ab5d27bc78a6746ed1e1d6433'
 BASE = '444f4828c87a3a158fc102efae37196540cbbafa'
-BOOT_EDITS = [("    'apps/web/e2e/tenant-settings.spec.ts',\n", "'apps/web/e2e/tenant-settings.spec.ts',\n"), ("    'tasks/APBRA-160-demo-ux.json',\n", "'tasks/APBRA-160-demo-ux.json',\n"), ("    'tests/bootstrap/test_demo_ux_scope.py',\n", "'tests/bootstrap/test_demo_ux_scope.py',\n"), ("    ('apbra-160-historical-business-shell','8388610',2,'b44375446b2ce03e03c22136aa0cd74938253a88ab0c27cb7bbac89fc6ea4304'),\n", "('apbra-160-historical-business-shell','8388610',2,'b44375446b2ce03e03c22136aa0cd74938253a88ab0c27cb7bbac89fc6ea4304'),\n"), ("    ('apbra-160-conversational-ux-history','3932422',8,'c3eaabbceee9fa5f3f1f4cd18bfb4fe0f6a63a6b447731d920cac35bcbc6174a'),\n", "('apbra-160-conversational-ux-history','3932422',8,'c3eaabbceee9fa5f3f1f4cd18bfb4fe0f6a63a6b447731d920cac35bcbc6174a'),\n"), ("    ('apbra-160-future-native-platform','7864321',2,'10502b3d6cf59134982ec231ed0081aaac7a6c8a1cd070bdd3f969d366494444'),\n", "('apbra-160-future-native-platform','7864321',2,'10502b3d6cf59134982ec231ed0081aaac7a6c8a1cd070bdd3f969d366494444'),\n"), ("    ('apbra-160-use-cases-acceptance','3932402',5,'3faf1efa272470e3771f72f65d7a47e9d5026e12d31a689c19378f3ac9e644d5'),\n", "('apbra-160-use-cases-acceptance','3932402',5,'3faf1efa272470e3771f72f65d7a47e9d5026e12d31a689c19378f3ac9e644d5'),\n"), ("    'apps/web/.env.example','apps/web/README.md',\n", "'apps/web/.env.example','apps/web/README.md',\n"), ("    'apps/web/knowledge/accessibility-standards.md',\n", "'apps/web/knowledge/accessibility-standards.md',\n"), ("    'apps/web/knowledge/corporate-branding.md',\n", "'apps/web/knowledge/corporate-branding.md',\n"), ("    'apps/web/knowledge/deployment-standards.md',\n", "'apps/web/knowledge/deployment-standards.md',\n"), ("    'apps/web/knowledge/powerbi-modelling-standards.md',\n", "'apps/web/knowledge/powerbi-modelling-standards.md',\n"), ("    'apps/web/knowledge/report-design-standards.md',\n", "'apps/web/knowledge/report-design-standards.md',\n"), ("    'apps/web/package-lock.json','apps/web/package.json',\n", "'apps/web/package-lock.json','apps/web/package.json',\n"), ("    'apps/web/scripts/foundry-smoke.mjs','apps/web/src/App.test.tsx',\n", "'apps/web/scripts/foundry-smoke.mjs','apps/web/src/App.test.tsx',\n"), ("    'apps/web/src/App.tsx','apps/web/src/EnterpriseApp.tsx',\n", "'apps/web/src/App.tsx','apps/web/src/EnterpriseApp.tsx',\n"), ("    'apps/web/src/archive.ts','apps/web/src/foundry.test.ts',\n", "'apps/web/src/archive.ts','apps/web/src/foundry.test.ts',\n"), ("    'apps/web/src/foundry.ts','apps/web/src/genericFoundry.integration.test.ts',\n", "'apps/web/src/foundry.ts','apps/web/src/genericFoundry.integration.test.ts',\n"), ("    'apps/web/src/genericPowerBI.test.ts','apps/web/src/genericPowerBI.ts',\n", "'apps/web/src/genericPowerBI.test.ts','apps/web/src/genericPowerBI.ts',\n"), ("    'apps/web/src/guardrail.test.ts','apps/web/src/guardrail.ts',\n", "'apps/web/src/guardrail.test.ts','apps/web/src/guardrail.ts',\n"), ("    'apps/web/src/guardrailPolicy.json','apps/web/src/main.tsx',\n", "'apps/web/src/guardrailPolicy.json','apps/web/src/main.tsx',\n"), ("    'apps/web/src/powerbi.test.ts','apps/web/src/powerbi.ts',\n", "'apps/web/src/powerbi.test.ts','apps/web/src/powerbi.ts',\n"), ("    'apps/web/src/rag.test.ts','apps/web/src/rag.ts','apps/web/src/raw.d.ts',\n", "'apps/web/src/rag.test.ts','apps/web/src/rag.ts','apps/web/src/raw.d.ts',\n"), ("    'apps/web/src/requirements.test.ts','apps/web/src/requirements.ts',\n", "'apps/web/src/requirements.test.ts','apps/web/src/requirements.ts',\n"), ("    'apps/web/src/schemaIngestion.test.ts','apps/web/src/schemaIngestion.ts',\n", "'apps/web/src/schemaIngestion.test.ts','apps/web/src/schemaIngestion.ts',\n"), ("    'apps/web/src/style.css','apps/web/src/tenant.ts',\n", "'apps/web/src/style.css','apps/web/src/tenant.ts',\n"), ("    'apps/web/src/validationProfile.json','apps/web/src/workflow.ts',\n", "'apps/web/src/validationProfile.json','apps/web/src/workflow.ts',\n"), ("    'README.md','AGENTS.md','ARCHITECTURE.md','REQUIREMENTS.md',\n", "'README.md','AGENTS.md','ARCHITECTURE.md','REQUIREMENTS.md',\n"), ("    'DATA-MODEL.md','AI-RAG-SPEC.md','POWERBI-GENERATION-SPEC.md',\n", "'DATA-MODEL.md','AI-RAG-SPEC.md','POWERBI-GENERATION-SPEC.md',\n"), ("    'MVP-ACCEPTANCE-CRITERIA.md','docs/source-register.json',\n", "'MVP-ACCEPTANCE-CRITERIA.md','docs/source-register.json',\n"), ("    'agents/catalog.json','tasks/APBRA-85-bootstrap.json',\n", "'agents/catalog.json','tasks/APBRA-85-bootstrap.json',\n"), ("    'contracts/engineering/task-contract.schema.json',\n", "'contracts/engineering/task-contract.schema.json',\n"), ("    'contracts/engineering/agent-catalog.schema.json',\n", "'contracts/engineering/agent-catalog.schema.json',\n"), ("    '.github/CODEOWNERS','.github/pull_request_template.md',\n", "'.github/CODEOWNERS','.github/pull_request_template.md',\n"), ("    '.github/workflows/bootstrap.yml','requirements-bootstrap.txt',\n", "'.github/workflows/bootstrap.yml','requirements-bootstrap.txt',\n"), ("    'docs/engineering/repository-controls.md','docs/engineering/codex-handoff.md',\n", "'docs/engineering/repository-controls.md','docs/engineering/codex-handoff.md',\n"), ("    'docs/decisions/implementation-baseline.md','tests/bootstrap/test_bootstrap.py',\n", "'docs/decisions/implementation-baseline.md','tests/bootstrap/test_bootstrap.py',\n"), ("    'PLANNER','ARCH','DEV-BE','DEV-FE','AI','RAG','PBI',\n", "'PLANNER','ARCH','DEV-BE','DEV-FE','AI','RAG','PBI',\n"), ("    'QA','SEC','REVIEW','DEVOPS','DOCS')}\n", "'QA','SEC','REVIEW','DEVOPS','DOCS')}\n"), ("        not path.startswith('/')and all(p not in('','.','..')for p in path.split('/'))\n", "not path.startswith('/')and all(p not in('','.','..')for p in path.split('/'))\n"), ("        task.get('task_id') in {'APBRA-163', 'APBRA-164'} and\n", "task.get('task_id') in {'APBRA-163', 'APBRA-164'} and\n"), ("        path == 'tests/bootstrap/test_ci_policy.py' and\n", "path == 'tests/bootstrap/test_ci_policy.py' and\n"), ("        path in task['allowed_paths']\n", "path in task['allowed_paths']\n"), ("        any(matches(path, p) for p in task['allowed_paths']) and\n", "any(matches(path, p) for p in task['allowed_paths']) and\n"), ("        any(matches(path, p) for p in card['allowed_paths'])\n", "any(matches(path, p) for p in card['allowed_paths'])\n"), ("    registered['branch'],registered['base_commit'])!=('APBRA-160','APBRA-DEVOPS','0.1',branch,base):\n", "registered['branch'],registered['base_commit'])!=('APBRA-160','APBRA-DEVOPS','0.1',branch,base):\n"), ("     rows[0].get('status'))!=(content_id,version,'ACCEPTED')or digest(rows[0])!=expected):\n", "rows[0].get('status'))!=(content_id,version,'ACCEPTED')or digest(rows[0])!=expected):\n"), ("                [row.get('id') for row in appended_rows] !=\n", "[row.get('id') for row in appended_rows] !=\n"), ("            active_branch == 'agent/APBRA-DEVOPS/APBRA-163-durable-conversation-evidence-acceptance' and\n", "active_branch == 'agent/APBRA-DEVOPS/APBRA-163-durable-conversation-evidence-acceptance' and\n"), ("                        'mvp1-invited-private-case-foundation',\n", "'mvp1-invited-private-case-foundation',\n"), ("                        'mvp1-invited-private-case-foundation-scope-amendment']:\n", "'mvp1-invited-private-case-foundation-scope-amendment']:\n"), ("                        'mvp1-durable-conversation-evidence-acceptance',\n", "'mvp1-durable-conversation-evidence-acceptance',\n"), ("                        'mvp1-durable-conversation-evidence-acceptance-ci-amendment',\n", "'mvp1-durable-conversation-evidence-acceptance-ci-amendment',\n"), ("                        'mvp1-durable-conversation-evidence-acceptance-historical-capacity-fixture']:\n", "'mvp1-durable-conversation-evidence-acceptance-historical-capacity-fixture']:\n"), ("                        model_led_flexible_delivery_task['agent_card_version']) != ('APBRA-174', 'APBRA-DEVOPS', '0.1'):\n", "model_led_flexible_delivery_task['agent_card_version']) != ('APBRA-174', 'APBRA-DEVOPS', '0.1'):\n"), ("                        model_led_flexible_delivery_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n", "model_led_flexible_delivery_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"), ("                                       if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_SOURCE_ID), None)\n", "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_SOURCE_ID), None)\n"), ("                                         if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_AMENDMENT_SOURCE_ID), None)\n", "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_AMENDMENT_SOURCE_ID), None)\n"), ("                                        if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_CI_CAPACITY_SOURCE_ID), None)\n", "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_CI_CAPACITY_SOURCE_ID), None)\n"), ("                        deployment_portability_entitlement_docs_task['agent_card_version']) != ('APBRA-175', 'APBRA-DEVOPS', '0.1'):\n", "deployment_portability_entitlement_docs_task['agent_card_version']) != ('APBRA-175', 'APBRA-DEVOPS', '0.1'):\n"), ("                        deployment_portability_entitlement_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n", "deployment_portability_entitlement_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"), ("                    (DEPLOYMENT_PORTABILITY_SOURCE_ID, '9568258', DEPLOYMENT_PORTABILITY_SOURCE_SHA256),\n", "(DEPLOYMENT_PORTABILITY_SOURCE_ID, '9568258', DEPLOYMENT_PORTABILITY_SOURCE_SHA256),\n"), ("                    (ENTITLEMENT_ARCHITECTURE_SOURCE_ID, '9535525', ENTITLEMENT_ARCHITECTURE_SOURCE_SHA256),\n", "(ENTITLEMENT_ARCHITECTURE_SOURCE_ID, '9535525', ENTITLEMENT_ARCHITECTURE_SOURCE_SHA256),\n"), ("                                package_source.get('version') != 1 or package_source.get('status') != 'ACCEPTED'):\n", "package_source.get('version') != 1 or package_source.get('status') != 'ACCEPTED'):\n"), ("                        owner_onboarding_identity_docs_task['agent_card_version']) != ('APBRA-176', 'APBRA-DOCS', '0.1'):\n", "owner_onboarding_identity_docs_task['agent_card_version']) != ('APBRA-176', 'APBRA-DOCS', '0.1'):\n"), ("                        owner_onboarding_identity_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n", "owner_onboarding_identity_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"), ("                    (OWNER_ONBOARDING_IDENTITY_SOURCE_ID, '4030847', 4, OWNER_ONBOARDING_IDENTITY_SOURCE_SHA256),\n", "(OWNER_ONBOARDING_IDENTITY_SOURCE_ID, '4030847', 4, OWNER_ONBOARDING_IDENTITY_SOURCE_SHA256),\n"), ("                    (OWNER_ONBOARDING_REQUIREMENTS_SOURCE_ID, '3932362', 7, OWNER_ONBOARDING_REQUIREMENTS_SOURCE_SHA256),\n", "(OWNER_ONBOARDING_REQUIREMENTS_SOURCE_ID, '3932362', 7, OWNER_ONBOARDING_REQUIREMENTS_SOURCE_SHA256),\n"), ("                        candidate_source_safety_task['agent_card_version']) != ('APBRA-108', 'APBRA-DEVOPS', '0.1'):\n", "candidate_source_safety_task['agent_card_version']) != ('APBRA-108', 'APBRA-DEVOPS', '0.1'):\n"), ("                        len(candidate_source_safety_task['allowed_paths']) != len(CANDIDATE_SOURCE_SAFETY_PATHS)):\n", "len(candidate_source_safety_task['allowed_paths']) != len(CANDIDATE_SOURCE_SAFETY_PATHS)):\n"), ("                        candidate_source_safety_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n", "candidate_source_safety_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"), ("            root, catalog, sources, filename='APBRA-160-provider-retrieval.json', label='provider retrieval',\n", "root, catalog, sources, filename='APBRA-160-provider-retrieval.json', label='provider retrieval',\n"), ("            branch=PROVIDER_RETRIEVAL_BRANCH, base='e3f782535e41bef1034222227ef706e1cf0bfac1', paths=PROVIDER_RETRIEVAL_PATHS,\n", "branch=PROVIDER_RETRIEVAL_BRANCH, base='e3f782535e41bef1034222227ef706e1cf0bfac1', paths=PROVIDER_RETRIEVAL_PATHS,\n"), ("            count_label='29')\n", "count_label='29')\n"), ("            root, catalog, sources, filename='APBRA-160-foundry-host.json', label='Foundry host',\n", "root, catalog, sources, filename='APBRA-160-foundry-host.json', label='Foundry host',\n"), ("            branch=FOUNDRY_HOST_BRANCH, base='78346bb7d253e7f649858f4a251a04d8663670b7', paths=FOUNDRY_HOST_PATHS,\n", "branch=FOUNDRY_HOST_BRANCH, base='78346bb7d253e7f649858f4a251a04d8663670b7', paths=FOUNDRY_HOST_PATHS,\n"), ("            count_label='six')\n", "count_label='six')\n"), ("            root, catalog, sources, filename='APBRA-160-foundry-qualification.json', label='Foundry qualification',\n", "root, catalog, sources, filename='APBRA-160-foundry-qualification.json', label='Foundry qualification',\n"), ("            branch=FOUNDRY_QUALIFICATION_BRANCH, base='3f27674158d0924545ccf9f9f70e549c0292377b', paths=FOUNDRY_QUALIFICATION_PATHS,\n", "branch=FOUNDRY_QUALIFICATION_BRANCH, base='3f27674158d0924545ccf9f9f70e549c0292377b', paths=FOUNDRY_QUALIFICATION_PATHS,\n"), ("            count_label='three')\n", "count_label='three')\n"), ("                    foundry_schema_task, sort_keys=True, separators=(',', ':'),\n", "foundry_schema_task, sort_keys=True, separators=(',', ':'),\n"), ("                    foundry_schema_task['task_id'],\n", "foundry_schema_task['task_id'],\n"), ("                    foundry_schema_task['assigned_agent'],\n", "foundry_schema_task['assigned_agent'],\n"), ("                    foundry_schema_task['agent_card_version'],\n", "foundry_schema_task['agent_card_version'],\n"), ("                ) != ('APBRA-160', 'APBRA-DEVOPS', '0.1'):\n", ") != ('APBRA-160', 'APBRA-DEVOPS', '0.1'):\n"), ("                    set(foundry_schema_task['allowed_paths']) != FOUNDRY_SCHEMA_PATHS\n", "set(foundry_schema_task['allowed_paths']) != FOUNDRY_SCHEMA_PATHS\n"), ("                    or len(foundry_schema_task['allowed_paths']) != len(FOUNDRY_SCHEMA_PATHS)\n", "or len(foundry_schema_task['allowed_paths']) != len(FOUNDRY_SCHEMA_PATHS)\n"), ("                    foundry_schema_task['task_mode'],\n", "foundry_schema_task['task_mode'],\n"), ("                    foundry_schema_task['readiness'],\n", "foundry_schema_task['readiness'],\n"), ("                    foundry_schema_task['owner_acceptance'],\n", "foundry_schema_task['owner_acceptance'],\n"), ("                        foundry_schema_task[section], sort_keys=True, separators=(',', ':'),\n", "foundry_schema_task[section], sort_keys=True, separators=(',', ':'),\n"), ("                    demo_ux_task, sort_keys=True, separators=(',', ':'),\n", "demo_ux_task, sort_keys=True, separators=(',', ':'),\n"), ("                    demo_ux_task['task_id'], demo_ux_task['assigned_agent'],\n", "demo_ux_task['task_id'], demo_ux_task['assigned_agent'],\n"), ("                    demo_ux_task['agent_card_version'], demo_ux_task['branch'],\n", "demo_ux_task['agent_card_version'], demo_ux_task['branch'],\n"), ("                    demo_ux_task['base_commit'],\n", "demo_ux_task['base_commit'],\n"), ("                    'APBRA-160', 'APBRA-DEVOPS', '0.1', DEMO_UX_BRANCH,\n", "'APBRA-160', 'APBRA-DEVOPS', '0.1', DEMO_UX_BRANCH,\n"), ("                    '6ad7ee7e2d6a16fb71cc8f05ebf35f3affaf49a7',\n", "'6ad7ee7e2d6a16fb71cc8f05ebf35f3affaf49a7',\n"), ("                    set(demo_ux_task['allowed_paths']) != DEMO_UX_PATHS\n", "set(demo_ux_task['allowed_paths']) != DEMO_UX_PATHS\n"), ("                    or len(demo_ux_task['allowed_paths']) != len(DEMO_UX_PATHS)\n", "or len(demo_ux_task['allowed_paths']) != len(DEMO_UX_PATHS)\n"), ("                    or any('*' in path for path in demo_ux_task['allowed_paths'])\n", "or any('*' in path for path in demo_ux_task['allowed_paths'])\n"), ("                    demo_ux_task['task_mode'], demo_ux_task['readiness'],\n", "demo_ux_task['task_mode'], demo_ux_task['readiness'],\n"), ("                    demo_ux_task['owner_acceptance'],\n", "demo_ux_task['owner_acceptance'],\n"), ("                        demo_ux_task[section], sort_keys=True, separators=(',', ':'),\n", "demo_ux_task[section], sort_keys=True, separators=(',', ':'),\n"), ("                            row.get('content_id'), row.get('version'), row.get('status')\n", "row.get('content_id'), row.get('version'), row.get('status')\n"), ("                    private_content_storage_task, sort_keys=True, separators=(',', ':')\n", "private_content_storage_task, sort_keys=True, separators=(',', ':')\n"), ("                    private_content_storage_task['task_id'],\n", "private_content_storage_task['task_id'],\n"), ("                    private_content_storage_task['assigned_agent'],\n", "private_content_storage_task['assigned_agent'],\n"), ("                    private_content_storage_task['agent_card_version'],\n", "private_content_storage_task['agent_card_version'],\n"), ("                    set(private_content_storage_task['allowed_paths']) != PRIVATE_CONTENT_STORAGE_PATHS\n", "set(private_content_storage_task['allowed_paths']) != PRIVATE_CONTENT_STORAGE_PATHS\n"), ("nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\n", "nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\npn=runpy.run_path(Path(__file__).parent/'check_recovered_native_registration.py') if (Path(__file__).parent/'check_recovered_native_registration.py').is_file() else None\n"), ("        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n", "        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n        pa,na,pg,pe=pn['bind'](root,catalog,sources,schema_errors,task_errors) if pn else (None,None,None,[]);errors+=pe\n"), ("        registered_tasks = {registered['task_id']: registered for registered, _ in\n", "        if pn:bound_authorities+=((pa,pn['scope'](root,'Q')),(na,pn['scope'](root,'N')),(pg,pn['scope'](root,'G')))\n        registered_tasks = {registered['task_id']: registered for registered, _ in\n"), ('        if changed_paths is not None and changed_paths:\n', "        if pn and active_task_id=='APBRA-183':registered_tasks['APBRA-183']=pg if active_branch==pn['R'] else na if active_branch==pn['branch'](root,'N') else None\n        if pn and active_task_id=='APBRA-160' and active_branch==pn['branch'](root,'Q'):registered_tasks['APBRA-160']=pa\n        if changed_paths is not None and changed_paths:\n"), ("            errors+=nv['errors'](nvt,active_branch,changed_paths)\n", "            errors+=nv['errors'](nvt,active_branch,changed_paths)\n            if pn:errors+=pn['errors'](root,pa,na,pg,active_branch,changed_paths)\n"), ('        errors += workflow_errors(workflow_text)\n', "        errors += workflow_errors(pn['workflow_projection'](root,workflow_text) if pn else workflow_text)\n")]
+# Derive the old bootstrap edit pairs from their indentation and retained lines.
+BOOT_EDITS = [(indent * ' ' + line, line) for indent, line in (
+    (4, "'apps/web/e2e/tenant-settings.spec.ts',\n"),
+    (4, "'tasks/APBRA-160-demo-ux.json',\n"),
+    (4, "'tests/bootstrap/test_demo_ux_scope.py',\n"),
+    (4, "('apbra-160-historical-business-shell','8388610',2,'b44375446b2ce03e03c22136aa0cd74938253a88ab0c27cb7bbac89fc6ea4304'),\n"),
+    (4, "('apbra-160-conversational-ux-history','3932422',8,'c3eaabbceee9fa5f3f1f4cd18bfb4fe0f6a63a6b447731d920cac35bcbc6174a'),\n"),
+    (4, "('apbra-160-future-native-platform','7864321',2,'10502b3d6cf59134982ec231ed0081aaac7a6c8a1cd070bdd3f969d366494444'),\n"),
+    (4, "('apbra-160-use-cases-acceptance','3932402',5,'3faf1efa272470e3771f72f65d7a47e9d5026e12d31a689c19378f3ac9e644d5'),\n"),
+    (4, "'apps/web/.env.example','apps/web/README.md',\n"),
+    (4, "'apps/web/knowledge/accessibility-standards.md',\n"),
+    (4, "'apps/web/knowledge/corporate-branding.md',\n"),
+    (4, "'apps/web/knowledge/deployment-standards.md',\n"),
+    (4, "'apps/web/knowledge/powerbi-modelling-standards.md',\n"),
+    (4, "'apps/web/knowledge/report-design-standards.md',\n"),
+    (4, "'apps/web/package-lock.json','apps/web/package.json',\n"),
+    (4, "'apps/web/scripts/foundry-smoke.mjs','apps/web/src/App.test.tsx',\n"),
+    (4, "'apps/web/src/App.tsx','apps/web/src/EnterpriseApp.tsx',\n"),
+    (4, "'apps/web/src/archive.ts','apps/web/src/foundry.test.ts',\n"),
+    (4, "'apps/web/src/foundry.ts','apps/web/src/genericFoundry.integration.test.ts',\n"),
+    (4, "'apps/web/src/genericPowerBI.test.ts','apps/web/src/genericPowerBI.ts',\n"),
+    (4, "'apps/web/src/guardrail.test.ts','apps/web/src/guardrail.ts',\n"),
+    (4, "'apps/web/src/guardrailPolicy.json','apps/web/src/main.tsx',\n"),
+    (4, "'apps/web/src/powerbi.test.ts','apps/web/src/powerbi.ts',\n"),
+    (4, "'apps/web/src/rag.test.ts','apps/web/src/rag.ts','apps/web/src/raw.d.ts',\n"),
+    (4, "'apps/web/src/requirements.test.ts','apps/web/src/requirements.ts',\n"),
+    (4, "'apps/web/src/schemaIngestion.test.ts','apps/web/src/schemaIngestion.ts',\n"),
+    (4, "'apps/web/src/style.css','apps/web/src/tenant.ts',\n"),
+    (4, "'apps/web/src/validationProfile.json','apps/web/src/workflow.ts',\n"),
+    (4, "'README.md','AGENTS.md','ARCHITECTURE.md','REQUIREMENTS.md',\n"),
+    (4, "'DATA-MODEL.md','AI-RAG-SPEC.md','POWERBI-GENERATION-SPEC.md',\n"),
+    (4, "'MVP-ACCEPTANCE-CRITERIA.md','docs/source-register.json',\n"),
+    (4, "'agents/catalog.json','tasks/APBRA-85-bootstrap.json',\n"),
+    (4, "'contracts/engineering/task-contract.schema.json',\n"),
+    (4, "'contracts/engineering/agent-catalog.schema.json',\n"),
+    (4, "'.github/CODEOWNERS','.github/pull_request_template.md',\n"),
+    (4, "'.github/workflows/bootstrap.yml','requirements-bootstrap.txt',\n"),
+    (4, "'docs/engineering/repository-controls.md','docs/engineering/codex-handoff.md',\n"),
+    (4, "'docs/decisions/implementation-baseline.md','tests/bootstrap/test_bootstrap.py',\n"),
+    (4, "'PLANNER','ARCH','DEV-BE','DEV-FE','AI','RAG','PBI',\n"),
+    (4, "'QA','SEC','REVIEW','DEVOPS','DOCS')}\n"),
+    (8, "not path.startswith('/')and all(p not in('','.','..')for p in path.split('/'))\n"),
+    (8, "task.get('task_id') in {'APBRA-163', 'APBRA-164'} and\n"),
+    (8, "path == 'tests/bootstrap/test_ci_policy.py' and\n"),
+    (8, "path in task['allowed_paths']\n"),
+    (8, "any(matches(path, p) for p in task['allowed_paths']) and\n"),
+    (8, "any(matches(path, p) for p in card['allowed_paths'])\n"),
+    (4, "registered['branch'],registered['base_commit'])!=('APBRA-160','APBRA-DEVOPS','0.1',branch,base):\n"),
+    (5, "rows[0].get('status'))!=(content_id,version,'ACCEPTED')or digest(rows[0])!=expected):\n"),
+    (16, "[row.get('id') for row in appended_rows] !=\n"),
+    (12, "active_branch == 'agent/APBRA-DEVOPS/APBRA-163-durable-conversation-evidence-acceptance' and\n"),
+    (24, "'mvp1-invited-private-case-foundation',\n"),
+    (24, "'mvp1-invited-private-case-foundation-scope-amendment']:\n"),
+    (24, "'mvp1-durable-conversation-evidence-acceptance',\n"),
+    (24, "'mvp1-durable-conversation-evidence-acceptance-ci-amendment',\n"),
+    (24, "'mvp1-durable-conversation-evidence-acceptance-historical-capacity-fixture']:\n"),
+    (24, "model_led_flexible_delivery_task['agent_card_version']) != ('APBRA-174', 'APBRA-DEVOPS', '0.1'):\n"),
+    (24, "model_led_flexible_delivery_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+    (39, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_SOURCE_ID), None)\n"),
+    (41, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_AMENDMENT_SOURCE_ID), None)\n"),
+    (40, "if source['id'] == MODEL_LED_FLEXIBLE_DELIVERY_CI_CAPACITY_SOURCE_ID), None)\n"),
+    (24, "deployment_portability_entitlement_docs_task['agent_card_version']) != ('APBRA-175', 'APBRA-DEVOPS', '0.1'):\n"),
+    (24, "deployment_portability_entitlement_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+    (20, "(DEPLOYMENT_PORTABILITY_SOURCE_ID, '9568258', DEPLOYMENT_PORTABILITY_SOURCE_SHA256),\n"),
+    (20, "(ENTITLEMENT_ARCHITECTURE_SOURCE_ID, '9535525', ENTITLEMENT_ARCHITECTURE_SOURCE_SHA256),\n"),
+    (32, "package_source.get('version') != 1 or package_source.get('status') != 'ACCEPTED'):\n"),
+    (24, "owner_onboarding_identity_docs_task['agent_card_version']) != ('APBRA-176', 'APBRA-DOCS', '0.1'):\n"),
+    (24, "owner_onboarding_identity_docs_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+    (20, "(OWNER_ONBOARDING_IDENTITY_SOURCE_ID, '4030847', 4, OWNER_ONBOARDING_IDENTITY_SOURCE_SHA256),\n"),
+    (20, "(OWNER_ONBOARDING_REQUIREMENTS_SOURCE_ID, '3932362', 7, OWNER_ONBOARDING_REQUIREMENTS_SOURCE_SHA256),\n"),
+    (24, "candidate_source_safety_task['agent_card_version']) != ('APBRA-108', 'APBRA-DEVOPS', '0.1'):\n"),
+    (24, "len(candidate_source_safety_task['allowed_paths']) != len(CANDIDATE_SOURCE_SAFETY_PATHS)):\n"),
+    (24, "candidate_source_safety_task['owner_acceptance']) != ('IMPLEMENTATION', 'READY_FOR_IMPLEMENTATION', 'RECORDED'):\n"),
+    (12, "root, catalog, sources, filename='APBRA-160-provider-retrieval.json', label='provider retrieval',\n"),
+    (12, "branch=PROVIDER_RETRIEVAL_BRANCH, base='e3f782535e41bef1034222227ef706e1cf0bfac1', paths=PROVIDER_RETRIEVAL_PATHS,\n"),
+    (12, "count_label='29')\n"),
+    (12, "root, catalog, sources, filename='APBRA-160-foundry-host.json', label='Foundry host',\n"),
+    (12, "branch=FOUNDRY_HOST_BRANCH, base='78346bb7d253e7f649858f4a251a04d8663670b7', paths=FOUNDRY_HOST_PATHS,\n"),
+    (12, "count_label='six')\n"),
+    (12, "root, catalog, sources, filename='APBRA-160-foundry-qualification.json', label='Foundry qualification',\n"),
+    (12, "branch=FOUNDRY_QUALIFICATION_BRANCH, base='3f27674158d0924545ccf9f9f70e549c0292377b', paths=FOUNDRY_QUALIFICATION_PATHS,\n"),
+    (12, "count_label='three')\n"),
+    (20, "foundry_schema_task, sort_keys=True, separators=(',', ':'),\n"),
+    (20, "foundry_schema_task['task_id'],\n"),
+    (20, "foundry_schema_task['assigned_agent'],\n"),
+    (20, "foundry_schema_task['agent_card_version'],\n"),
+    (16, ") != ('APBRA-160', 'APBRA-DEVOPS', '0.1'):\n"),
+    (20, "set(foundry_schema_task['allowed_paths']) != FOUNDRY_SCHEMA_PATHS\n"),
+    (20, "or len(foundry_schema_task['allowed_paths']) != len(FOUNDRY_SCHEMA_PATHS)\n"),
+    (20, "foundry_schema_task['task_mode'],\n"),
+    (20, "foundry_schema_task['readiness'],\n"),
+    (20, "foundry_schema_task['owner_acceptance'],\n"),
+    (24, "foundry_schema_task[section], sort_keys=True, separators=(',', ':'),\n"),
+    (20, "demo_ux_task, sort_keys=True, separators=(',', ':'),\n"),
+    (20, "demo_ux_task['task_id'], demo_ux_task['assigned_agent'],\n"),
+    (20, "demo_ux_task['agent_card_version'], demo_ux_task['branch'],\n"),
+    (20, "demo_ux_task['base_commit'],\n"),
+    (20, "'APBRA-160', 'APBRA-DEVOPS', '0.1', DEMO_UX_BRANCH,\n"),
+    (20, "'6ad7ee7e2d6a16fb71cc8f05ebf35f3affaf49a7',\n"),
+    (20, "set(demo_ux_task['allowed_paths']) != DEMO_UX_PATHS\n"),
+    (20, "or len(demo_ux_task['allowed_paths']) != len(DEMO_UX_PATHS)\n"),
+    (20, "or any('*' in path for path in demo_ux_task['allowed_paths'])\n"),
+    (20, "demo_ux_task['task_mode'], demo_ux_task['readiness'],\n"),
+    (20, "demo_ux_task['owner_acceptance'],\n"),
+    (24, "demo_ux_task[section], sort_keys=True, separators=(',', ':'),\n"),
+    (28, "row.get('content_id'), row.get('version'), row.get('status')\n"),
+    (20, "private_content_storage_task, sort_keys=True, separators=(',', ':')\n"),
+    (20, "private_content_storage_task['task_id'],\n"),
+    (20, "private_content_storage_task['assigned_agent'],\n"),
+    (20, "private_content_storage_task['agent_card_version'],\n"),
+    (20, "set(private_content_storage_task['allowed_paths']) != PRIVATE_CONTENT_STORAGE_PATHS\n"),
+)] + [
+    ("nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\n", "nv=runpy.run_path(Path(__file__).parent/'check_nv.py')\npn=runpy.run_path(Path(__file__).parent/'check_recovered_native_registration.py') if (Path(__file__).parent/'check_recovered_native_registration.py').is_file() else None\n"),
+    ("        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n", "        nvt,ne=nv['bind'](root,catalog,sources,bound_provider_registration);errors+=ne\n        pa,na,pg,pe=pn['bind'](root,catalog,sources,schema_errors,task_errors) if pn else (None,None,None,[]);errors+=pe\n"),
+    ("        registered_tasks = {registered['task_id']: registered for registered, _ in\n", "        if pn:bound_authorities+=((pa,pn['scope'](root,'Q')),(na,pn['scope'](root,'N')),(pg,pn['scope'](root,'G')))\n        registered_tasks = {registered['task_id']: registered for registered, _ in\n"),
+    ('        if changed_paths is not None and changed_paths:\n', "        if pn and active_task_id=='APBRA-183':registered_tasks['APBRA-183']=pg if active_branch==pn['R'] else na if active_branch==pn['branch'](root,'N') else None\n        if pn and active_task_id=='APBRA-160' and active_branch==pn['branch'](root,'Q'):registered_tasks['APBRA-160']=pa\n        if changed_paths is not None and changed_paths:\n"),
+    ("            errors+=nv['errors'](nvt,active_branch,changed_paths)\n", "            errors+=nv['errors'](nvt,active_branch,changed_paths)\n            if pn:errors+=pn['errors'](root,pa,na,pg,active_branch,changed_paths)\n"),
+    ('        errors += workflow_errors(workflow_text)\n', "        errors += workflow_errors(pn['workflow_projection'](root,workflow_text) if pn else workflow_text)\n"),
+]
+# End retained bootstrap edit pairs.
 # Derive the historical public-v2 inverse from the original bootstrap table.
 def _historical_native_inverse():
     return (
@@ -4143,3 +4262,154 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         return authorities, faults
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return (), ["APBRA-160 native download compatibility denied: " + str(error)]
+
+# APBRA-160 fixed MVP v4 registration.
+MVP_V4_MARKER = b"\n# APBRA-160 fixed MVP v4 registration.\n"
+MVP_V4_HASH = "aa24b137fa883111856aaa56cc9eec06b3d9302b2bcc21f07549a21d30debc0f"
+MVP_V4_BASE = "3eb2cbbc008b8dafa357fe4bcc43805633623172"
+MVP_V4_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-foundry-mvp-v4-registration"
+MVP_V4_TASK = "tasks/APBRA-160-foundry-mvp-v4-20261204.json"
+MVP_V4_PINS = {
+    MVP_V4_TASK: "d63406e8f2900e31c69548e33fca99f8445139d97f90d48687f5a66c375e4257",
+    "tests/bootstrap/test_foundry_mvp_v4_registration_scope.py":
+        "c5b935cd33eaf81701387e95e73aa03dfe586d1fa5f52eee94f4e3fc3ffbb692",
+}
+MVP_V4_PATHS = frozenset(MVP_V4_PINS) | {INVITATION_READBACK_WRAPPER}
+_mvp_v4_download_prefix = download_prior_bytes
+_mvp_v4_readers = _download_physical_readers
+_mvp_v4_stage = stage_authorities
+_mvp_v4_issued = issued_v7_branch
+
+
+def mvp_v4_prefix(data):
+    prefix, marker, _ = data.partition(MVP_V4_MARKER)
+    if marker:
+        declaration = f'MVP_V4_HASH = "{MVP_V4_HASH}"'.encode()
+        normalized = declaration.replace(MVP_V4_HASH.encode(), b"0" * 64)
+        begin = b"# Derive the old bootstrap edit pairs from their indentation and retained lines.\n"
+        end = b"# End retained bootstrap edit pairs.\n"
+        if (data.count(marker) != 1 or data.count(declaration) != 1
+                or prefix.count(begin) != 1 or prefix.count(end) != 1
+                or hashlib.sha256(data.replace(declaration, normalized, 1)).hexdigest() != MVP_V4_HASH):
+            raise ValueError("MVP v4 checker differs")
+        before, _, table = prefix.partition(begin)
+        _, _, after = table.partition(end)
+        prefix = before + ("BOOT_EDITS = " + repr(BOOT_EDITS) + "\n").encode() + after
+    return prefix
+
+
+def download_prior_bytes(data):
+    return _mvp_v4_download_prefix(mvp_v4_prefix(data))
+
+
+def mvp_v4_packet(root):
+    for path in MVP_V4_PATHS:
+        source = root / path
+        if (not safe(root, path) or source.stat().st_mode & 0o111
+                or (path in MVP_V4_PINS and hashlib.sha256(source.read_bytes()).hexdigest() != MVP_V4_PINS[path])):
+            raise ValueError("MVP v4 packet differs: " + path)
+    wrapper = (root / INVITATION_READBACK_WRAPPER).read_bytes()
+    prefix = mvp_v4_prefix(wrapper)
+    if prefix == wrapper:
+        raise ValueError("MVP v4 checker packet is missing")
+    return prefix
+
+
+def mvp_v4_state(root):
+    if (not os.path.lexists(root / ".git")
+            or not any(os.path.lexists(root / path) for path in MVP_V4_PINS)):
+        return None
+    reader, meta = _mvp_v4_readers(root)
+    reader["require_checkout"](root, meta)
+    git, ref = meta["git"], meta["ref"]
+    main, head = ref(root, meta["MAIN"]), ref(root, "HEAD")
+    raw = lambda checkout, path: (checkout / path).read_bytes()
+    if (not meta["owner_merge"](root, MVP_V4_BASE, DOWNLOAD_PRODUCT, DOWNLOAD_PATHS)
+            or not meta["ancestor"](root, MVP_V4_BASE, main)
+            or not meta["ancestor"](root, main, head)
+            or git(root, "status", "--porcelain", "--untracked-files=all", "-z")):
+        raise ValueError("MVP v4 requires a clean protected-base checkout")
+    prefix = mvp_v4_packet(root)
+    if not meta["matches_commit"](root, MVP_V4_PATHS, head, raw):
+        raise ValueError("MVP v4 packet does not match the checked Git entries")
+    wrapper = INVITATION_READBACK_WRAPPER
+    prior = git(root, "show", MVP_V4_BASE + ":" + wrapper)
+    if prefix != prior:
+        raise ValueError("MVP v4 predecessor differs")
+    if main == MVP_V4_BASE:
+        if docs_checkout_candidate(root, reader, meta, raw, main, MVP_V4_BRANCH, MVP_V4_PATHS):
+            return prior, frozenset({head}), True
+    else:
+        release = reader["first_touch"](root, meta, MVP_V4_BASE, main, MVP_V4_PATHS)
+        if (release and reader["parents"](root, git, release)[0] == MVP_V4_BASE
+                and meta["owner_merge"](root, release, MVP_V4_BRANCH, MVP_V4_PATHS)
+                and meta["matches_commit"](root, MVP_V4_PATHS, release, raw)
+                and all(not meta["changed"](root, reader["parents"](root, git, c)[0], c) & MVP_V4_PATHS
+                        for c in git(root, "rev-list", "--first-parent", release + ".." + main).decode().split())):
+            child = reader["parents"](root, git, release)[1]
+            descendants = git(root, "rev-list", "--ancestry-path", release + ".." + head).decode().split()
+            return prior, frozenset({release, child, *descendants}), False
+    raise ValueError("MVP v4 requires its exact registration or ordinary release")
+
+
+def _download_physical_readers(root):
+    reader, meta = _mvp_v4_readers(root)
+    state = historical_fixture_proof(root, "mvp-v4-source", lambda: mvp_v4_state(root))
+    if state is None:
+        return reader, meta
+    prior, covered, _ = state
+    wrapper = INVITATION_READBACK_WRAPPER
+    physical = (root / wrapper).read_bytes()
+
+    def revision(origin, commit):
+        return meta["ref"](origin, commit) if origin == root else None
+
+    def changed(origin, lower, upper):
+        delta = meta["changed"](origin, lower, upper)
+        left, right = revision(origin, lower) in covered, revision(origin, upper) in covered
+        if left or right:
+            delta.discard(wrapper)
+            delta |= meta["changed"](origin, MVP_V4_BASE if left else lower,
+                                     MVP_V4_BASE if right else upper) & {wrapper}
+        return delta
+
+    def matches(origin, paths, commit, raw):
+        if wrapper not in paths or origin != root:
+            return meta["matches_commit"](origin, paths, commit, raw)
+        target = MVP_V4_BASE if revision(origin, commit) in covered else commit
+        value = raw(root, wrapper)
+        return (meta["matches_commit"](root, {wrapper}, target,
+                                       lambda _, path: prior if value == physical else value)
+                and meta["matches_commit"](root, paths - {wrapper}, commit, raw))
+
+    return reader, dict(meta, changed=changed, matches_commit=matches)
+
+
+def issued_v7_branch(branch):
+    return branch == MVP_V4_BRANCH or _mvp_v4_issued(branch)
+
+
+@historical_fixture_invocation
+def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    selected = branch == MVP_V4_BRANCH
+    try:
+        proof = historical_fixture_proof(root, "mvp-v4-source", lambda: mvp_v4_state(root))
+        if selected and (not proof or not proof[2] or identity != REPORT_DOCS_ISSUE or paths != MVP_V4_PATHS):
+            raise ValueError("MVP v4 requires the exact registration scope")
+        authorities, faults = _mvp_v4_stage(root, catalog, schema_errors, task_errors, identity,
+                                            None if selected else branch, None if selected else paths)
+        # A Git-less bootstrap snapshot can inventory the pinned packet only.
+        # The earlier selected-branch check still demands physical Git proof.
+        snapshot = not os.path.lexists(root / ".git") and any(
+            os.path.lexists(root / path) for path in MVP_V4_PINS)
+        if snapshot:
+            mvp_v4_packet(root)
+        if proof or snapshot:
+            task, schema, source = (json.loads((root / path).read_bytes()) for path in (
+                MVP_V4_TASK, "contracts/engineering/task-contract.schema.json", V10_SOURCE))
+            if schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task):
+                raise ValueError("Invalid MVP v4 registration task")
+            authorities += ((task, MVP_V4_PATHS),)
+        return authorities, faults
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        return (), ["APBRA-160 MVP v4 registration denied: " + str(error)]
