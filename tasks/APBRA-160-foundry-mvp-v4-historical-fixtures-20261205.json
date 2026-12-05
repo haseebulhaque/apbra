@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261205-V4-HISTORICAL-FIXTURES",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Preserve immutable historical fixture assertions when validating the exact authorised Foundry v4 runtime successor.",
+  "requirements": [
+    "Use the known immutable handoff test input for the exact historical fixture export while granting no Git-less runtime authority.",
+    "Prove the checked physical correction and v4 product transition before supplying the historical current-source witness. Preserve the exact nine-file product scope.",
+    "Preserve previous task and source pins, checker preimages, original assertions, full sharded CI, scanner and 45-minute job limits."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Haseeb approved the separate three-file correction. Jira PLAN 11224 records actual protected PR216 and the two reproduced failure classes.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "scripts/check_recovered_native_registration.py",
+    "tasks/APBRA-160-foundry-mvp-v4-historical-fixtures-20261205.json",
+    "tests/bootstrap/test_foundry_mvp_v4_historical_fixtures_scope.py"
+  ],
+  "restricted_paths": [
+    "apps/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Only the ordinary exact correction based on actual PR216 opens the requalified product predecessor. Git-less exports and wrong or partial physical contexts gain no product authority.",
+    "Complete the unchanged historical tests against the corrected checkout and exact retained nine-file candidate. Preserve all original byte and scope negatives."
+  ],
+  "verification_required": [
+    "Run CI policy, canonical, full bootstrap, pinned Linux scan, separate independent security and release review, and required hosted CI.",
+    "Rehearse direct, hosted-shaped and ordinary merge checkouts. Check exact fixture output, predecessor hashes and refusal for drift, scope and unsafe modes."
+  ],
+  "out_of_scope": [
+    "Application or workflow changes, runtime or live activation, Azure work, preview and owner data changes, and automatic merge."
+  ],
+  "escalate_when": [
+    "Any additional file or change to accepted historical checks, runtime scope, workflow limits or authority is necessary."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "78e6cee25c206e198893c9253cab35b646de1be0",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-mvp-v4-historical-fixtures",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Ordinary manual merge rebases only the exact original nine-path issued runtime successor. Its own independent reviews, CI, manual merge and live admission remain separate.",
+  "dependencies": [
+    "Actual ordinary PR216 and the retained exact nine-file patch. APBRA-160 PLAN 11224 and failure evidence 11223."
+  ]
+}
