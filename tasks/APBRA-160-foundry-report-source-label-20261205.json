@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261205-FOUNDRY-REPORT-SOURCE-LABEL",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Use truthful version-neutral provenance for verified Microsoft Foundry report downloads.",
+  "requirements": [
+    "Use neutral Foundry wording for verified live report provenance and preserve the distinct offline fixture wording.",
+    "Keep the existing protected report selection, original digest and bytes, access rules, case and receipt checks, and the Desktop verification and business acceptance wording.",
+    "Preserve all original source pins and predecessor checks. Issue only the exact three reviewed product changes from the ordinary registration merge."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Haseeb selected the four-file registration amendment and the same three product paths. Jira PLAN 11231 records actual protected PR218, prior PLAN 11229 and the checker capacity finding.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "apps/web/e2e/native-outputs.spec.ts",
+    "apps/web/src/BusinessReportJourney.test.tsx",
+    "apps/web/src/BusinessReportJourney.tsx"
+  ],
+  "restricted_paths": [
+    "apps/api/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Only the exact ordinary registration enables the separate exact product successor. Mixed paths, altered bytes, Git-less, wrong checkout and unsafe modes cannot grant authority.",
+    "The signed-in download shows truthful provider provenance and preserves the original bytes. Historical v7 and v10 routes, v4 signed case, fixture truth and delivery checks remain unchanged."
+  ],
+  "verification_required": [
+    "Run canonical, CI policy, full bootstrap, pinned Linux secret scanning, and separate security and release reviews with required hosted CI.",
+    "Verify direct, hosted-shaped and ordinary merge checkouts, exact pinned predecessor and product worktree, and negative modes, bytes and path scope. Run web and original-download browser coverage for the product."
+  ],
+  "out_of_scope": [
+    "Provider, web download behavior, API, deployment, Azure, data, preview changes, diagnostic settings, and live activation."
+  ],
+  "escalate_when": [
+    "Additional scope, historical assertion changes, new authority, or an unverified candidate would be required."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "c580e9c99950115c4932de4e27b1c171dc90f3f1",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-report-source-label",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "The exact ordinary registration authorizes only the three pinned product files from its ordinary merge. The product requires fresh evidence and an owner manual merge.",
+  "dependencies": [
+    "Actual ordinary PR218. Jira APBRA-160 PLAN 11229."
+  ]
+}

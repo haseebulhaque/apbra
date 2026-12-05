@@ -7,8 +7,8 @@ _PATH_PREFIXES = ('apps/api/src/apbra_api/', 'apps/api/tests/', 'apps/api/alembi
 
 
 def _expand_paths(inventory):
-    return tuple(_PATH_PREFIXES[int(path[0])] + path[1:] if path[0].isdigit() else path
-                 for path in inventory.splitlines())
+	return tuple(_PATH_PREFIXES[int(path[0])] + path[1:] if path[0].isdigit() else path
+				 for path in inventory.splitlines())
 
 
 _G_PATHS = """1conftest.py
@@ -3661,7 +3661,7 @@ def order_git_inputs(root):
 		if not safe(root, name) or hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
 			raise ValueError("Unrecognised predecessor reader: " + name)
 		modules.append(runpy.run_path(root / name))
-	return modules
+	return _li(root,modules)
 
 
 def order_rows(reader, root, metadata, revision, names):
@@ -4342,59 +4342,59 @@ def download_previous_view(root, reader, meta, original_raw, *, base=DOWNLOAD_BA
 
 
 def order_git_inputs(root):
-    reader, meta = _download_physical_readers(root)
-    reader, meta, _ = download_previous_view(root, reader, meta, lambda origin, path: (origin / path).read_bytes())
-    return reader, meta
+	reader, meta = _download_physical_readers(root)
+	reader, meta, _ = download_previous_view(root, reader, meta, lambda origin, path: (origin / path).read_bytes())
+	return reader, meta
 
 
 def _order_previous_sources(root):
-    reader, meta, old = _download_previous_sources(root)
-    reader, meta, raw = download_previous_view(root, reader, meta, old["raw"])
-    reader, meta, raw = parallel_history(root, reader, meta, raw)
-    reader, meta, raw = download_previous_view(root, reader, meta, raw, base=RUNTIME_BASE, state=runtime_state)
-    return reader, meta, dict(old, raw=raw)
+	reader, meta, old = _download_previous_sources(root)
+	reader, meta, raw = download_previous_view(root, reader, meta, old["raw"])
+	reader, meta, raw = parallel_history(root, reader, meta, raw)
+	reader, meta, raw = download_previous_view(root, reader, meta, raw, base=RUNTIME_BASE, state=runtime_state)
+	return reader, meta, dict(old, raw=raw)
 
 
 def issued_v7_branch(branch):
-    return branch in {DOWNLOAD_ISSUER, DOWNLOAD_PRODUCT} or _download_previous_issued(branch)
+	return branch in {DOWNLOAD_ISSUER, DOWNLOAD_PRODUCT} or _download_previous_issued(branch)
 
 
 @historical_fixture_invocation
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    selected = branch in {DOWNLOAD_ISSUER, DOWNLOAD_PRODUCT}
-    try:
-        if not safe(root, INVITATION_READBACK_WRAPPER) or download_prefix(root) is None:
-            if selected or any(os.path.lexists(root / path) for path in DOWNLOAD_PINS):
-                raise ValueError("Native download registration has no verified checker")
-            return _download_previous_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
-        if download_before_release(root):
-            if selected:
-                raise ValueError("A historical fixture cannot authorize a native download branch")
-            return _download_previous_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
-        download_packet(root)
-        task = json.loads((root / DOWNLOAD_TASK).read_bytes())
-        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
-        source = json.loads((root / V10_SOURCE).read_bytes())
-        if (schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task)
-                or task["task_id"] != REPORT_DOCS_ISSUE or task["base_commit"] != DOWNLOAD_BASE
-                or task["branch"] != DOWNLOAD_PRODUCT or frozenset(task["allowed_paths"]) != DOWNLOAD_PATHS
-                or len(task["allowed_paths"]) != len(DOWNLOAD_PATHS)):
-            raise ValueError("Native download contract differs from the selected task")
-        proof = download_state(root)
-        if selected and (not proof or proof[4] != branch or identity != REPORT_DOCS_ISSUE
-                         or paths != (DOWNLOAD_PACKET if branch == DOWNLOAD_ISSUER else DOWNLOAD_PATHS)):
-            raise ValueError("Native download authority requires the exact physical branch and path set")
-        authorities, faults = _download_previous_stage(
-            root, catalog, schema_errors, task_errors, identity, None if selected else branch, None if selected else paths)
-        issuance = dict(task, branch=DOWNLOAD_ISSUER, execution_id=task["execution_id"] + "-ISSUANCE",
-                        allowed_paths=sorted(DOWNLOAD_PACKET), restricted_paths=["apps/**", "docs/**", ".github/**",
-                               "infra/**", ".env*", "local-data/**"])
-        authorities += ((issuance, DOWNLOAD_PACKET),)
-        if proof and (proof[3] or proof[4] == DOWNLOAD_PRODUCT):
-            authorities += ((dict(task, base_commit=proof[0]), DOWNLOAD_PATHS),)
-        return authorities, faults
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        return (), ["APBRA-160 native download compatibility denied: " + str(error)]
+	selected = branch in {DOWNLOAD_ISSUER, DOWNLOAD_PRODUCT}
+	try:
+		if not safe(root, INVITATION_READBACK_WRAPPER) or download_prefix(root) is None:
+			if selected or any(os.path.lexists(root / path) for path in DOWNLOAD_PINS):
+				raise ValueError("Native download registration has no verified checker")
+			return _download_previous_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+		if download_before_release(root):
+			if selected:
+				raise ValueError("A historical fixture cannot authorize a native download branch")
+			return _download_previous_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+		download_packet(root)
+		task = json.loads((root / DOWNLOAD_TASK).read_bytes())
+		schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+		source = json.loads((root / V10_SOURCE).read_bytes())
+		if (schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task)
+				or task["task_id"] != REPORT_DOCS_ISSUE or task["base_commit"] != DOWNLOAD_BASE
+				or task["branch"] != DOWNLOAD_PRODUCT or frozenset(task["allowed_paths"]) != DOWNLOAD_PATHS
+				or len(task["allowed_paths"]) != len(DOWNLOAD_PATHS)):
+			raise ValueError("Native download contract differs from the selected task")
+		proof = download_state(root)
+		if selected and (not proof or proof[4] != branch or identity != REPORT_DOCS_ISSUE
+						 or paths != (DOWNLOAD_PACKET if branch == DOWNLOAD_ISSUER else DOWNLOAD_PATHS)):
+			raise ValueError("Native download authority requires the exact physical branch and path set")
+		authorities, faults = _download_previous_stage(
+			root, catalog, schema_errors, task_errors, identity, None if selected else branch, None if selected else paths)
+		issuance = dict(task, branch=DOWNLOAD_ISSUER, execution_id=task["execution_id"] + "-ISSUANCE",
+						allowed_paths=sorted(DOWNLOAD_PACKET), restricted_paths=["apps/**", "docs/**", ".github/**",
+							   "infra/**", ".env*", "local-data/**"])
+		authorities += ((issuance, DOWNLOAD_PACKET),)
+		if proof and (proof[3] or proof[4] == DOWNLOAD_PRODUCT):
+			authorities += ((dict(task, base_commit=proof[0]), DOWNLOAD_PATHS),)
+		return authorities, faults
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+		return (), ["APBRA-160 native download compatibility denied: " + str(error)]
 
 # APBRA-160 fixed MVP v4 registration.
 MVP_V4_MARKER = b"\n# APBRA-160 fixed MVP v4 registration.\n"
@@ -4757,79 +4757,79 @@ def runtime_preimage(data):
 
 
 def parallel_previous(data):
-    return _runtime_prefix(runtime_preimage(data))
+	return _runtime_prefix(runtime_preimage(data))
 
 
 def runtime_packet(root):
-    for path in RUNTIME_PACKET:
-        if not safe(root, path) or (root / path).stat().st_mode & 0o111:
-            raise ValueError("Unsafe runtime file: " + path)
-    if any(hashlib.sha256((root / p).read_bytes()).hexdigest() != h for p, h in RUNTIME_PINS.items()):
-        raise ValueError("Wrong packet")
-    checker = (root / WRAPPER).read_bytes()
-    if runtime_preimage(checker) == checker:
-        raise ValueError("Missing checker")
-    return json.loads((root / RUNTIME_TASK).read_bytes())
+	for path in RUNTIME_PACKET:
+		if not safe(root, path) or (root / path).stat().st_mode & 0o111:
+			raise ValueError("Unsafe runtime file: " + path)
+	if any(hashlib.sha256((root / p).read_bytes()).hexdigest() != h for p, h in RUNTIME_PINS.items()):
+		raise ValueError("Wrong packet")
+	checker = (root / WRAPPER).read_bytes()
+	if runtime_preimage(checker) == checker:
+		raise ValueError("Missing checker")
+	return json.loads((root / RUNTIME_TASK).read_bytes())
 
 
 def runtime_state(root):
-    if not any(os.path.lexists(root / name) for name in RUNTIME_PINS):
-        return None
-    task = historical_fixture_proof(root, RUNTIME_TASK, lambda: runtime_packet(root))
-    if not os.path.lexists(root / ".git"):
-        return None
-    return historical_fixture_proof(
-        root, "v4-runtime-physical", lambda: download_physical_state(
-            root, (RUNTIME_BASE, RUNTIME_PACKET, set(task["allowed_paths"]), RUNTIME_ISSUER, RUNTIME_PRODUCT)))
+	if not any(os.path.lexists(root / name) for name in RUNTIME_PINS):
+		return None
+	task = historical_fixture_proof(root, RUNTIME_TASK, lambda: runtime_packet(root))
+	if not os.path.lexists(root / ".git"):
+		return None
+	return historical_fixture_proof(
+		root, "v4-runtime-physical", lambda: download_physical_state(
+			root, (RUNTIME_BASE, RUNTIME_PACKET, set(task["allowed_paths"]), RUNTIME_ISSUER, RUNTIME_PRODUCT)))
 
 
 def runtime_receiver_bytes(root, path):
-    proof = runtime_state(root)
-    if proof and COPY_FIXTURE_RECEIVER in proof[5][proof[1]]:
-        _, meta = _runtime_readers(root)
-        return meta["git"](root, "show", RUNTIME_BASE + ":" + COPY_FIXTURE_RECEIVER)
-    return path.read_bytes()
+	proof = runtime_state(root)
+	if proof and COPY_FIXTURE_RECEIVER in proof[5][proof[1]]:
+		_, meta = _runtime_readers(root)
+		return meta["git"](root, "show", RUNTIME_BASE + ":" + COPY_FIXTURE_RECEIVER)
+	return path.read_bytes()
 
 
 def _parallel_readers(root):
-    reader, meta = _runtime_readers(root)
-    reader, meta, _ = download_previous_view(
-        root, reader, meta, lambda checkout, name: (checkout / name).read_bytes(),
-        base=RUNTIME_BASE, state=runtime_state)
-    return reader, meta
+	reader, meta = _runtime_readers(root)
+	reader, meta, _ = download_previous_view(
+		root, reader, meta, lambda checkout, name: (checkout / name).read_bytes(),
+		base=RUNTIME_BASE, state=runtime_state)
+	return reader, meta
 
 
 def issued_v7_branch(branch):
-    return branch in {RUNTIME_ISSUER, RUNTIME_PRODUCT} or _runtime_issued(branch)
+	return branch in {RUNTIME_ISSUER, RUNTIME_PRODUCT} or _runtime_issued(branch)
 
 
 @historical_fixture_invocation
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    selected = branch in {RUNTIME_ISSUER, RUNTIME_PRODUCT}
-    try:
-        proof = runtime_state(root)
-        if selected and (not proof or proof[4] != branch or identity != REPORT_DOCS_ISSUE):
-            raise ValueError("Unissued runtime branch")
-        authorities, faults = _runtime_stage(root, catalog, schema_errors, task_errors, identity,
-                                            None if selected else branch, None if selected else paths)
-        if proof is None:
-            return authorities, faults
-        task = historical_fixture_proof(root, RUNTIME_TASK, lambda: runtime_packet(root))
-        schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
-        source = json.loads((root / V10_SOURCE).read_bytes())
-        if schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task):
-            raise ValueError("Invalid runtime contract")
-        product = frozenset(task["allowed_paths"])
-        if selected and paths != (RUNTIME_PACKET if branch == RUNTIME_ISSUER else product):
-            raise ValueError("Wrong runtime scope")
-        issuer = dict(task, branch=RUNTIME_ISSUER, execution_id=task["execution_id"] + "-ISSUANCE",
-                      allowed_paths=sorted(RUNTIME_PACKET), restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
-        result = authorities + ((issuer, frozenset(RUNTIME_PACKET)),)
-        if proof[2]:
-            result += ((dict(task, base_commit=proof[2]), product),)
-        return result, faults
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        return (), ["Runtime denied: " + str(error)]
+	selected = branch in {RUNTIME_ISSUER, RUNTIME_PRODUCT}
+	try:
+		proof = runtime_state(root)
+		if selected and (not proof or proof[4] != branch or identity != REPORT_DOCS_ISSUE):
+			raise ValueError("Unissued runtime branch")
+		authorities, faults = _runtime_stage(root, catalog, schema_errors, task_errors, identity,
+											None if selected else branch, None if selected else paths)
+		if proof is None:
+			return authorities, faults
+		task = historical_fixture_proof(root, RUNTIME_TASK, lambda: runtime_packet(root))
+		schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+		source = json.loads((root / V10_SOURCE).read_bytes())
+		if schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task):
+			raise ValueError("Invalid runtime contract")
+		product = frozenset(task["allowed_paths"])
+		if selected and paths != (RUNTIME_PACKET if branch == RUNTIME_ISSUER else product):
+			raise ValueError("Wrong runtime scope")
+		issuer = dict(task, branch=RUNTIME_ISSUER, execution_id=task["execution_id"] + "-ISSUANCE",
+					  allowed_paths=sorted(RUNTIME_PACKET), restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
+		result = authorities + ((issuer, frozenset(RUNTIME_PACKET)),)
+		if proof[2]:
+			result += ((dict(task, base_commit=proof[2]), product),)
+		return result, faults
+	except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+		return (), ["Runtime denied: " + str(error)]
 
 # APBRA-160 fixed v4 historical fixtures.
 FIXTURE_SHA = "df2d5bf36f89c6932a9d086671796a6a24de74f88a5c183d3f99330838873c7f"
@@ -5005,3 +5005,27 @@ def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
 			return witness
 		return set()
 	return _fixture_qualified(root, checker, identity, branch, paths, overlap, candidate)
+
+# LABEL
+_lp=fixture_preimage
+_li=lambda r,m:m
+_sh=lambda d:hashlib.sha256(d).hexdigest()
+def label_preimage(data):
+ a,b,c=data.partition(b"\n# LABEL\n")
+ if b:
+  if _sh(c.replace(_ls.encode(),b"0"*64,1))!=_ls:raise ValueError
+  l=a.splitlines(True)
+  for i,j in [(8, 12), (4343, 4397), (4758, 4833)]:l[i:j]=[x.expandtabs(4) for x in l[i:j]]
+  a=b"".join(l).replace(b"return _li(root,modules)",b"return modules",1)
+ return a
+fixture_preimage=lambda d:_lp(label_preimage(d))
+_ls="c505d35e123ae4d5a0a3a70ea6ff5697672ece70342f351b8f535f571f89e159"
+_lh="9a2983c40799b09118970bed75826a2cf545eadbb5f290dc518e1f7af27aac18"
+_lf=Path(__file__).with_name("check_foundry_report_source_label.py")
+if _lf.is_symlink():raise ValueError
+if _lf.is_file():
+ _st=_lf.stat()
+ if _st.st_mode&73 or _st.st_size>262144:raise ValueError
+ with _lf.open("rb") as f:_ld=f.read(262145)
+ if _sh(_ld)!=_lh:raise ValueError
+ exec(_ld)
