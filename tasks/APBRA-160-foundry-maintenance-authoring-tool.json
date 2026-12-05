@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261206-MAINTENANCE-AUTHORING",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Issue the isolated Foundry maintenance authoring and signed original-byte receipt tool scope.",
+  "requirements": [
+    "Use a separately authenticated Foundry tool to validate model-authored editable Power BI project sources and compile the complete original report. The existing APBRA application retains authorization and protected download responsibilities.",
+    "Use only the approved fixed GPT-5.4 mini deployment, synthetic maintenance qualification and separate signing and verification identities. Prevent duplicate dispatch and writes. Bind to the exact case, source and confirmation, agent, provider response, tool invocation, original bytes and current writer authority. Keep the existing v4 and shared v7 routes intact.",
+    "This tool-only contract does not admit changes to APBRA receivers, repositories outside this scope, previews, Azure resources or live activation."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Owner approved the four registration and six tool paths. APBRA-160 PLAN 11237 verified actual protected PR220 base.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "apps/foundry_maintenance_author/authoring.py",
+    "apps/foundry_maintenance_author/function_app.py",
+    "apps/foundry_maintenance_author/host.json",
+    "apps/foundry_maintenance_author/receipt.py",
+    "apps/foundry_maintenance_author/requirements.txt",
+    "apps/foundry_maintenance_author/tests/test_authoring_and_receipt.py"
+  ],
+  "restricted_paths": [
+    "apps/api/**",
+    "apps/web/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "The exact ordinary registration enables only the six selected tool paths from its ordinary merge. Physical working bytes and modes, named direct branch, hosted merge shape and ordinary merge must match their committed release trees.",
+    "Verify the server-derived synthetic grant, fixed project caller, one-use create-only storage, EC signature and the separate read-only receipt/source observation. Generate full editable Power BI original bytes from model-authored inputs. Keep the live APBRA demo disabled."
+  ],
+  "verification_required": [
+    "Run canonical, CI policy, full bootstrap, pinned Linux secret scanning, separate release and security reviews and required hosted CI.",
+    "Qualify direct, hosted and ordinary Git checkout shapes, negative scope, symlink/mode, historical byte preservation and hostile source/receipt tests. Deployment and any synthetic cloud call have separate readiness and bounded spend controls."
+  ],
+  "out_of_scope": [
+    "APBRA API and web changes, shared v7, Azure changes in this registration, permissions, owner previews or data, live activation, sales and deployment."
+  ],
+  "escalate_when": [
+    "Additional paths, changes to historical assertions, unverifiable Azure caller or file origin, or new scope or spend would be required."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "473feb6a44857133774938384d5f4a87ea5d80e7",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-maintenance-authoring-tool",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the exact ordinary four-file registration merge from actual protected PR220 issues the six tool paths. The tool product requires a separate PR, fresh reviews and owner manual merge.",
+  "dependencies": [
+    "Ordinary PR220. Jira APBRA-160 PLAN 11237. No cloud mutation or provider call."
+  ]
+}
