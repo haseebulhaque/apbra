@@ -484,9 +484,12 @@ def run_receiver(
                 v10_grant = v10_peer.receive_grant(nonce)
                 case = v10_grant.case
                 pin = case.copy_pin
-                require((case.settings_id, case.settings_digest, case.profile_sha256) ==
-                        (initial.id, initial.digest, json_digest(profile.model_dump(mode="json")))
-                        and pin is not None and pin.matches_profile(profile) and unchanged())
+                require(
+                    case.company_id == initial.company_id
+                    and (case.settings_id, case.settings_digest, case.profile_sha256)
+                    == (initial.id, initial.digest, json_digest(profile.model_dump(mode="json")))
+                    and pin is not None and pin.matches_profile(profile) and unchanged()
+                )
                 v10_peer.acknowledge_copy()
                 channel.write(b"V10_DEMO_GRANT_ACCEPTED\n")
             catalogue_account = None
@@ -576,6 +579,7 @@ def run_receiver(
             }
             if v10_peer is not None and v10_grant is not None:
                 from .foundry_v10_demo_receiver import V10DemoReceiver
+                from .foundry_v10_report_transport import MvpV4Pin
 
                 grant = v10_grant
                 private_peer = v10_peer
@@ -592,6 +596,7 @@ def run_receiver(
                         knowledge_scope=grant.case.knowledge_scope,
                         agent_version=grant.case.agent_version,
                         qualification="LIVE_METADATA_VERIFIED",
+                        native_without_knowledge=isinstance(grant.case.copy_pin, MvpV4Pin),
                     )
                     return provider.resolve(plan.company_id, profile)
 

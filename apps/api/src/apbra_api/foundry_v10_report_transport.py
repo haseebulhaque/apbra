@@ -32,6 +32,7 @@ from pydantic import (
     ConfigDict,
     Field,
     SerializerFunctionWrapHandler,
+    StrictBool,
     model_serializer,
     model_validator,
 )
@@ -40,13 +41,14 @@ from .artifacts import MAX_ARTIFACT_BYTES
 from .foundry_artifacts import GeneratedFile, project_file_url
 from .model_provider import (
     FoundryAccess,
-    FoundryAgentResponsesProvider,
     FoundryBearer,
+    FoundryKnowledgeScope,
     ProviderCallError,
     ProviderConfigurationError,
     ProviderProfile,
     ProviderRequest,
     requirement_analysis_schema,
+    validate_foundry_access,
 )
 from .native_contracts import digest as json_digest
 from .native_contracts import unique_object
@@ -177,6 +179,69 @@ class V10CopyPin(BaseModel):
         )
 
 
+MVP_V4_PROJECT_SHA256 = "bb941264fe4c5cb9380f72fbaeb3565194ae20fd00315f702f801657f9bd6c51"
+MVP_V4_DEFINITION_SHA256 = "e8c50616c48834ecaeb7efe743798a13123672e84243b2abd7b40aa06fbfa452"
+MVP_V4_ANALYSIS_SHA256 = "16055f0d3c59d1cadf018acdb9a9665cd50c84007d65336f4b8b2170dcecc343"
+MVP_V4_DESIGN_SHA256 = "a853369cf7a90dea7512baff4e7708d58bbe146fe94efd730511bf08f274b44e"
+
+
+class MvpV4Pin(BaseModel):
+    """Authenticated fixed source registered for the disposable MVP case."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True, hide_input_in_errors=True)
+    kind: Literal["MVP_V4"]
+    project_url: str = Field(repr=False)
+    agent_name: Literal["apbra-report-builder"]
+    agent_version: Literal["4"]
+    deployment: Literal["apbra-gpt-54-mini"]
+    deployment_version: Literal["2026-03-17"]
+    deployment_sku: Literal["GlobalStandard"]
+    definition_sha256: str
+    analysis_schema_sha256: str
+    report_design_schema_sha256: str
+    tool: Literal["code_interpreter"]
+    connected_knowledge: StrictBool
+
+    @model_validator(mode="after")
+    def validate_registered_source(self) -> MvpV4Pin:
+        pinned_digests = (
+            self.definition_sha256, self.analysis_schema_sha256, self.report_design_schema_sha256,
+        )
+        if (
+            self.connected_knowledge
+            or not _project_url_valid(self.project_url)
+            or hashlib.sha256(self.project_url.encode()).hexdigest() != MVP_V4_PROJECT_SHA256
+            or pinned_digests != (
+                MVP_V4_DEFINITION_SHA256, MVP_V4_ANALYSIS_SHA256, MVP_V4_DESIGN_SHA256,
+            )
+        ):
+            raise ValueError("Unqualified MVP Foundry source")
+        return self
+
+    @property
+    def sha256(self) -> str:
+        return json_digest(self.model_dump(mode="json"))
+
+    @property
+    def configuration_id(self) -> str:
+        return "mvp-v4:" + self.sha256
+
+    def matches_profile(self, profile: ProviderProfile) -> bool:
+        return (
+            profile.endpoint == (
+                self.project_url + "/agents/" + self.agent_name
+                + "/endpoint/protocols/openai/responses"
+            )
+            and profile.agent_version == self.agent_version
+            and profile.model_or_deployment == self.deployment
+            and profile.region == "australiaeast"
+            and profile.configuration_id == self.configuration_id
+        )
+
+
+NativeFoundryPin = V10CopyPin | MvpV4Pin
+
+
 @dataclass(frozen=True)
 class V10Operation:
     """A trusted server snapshot sealed before the one-use dispatch."""
@@ -185,7 +250,7 @@ class V10Operation:
     project_url: str
     agent_name: str
     knowledge_binding: str
-    knowledge_scope: Literal["SHARED_STANDARDS", "TENANT_PRIVATE"]
+    knowledge_scope: FoundryKnowledgeScope
     profile_sha256: str
     context_sha256: str
     source_id: UUID
@@ -194,7 +259,7 @@ class V10Operation:
     goal: str = field(repr=False)
     output_filename: str = "report.pbip.zip"
     trend_grains: tuple[str, ...] = ("MONTH",)
-    copy_pin: V10CopyPin | None = None
+    copy_pin: NativeFoundryPin | None = None
 
     @property
     def agent_version(self) -> str:
@@ -242,12 +307,15 @@ class _Exchange:
 
 def _validate_route(op: V10Operation, profile: ProviderProfile, access: FoundryAccess,
                     transport: httpx.BaseTransport | None) -> None:
+    pin = op.copy_pin
+    unconnected = isinstance(pin, MvpV4Pin)
     try:
-        FoundryAgentResponsesProvider(profile, access, company_id=op.scope.company_id,
-                                      transport=transport)
+        validate_foundry_access(profile, access, op.scope.company_id,
+                                native_without_knowledge=unconnected)
+        if transport is None and access.qualification != "LIVE_METADATA_VERIFIED":
+            raise ProviderConfigurationError("FOUNDRY_QUALIFICATION_INVALID")
     except ProviderConfigurationError:
         raise ProviderCallError("V10_ROUTE_UNQUALIFIED") from None
-    pin = op.copy_pin
     pinned_route = (
         profile.agent_version in {None, "10"}
         if pin is None else (
@@ -260,6 +328,9 @@ def _validate_route(op: V10Operation, profile: ProviderProfile, access: FoundryA
              and profile.endpoint == (op.project_url + "/agents/" + op.agent_name
                                       + "/endpoint/protocols/openai/responses")
              and pinned_route and access.agent_version == op.agent_version
+             and (hashlib.sha256(op.project_url.encode()).hexdigest() == MVP_V4_PROJECT_SHA256)
+             == unconnected
+             and (op.knowledge_scope == "NONE") == unconnected
              and access.knowledge_binding == op.knowledge_binding
              and access.knowledge_scope == op.knowledge_scope
              and profile.retry_limit == 0 and profile.max_calls_per_operation == 1
@@ -309,7 +380,11 @@ def _body(op: V10Operation, profile: ProviderProfile, request: ProviderRequest) 
                  else {"priorAgentAnswers", "clarificationState", "clarificationPolicy",
                        "materialContext"})
         _require(set(context) <= common | stage and common <= set(context), "V10_INPUT_INVALID")
-        context.update(goal=op.goal, operationInstructions=_REPORT if report else _ANALYSIS)
+        instructions = _REPORT if report else _ANALYSIS
+        if isinstance(op.copy_pin, MvpV4Pin):
+            instructions = instructions.replace("six synthetic CSV rows", "authorised CSV rows")
+            instructions = instructions.replace("synthetic source", "authorised source")
+        context.update(goal=op.goal, operationInstructions=instructions)
         if report:
             _require(isinstance(context.get("confirmedRequirements"), dict)
                      and bool(context["confirmedRequirements"]), "V10_CONFIRMATION_REQUIRED")
@@ -372,6 +447,7 @@ def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _O
     root = envelope["agent_reference"]
     _require(root is None or root == expected or root == partial, "V10_RESPONSE_AGENT_INVALID")
     report = op.purpose == "FULL_REPORT_ARTIFACT"
+    unconnected = isinstance(op.copy_pin, MvpV4Pin)
     if "max_output_tokens" in envelope:
         cap = envelope["max_output_tokens"]
         _require(type(cap) is int and 0 < cap <= output_limit, "V10_RESPONSE_LIMIT_INVALID")
@@ -387,6 +463,7 @@ def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _O
         _require(isinstance(tools, list) and all(isinstance(t, dict) for t in tools),
                  "V10_RESPONSE_TOOLS_INVALID")
         interpreters = [t for t in tools if t.get("type") == "code_interpreter"]
+        _require(not unconnected or len(tools) == len(interpreters), "V10_RESPONSE_TOOLS_INVALID")
         _require(len(interpreters) == 1 if report else len(interpreters) <= 1,
                  "V10_RESPONSE_TOOLS_INVALID")
         for tool in interpreters:
@@ -413,7 +490,7 @@ def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _O
         if item.get("type") == "mcp_list_tools":
             label = item.get("server_label")
             pin = op.copy_pin
-            _require(not catalogue_seen and pin is not None and isinstance(label, str)
+            _require(not catalogue_seen and isinstance(pin, V10CopyPin) and isinstance(label, str)
                      and hashlib.sha256(label.encode()).hexdigest() == pin.catalogue_label_sha256
                      and set(item) <= {"type", "id", "server_label", "tools", "agent_reference",
                                        "response_id", "error"}
@@ -445,6 +522,7 @@ def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _O
             for annotation in part.get("annotations", []):
                 _require(isinstance(annotation, dict), "V10_ANNOTATION_INVALID")
                 if annotation.get("type") != "container_file_citation":
+                    _require(not unconnected, "V10_ANNOTATION_INVALID")
                     continue
                 container, file_id = annotation.get("container_id"), annotation.get("file_id")
                 filename = annotation.get("filename")

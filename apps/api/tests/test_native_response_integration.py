@@ -1076,7 +1076,11 @@ def test_goal_native_admission_and_confirmation_remain_private(integrated, ident
 
 @pytest.fixture
 def signed_in_v10(saved_case, monkeypatch, request):
-    return build_v10_demo(saved_case, monkeypatch, pin=getattr(request, "param", None))
+    from test_foundry_v10_report_transport import synthetic_mvp_v4_pin
+
+    pin = getattr(request, "param", None)
+    return build_v10_demo(saved_case, monkeypatch,
+                          pin=synthetic_mvp_v4_pin(monkeypatch) if pin == "v4" else pin)
 
 
 def build_v10_demo(s, monkeypatch, *, pin=None):
@@ -1092,6 +1096,9 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
     from test_native_contracts import analysis_fixture
 
     p = profile(pin)
+    unconnected = isinstance(pin, foundry_v10_report_transport.MvpV4Pin)
+    knowledge_binding = "none" if unconnected else "demo-kb"
+    knowledge_scope = "NONE" if unconnected else "SHARED_STANDARDS"
     csv = CSV.encode()
     goal = GOAL
     created = s.client.post("/api/cases", json={"request_text": goal},
@@ -1118,8 +1125,8 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
             request_version_id=case.current_request_version_id,
             source_digest=sha256(csv).hexdigest(),
             goal=goal, project_url=pin.project_url if pin else PROJECT,
-            agent_name=pin.agent_name if pin else AGENT, knowledge_binding="demo-kb",
-            knowledge_scope="SHARED_STANDARDS", profile_sha256=digest(p.model_dump(mode="json")),
+            agent_name=pin.agent_name if pin else AGENT, knowledge_binding=knowledge_binding,
+            knowledge_scope=knowledge_scope, profile_sha256=digest(p.model_dump(mode="json")),
             copy_pin=pin,
         )
     monkeypatch.setattr(
@@ -1236,7 +1243,7 @@ def build_v10_demo(s, monkeypatch, *, pin=None):
         def access(bearer):
             return FoundryAccess(
                 s.company, p.profile_id, p.configuration_id, bearer,
-                "demo-kb", "SHARED_STANDARDS", config.agent_version,
+                knowledge_binding, knowledge_scope, config.agent_version,
                 qualification="OFFLINE_FIXTURE",
             )
 
@@ -1348,9 +1355,14 @@ def test_v10_two_real_readiness_actions_and_byte_identical_private_get(signed_in
     assert len(demo.fake.calls) == 5
 
 
-@pytest.mark.parametrize("pin", [None, ISOLATED_COPY], ids=["saved-v10", "isolated-copy"])
+@pytest.mark.parametrize("pin", [None, ISOLATED_COPY, "v4"],
+                         ids=["saved-v10", "isolated-copy", "mvp-v4"])
 def test_v10_saves_original_with_real_native_password_parent(settings, database, monkeypatch, pin):
+    from test_foundry_v10_report_transport import synthetic_mvp_v4_pin
     from test_password_auth import FIRST_PHRASE
+
+    if pin == "v4":
+        pin = synthetic_mvp_v4_pin(monkeypatch)
 
     mail = CaptureMailer()
     native_client = TestClient(create_app(
@@ -1414,6 +1426,14 @@ def test_v10_saves_original_with_real_native_password_parent(settings, database,
     downloaded = demo.client.get(original)
     assert downloaded.status_code == 200, downloaded.text
     assert downloaded.content == demo.fake.data
+    if isinstance(pin, foundry_v10_report_transport.MvpV4Pin):
+        assert len(demo.fake.bindings) == 2
+        for binding in demo.fake.bindings:
+            assert binding["agent_version"] == "4" and binding["knowledge_scope"] == "NONE"
+            assert binding["mvp_v4"] == {
+                "pin_sha256": pin.sha256, "definition_sha256": pin.definition_sha256,
+            }
+            assert "isolated_copy" not in binding
     for command_key in (key, str(uuid4())):
         replay = v10_send(demo, command_key=command_key, **options)
         assert replay.status_code == 200 and replay.json() == generated.json()
@@ -1519,8 +1539,8 @@ def test_v10_grant_does_not_follow_owner_into_a_different_native_session(signed_
     assert denied.status_code in {403, 404} and not demo.fake.calls
 
 
-@pytest.mark.parametrize("signed_in_v10", [None, ISOLATED_COPY], indirect=True,
-                         ids=["saved-v10", "isolated-copy"])
+@pytest.mark.parametrize("signed_in_v10", [None, ISOLATED_COPY, "v4"], indirect=True,
+                         ids=["saved-v10", "isolated-copy", "mvp-v4"])
 def test_v10_report_requires_analysis_under_the_same_grant(signed_in_v10):
     demo = signed_in_v10
     confirmation = v10_confirm(demo)
@@ -1606,7 +1626,8 @@ def test_v10_new_receiver_cannot_reopen_uncertain_dispatch(signed_in_v10, accept
     assert len(demo.fake.calls) == int(accepted_by_service)
 
 
-@pytest.mark.parametrize("signed_in_v10", [ISOLATED_COPY], indirect=True)
+@pytest.mark.parametrize("signed_in_v10", [ISOLATED_COPY, "v4"], indirect=True,
+                         ids=["isolated-copy", "mvp-v4"])
 @pytest.mark.parametrize("change", [
     "unchanged", "writer_after_original", "writer_after_readback", "different_file_after_flush",
     "deadline_after_flush", "issuer_after_flush", "session_after_flush", "case_after_flush",

@@ -19,22 +19,26 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from apbra_api import foundry_v10_report_transport as native_transport
 from apbra_api.artifacts import ArtifactError, LocalArtifactStore, read_verified_artifact
 from apbra_api.evidence import LocalEvidenceStore, parse_evidence
 from apbra_api.foundry_artifacts import GeneratedFile
 from apbra_api.foundry_v10_report_transport import (
+    MvpV4Pin,
     V10CopyPin,
     V10Operation,
     V10ReportTransport,
     json_digest,
 )
 from apbra_api.model_provider import (
+    NO_CONNECTED_KNOWLEDGE,
     FoundryAccess,
+    FoundryAgentResponsesProvider,
     FoundryBearer,
     ProviderCallError,
+    ProviderConfigurationError,
     ProviderProfile,
     ProviderRequest,
     requirement_analysis_schema,
@@ -66,6 +70,21 @@ CSV = (
 SOURCE_DIGEST = hashlib.sha256(CSV.encode()).hexdigest()
 
 
+def synthetic_mvp_v4_pin(monkeypatch):
+    project_url = "https://fixture.services.ai.azure.com/api/projects/mvp"
+    monkeypatch.setattr(native_transport, "MVP_V4_PROJECT_SHA256",
+                        hashlib.sha256(project_url.encode()).hexdigest())
+    return MvpV4Pin(
+        kind="MVP_V4", project_url=project_url, agent_name="apbra-report-builder",
+        agent_version="4",
+        deployment="apbra-gpt-54-mini", deployment_version="2026-03-17",
+        deployment_sku="GlobalStandard", tool="code_interpreter", connected_knowledge=False,
+        definition_sha256=native_transport.MVP_V4_DEFINITION_SHA256,
+        analysis_schema_sha256=native_transport.MVP_V4_ANALYSIS_SHA256,
+        report_design_schema_sha256=native_transport.MVP_V4_DESIGN_SHA256,
+    )
+
+
 def profile(pin=None):
     project, agent = (pin.project_url, pin.agent_name) if pin is not None else (PROJECT, AGENT)
     return ProviderProfile.model_validate(
@@ -76,7 +95,7 @@ def profile(pin=None):
             "endpoint": f"{project}/agents/{agent}/endpoint/protocols/openai/responses",
             "agent_version": pin.agent_version if pin else None,
             "api_version": "v1",
-            "model_or_deployment": agent,
+            "model_or_deployment": pin.deployment if isinstance(pin, MvpV4Pin) else agent,
             "prompt_version": "test",
             "region": "australiaeast",
             "capabilities": {"structured_output": True, "vision": False},
@@ -190,8 +209,8 @@ class Scenario:
             self.profile.profile_id,
             self.profile.configuration_id,
             self.send_bearer,
-            "synthetic-knowledge",
-            "TENANT_PRIVATE",
+            NO_CONNECTED_KNOWLEDGE if isinstance(pin, MvpV4Pin) else "synthetic-knowledge",
+            "NONE" if isinstance(pin, MvpV4Pin) else "TENANT_PRIVATE",
             agent_version=pin.agent_version if pin else "10",
         )
         self.read_access = replace(self.send_access, credential=self.read_bearer)
@@ -320,8 +339,12 @@ class Scenario:
 
 
 @pytest.mark.parametrize("purpose", ["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"])
-@pytest.mark.parametrize("pin", [None, ISOLATED_COPY], ids=["saved-v10", "isolated-copy"])
-def test_exact_project_request_sends_complete_admitted_input_once(tmp_path, purpose, pin):
+@pytest.mark.parametrize("pin", [None, ISOLATED_COPY, "v4"],
+                         ids=["saved-v10", "isolated-copy", "mvp-v4"])
+def test_exact_project_request_sends_complete_admitted_input_once(
+    tmp_path, purpose, pin, monkeypatch,
+):
+    pin = synthetic_mvp_v4_pin(monkeypatch) if pin == "v4" else pin
     run = Scenario(tmp_path, purpose, pin=pin)
     result = run.send()
     assert result.status == "RECEIVED" and result.provider_status == "completed"
@@ -1574,3 +1597,61 @@ def test_protected_save_peer_uses_shorter_operation_deadline(tmp_path, stage):
         assert len(channel.read_deadlines) == 1
         assert 0 < channel.read_deadlines[0] - wall_start < budget + 0.05
         assert channel.read_deadlines[0] < grant.expires
+
+@pytest.mark.parametrize("change", [
+    {"project_url": PROJECT}, {"agent_name": AGENT}, {"agent_version": "3"},
+    {"deployment": "router"}, {"deployment_version": "2026-01-01"}, {"deployment_sku": "Standard"},
+    {"definition_sha256": "a" * 64}, {"analysis_schema_sha256": "b" * 64},
+    {"report_design_schema_sha256": "c" * 64}, {"tool": "mcp"}, {"connected_knowledge": True},
+    {"connected_knowledge": 0},
+])
+def test_mvp_v4_requires_exact_registered_definition(monkeypatch, change):
+    pin = synthetic_mvp_v4_pin(monkeypatch)
+    with pytest.raises(ValidationError):
+        MvpV4Pin.model_validate(pin.model_dump() | change)
+
+
+def test_mvp_v4_rejects_generic_provider_and_wrong_deployment(tmp_path, monkeypatch):
+    pin = synthetic_mvp_v4_pin(monkeypatch)
+    run = Scenario(tmp_path, pin=pin)
+    with pytest.raises(ProviderConfigurationError):
+        FoundryAgentResponsesProvider(run.profile, run.send_access,
+                                      company_id=run.scope.company_id, transport=run.service)
+    wrong = run.profile.model_copy(update={"model_or_deployment": "model-router"})
+    wrong_digest = json_digest(wrong.model_dump(mode="json"))
+    run.operation = replace(run.operation, profile_sha256=wrong_digest)
+    run.receiver = V10ReportTransport(run.operation, run.authority)
+    run.profile = wrong
+    with pytest.raises(ProviderCallError, match="V10_ROUTE_UNQUALIFIED"):
+        run.send()
+    assert not run.requests and not run.send_bearer.called
+
+
+@pytest.mark.parametrize("fault", [None, "wrong_version", "declared_retrieval", "catalogue",
+                                    "invocation", "annotation", "reasoning"])
+def test_mvp_v4_report_authority_and_original_fail_closed(tmp_path, monkeypatch, fault):
+    pin = synthetic_mvp_v4_pin(monkeypatch)
+    run = Scenario(tmp_path, pin=pin)
+    run.response["tools"] = [{"type": "code_interpreter", "container": {"type": "auto"}}]
+    if fault == "wrong_version":
+        run.response["agent_reference"]["version"] = "3"
+    elif fault == "declared_retrieval":
+        run.response["tools"].append({"type": "mcp"})
+    elif fault in {"catalogue", "invocation", "reasoning"}:
+        kinds = {"catalogue": "mcp_list_tools", "invocation": "mcp_call", "reasoning": "reasoning"}
+        run.response["output"].insert(0, {"id": "extra", "type": kinds[fault]})
+    elif fault == "annotation":
+        run.response["output"][-1]["content"][0]["annotations"].append(
+            {"type": "file_citation", "file_id": "retrieval"}
+        )
+    result = run.send()
+    assert run.archive.read(result.receipt.id) == run.original()
+    if fault:
+        assert result.provider_status == "UNKNOWN"
+        with pytest.raises(ProviderCallError):
+            run.read(result.receipt.id)
+        assert len(run.requests) == 1 and not run.read_bearer.called
+    else:
+        original = run.read(result.receipt.id)
+        assert original.content == REPORT_BYTES
+        assert original.digest == hashlib.sha256(REPORT_BYTES).hexdigest()
