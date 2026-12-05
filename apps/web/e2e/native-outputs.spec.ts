@@ -175,7 +175,7 @@ for(const width of [1280,375]){
   await expect(download).toBeVisible();
   await expect(page.getByText(digest,{exact:true})).toBeVisible();
   await expect(page.getByText('Synthetic report package from an offline test fixture.',{exact:true})).toBeVisible();
-  await expect(page.getByText(/Verified service records identify Foundry/)).toHaveCount(0);
+  await expect(page.getByText(/Verified service records identify/)).toHaveCount(0);
   await expect(page.getByText(/Power BI Desktop verification and business acceptance are pending/)).toBeVisible();
   const protectedPath=path+'/outputs/'+stored.id+'/download';
   expect((await request.get(protectedPath)).status()).toBe(401);
@@ -194,7 +194,7 @@ for(const width of [1280,375]){
   // Exercise display of simulated wire metadata only. No live service call occurs.
   original.v10_provenance='LIVE_METADATA_VERIFIED';
   await reopen();await openStep('Download');
-  await expect(page.getByText(/Verified service records identify Foundry v10/)).toBeVisible();
+  await expect(page.getByText('Verified service records identify Microsoft Foundry and its file tool as the source of this package.',{exact:true})).toBeVisible();
   await expect(page.getByText(/Synthetic report package from an offline test fixture/)).toHaveCount(0);
   original.v10_provenance='UNRECOGNIZED';
   await reopen();await openStep('Download');

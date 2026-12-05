@@ -11,7 +11,7 @@ export const currentAIUnderstanding=(state:AcceptanceState,version:number)=>Bool
 export const canConfirmAIUnderstanding=(state:AcceptanceState,version:number,reviewed:boolean,unsaved:boolean)=>currentAIUnderstanding(state,version)&&state.interpretation?.state==='READY_FOR_CONFIRMATION'&&state.interpretation.questions.every(question=>!question.required)&&reviewed&&!unsaved;
 export function v10ReportSource(provenance:unknown):string|null{
  if(provenance==='OFFLINE_FIXTURE')return 'Synthetic report package from an offline test fixture.';
- if(provenance==='LIVE_METADATA_VERIFIED')return 'Verified service records identify Foundry v10 and its file tool as the source of this package.';
+ if(provenance==='LIVE_METADATA_VERIFIED')return 'Verified service records identify Microsoft Foundry and its file tool as the source of this package.';
  return null;
 }
 export function isCurrentV10Report(file:RequestOutput,record:CaseRecord,receiptId?:string){

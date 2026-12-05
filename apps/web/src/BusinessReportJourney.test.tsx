@@ -33,7 +33,7 @@ it('requires the current request, report purpose, qualified original and matched
 });
 it('distinguishes verified live service metadata from an offline fixture and fails closed for unknown provenance',()=>{
  expect(v10ReportSource('OFFLINE_FIXTURE')).toMatch(/Synthetic.*offline test fixture/);
- expect(v10ReportSource('LIVE_METADATA_VERIFIED')).toMatch(/Verified service records identify Foundry v10/);
+ expect(v10ReportSource('LIVE_METADATA_VERIFIED')).toBe('Verified service records identify Microsoft Foundry and its file tool as the source of this package.');
  expect(isCurrentV10Report({...original,v10_provenance:'LIVE_METADATA_VERIFIED'},record)).toBe(true);
  for(const provenance of [undefined,null,'LIVE','offline_fixture']){
   expect(v10ReportSource(provenance)).toBeNull();
