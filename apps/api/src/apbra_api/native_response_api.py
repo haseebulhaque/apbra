@@ -32,9 +32,10 @@ from .domain import (
 )
 from .foundry_report_runtime import CURRENT, Reservations
 from .foundry_v10_demo_receiver import V10DemoReceiver
-from .foundry_v10_report_transport import V10CopyPin, V10Operation
+from .foundry_v10_report_transport import MvpV4Pin, NativeFoundryPin, V10Operation
 from .generation import GenerationService, _provider_confirmed_requirements
 from .model_provider import (
+    NO_CONNECTED_KNOWLEDGE,
     FoundryAccess,
     FoundryAgentResponsesProvider,
     ProviderCallError,
@@ -99,14 +100,14 @@ class NativeContractIntake(BaseModel):
     expected_settings_id: UUID
 
 
-def _copy_provenance(pin: V10CopyPin | None) -> dict[str, str] | None:
+def _copy_provenance(pin: NativeFoundryPin | None) -> dict[str, str] | None:
     if pin is None:
         return None
     return {"pin_sha256": pin.sha256, "definition_sha256": pin.definition_sha256}
 
 
 def _matches_demo_binding(
-    binding: NativeContractBindingRow | None, pin: V10CopyPin | None,
+    binding: NativeContractBindingRow | None, pin: NativeFoundryPin | None,
 ) -> bool:
     if binding is None:
         return False
@@ -114,9 +115,19 @@ def _matches_demo_binding(
     if not isinstance(metadata, dict):
         return False
     version: object = metadata.get("agent_version")
+    if isinstance(pin, MvpV4Pin):
+        return (
+            version == pin.agent_version
+            and metadata.get("mvp_v4") == _copy_provenance(pin)
+            and "isolated_copy" not in metadata
+            and metadata.get("knowledge_scope") == "NONE"
+            and metadata.get("knowledge_binding") == NO_CONNECTED_KNOWLEDGE
+        )
     copy: object = metadata.get("isolated_copy")
     return (
-        version == (pin.agent_version if pin is not None else "10")
+        "mvp_v4" not in metadata
+        and metadata.get("knowledge_scope") != "NONE"
+        and version == (pin.agent_version if pin is not None else "10")
         and copy == _copy_provenance(pin)
     )
 
@@ -518,6 +529,7 @@ def register_native_response_routes(
         db.add(command)
         db.flush()
         copy_provenance = _copy_provenance(operation.copy_pin)
+        pin_key = "mvp_v4" if isinstance(operation.copy_pin, MvpV4Pin) else "isolated_copy"
         db.add(NativeContractBindingRow(
             operation_id=command.id, company_id=actor.company_id, case_id=case_id,
             context_version=command.context_version, task=request.task,
@@ -534,7 +546,7 @@ def register_native_response_routes(
                 "knowledge_scope": operation.knowledge_scope,
                 "agent_version": operation.agent_version,
                 "qualification": v10_receiver.qualification,
-                **({"isolated_copy": copy_provenance} if copy_provenance is not None else {}),
+                **({pin_key: copy_provenance} if copy_provenance is not None else {}),
             }, sort_keys=True, separators=(",", ":")),
         ))
         cast(ApplicationPersistence, db).add_audit(

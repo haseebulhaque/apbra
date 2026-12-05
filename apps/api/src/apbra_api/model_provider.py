@@ -977,6 +977,10 @@ class FoundryBearer:
     audience: str = "https://ai.azure.com"
 
 
+FoundryKnowledgeScope = Literal["SHARED_STANDARDS", "TENANT_PRIVATE", "NONE"]
+NO_CONNECTED_KNOWLEDGE = "none"
+
+
 @dataclass(frozen=True)
 class FoundryAccess:
     """Trusted server qualification, never populated from client/model claims.
@@ -990,7 +994,7 @@ class FoundryAccess:
     configuration_id: str
     credential: Callable[[], FoundryBearer] = field(repr=False)
     knowledge_binding: str
-    knowledge_scope: Literal["SHARED_STANDARDS", "TENANT_PRIVATE"]
+    knowledge_scope: FoundryKnowledgeScope
     agent_version: str | None = None
     qualification: Literal["OFFLINE_FIXTURE", "LIVE_METADATA_VERIFIED"] = "OFFLINE_FIXTURE"
 
@@ -1104,9 +1108,10 @@ class FoundryTokenCredentialProvider:
         token_credential: FoundryTokenCredential,
         enabled: Callable[[], bool],
         knowledge_binding: str,
-        knowledge_scope: Literal["SHARED_STANDARDS", "TENANT_PRIVATE"],
+        knowledge_scope: FoundryKnowledgeScope,
         agent_version: str | None,
         qualification: Literal["OFFLINE_FIXTURE", "LIVE_METADATA_VERIFIED"],
+        native_without_knowledge: bool = False,
     ) -> None:
         self._company_id = company_id
         self._profile = profile.model_copy(deep=True)
@@ -1119,7 +1124,8 @@ class FoundryTokenCredentialProvider:
             knowledge_scope=knowledge_scope, agent_version=agent_version,
             qualification=qualification,
         )
-        _validate_foundry_access(self._profile, self._access, company_id)
+        validate_foundry_access(self._profile, self._access, company_id,
+                                native_without_knowledge=native_without_knowledge)
 
     def ready(self, company_id: UUID, profile: ProviderProfile) -> bool:
         try:
@@ -1159,17 +1165,28 @@ class FoundryTokenCredentialProvider:
         return bearer
 
 
-def _validate_foundry_access(
-    profile: ProviderProfile, access: FoundryAccess, company_id: UUID,
+def validate_foundry_access(
+    profile: ProviderProfile, access: FoundryAccess, company_id: UUID, *,
+    native_without_knowledge: bool = False,
 ) -> None:
+    if native_without_knowledge:
+        knowledge_ok = (access.knowledge_scope == "NONE"
+                        and access.knowledge_binding == NO_CONNECTED_KNOWLEDGE
+                        and access.agent_version == "4"
+                        and re.fullmatch(r"mvp-v4:[a-f0-9]{64}", access.configuration_id)
+                        is not None)
+    else:
+        knowledge_ok = (not access.configuration_id.startswith("mvp-v4:")
+                        and access.knowledge_scope in {"SHARED_STANDARDS", "TENANT_PRIVATE"}
+                        and re.fullmatch(r"[A-Za-z0-9_.:-]{1,120}", access.knowledge_binding)
+                        is not None)
     if (
         profile.protocol != "FOUNDRY_AGENT_RESPONSES"
         or not profile.capabilities.structured_output
         or access.company_id != company_id
         or access.profile_id != profile.profile_id
         or access.configuration_id != profile.configuration_id
-        or access.knowledge_scope not in {"SHARED_STANDARDS", "TENANT_PRIVATE"}
-        or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,120}", access.knowledge_binding)
+        or not knowledge_ok
         or access.qualification not in {"OFFLINE_FIXTURE", "LIVE_METADATA_VERIFIED"}
         or (access.agent_version is not None
             and not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", access.agent_version))
@@ -1189,6 +1206,11 @@ def decode_foundry_contract(
     output = payload.get("output")
     if not isinstance(output, list) or not 1 <= len(output) <= 100:
         raise ProviderCallError("MODEL_OUTPUT_INVALID")
+    unconnected = knowledge_scope == "NONE"
+    if unconnected and (knowledge_binding != NO_CONNECTED_KNOWLEDGE or agent_version != "4"
+                        or profile.agent_version != "4"
+                        or not re.fullmatch(r"mvp-v4:[a-f0-9]{64}", profile.configuration_id)):
+        raise ProviderCallError("MODEL_GROUNDING_INVALID")
     texts: list[str] = []
     aliases: dict[str, str] = {}
     references: set[str] = set()
@@ -1199,6 +1221,8 @@ def decode_foundry_contract(
         kind = item.get("type")
         if not isinstance(kind, str):
             raise ProviderCallError("MODEL_OUTPUT_INVALID")
+        if unconnected and kind != "message":
+            raise ProviderCallError("MODEL_TOOL_ACTION_UNSUPPORTED")
         if kind == "reasoning":
             continue
         if kind in {"mcp_call", "file_search_call", "mcp_list_tools"}:
@@ -1229,6 +1253,8 @@ def decode_foundry_contract(
             ):
                 raise ProviderCallError("MODEL_OUTPUT_INVALID")
             texts.append(text)
+            if unconnected and annotations:
+                raise ProviderCallError("MODEL_GROUNDING_UNSUPPORTED")
             for annotation in annotations:
                 if not isinstance(annotation, dict):
                     raise ProviderCallError("MODEL_GROUNDING_INVALID")
@@ -1288,7 +1314,7 @@ def decode_foundry_contract(
     if any(source in normalized for source in aliases if not source.startswith("provider:")):
         raise ProviderCallError("MODEL_GROUNDING_UNSAFE")
     grounding: dict[str, Any] = {
-        "mode": "PROVIDER_MANAGED", "scope": knowledge_scope,
+        "mode": "NONE" if unconnected else "PROVIDER_MANAGED", "scope": knowledge_scope,
         "profileId": profile.profile_id,
         "configurationId": profile.configuration_id,
         "knowledgeBinding": knowledge_binding,
@@ -1317,7 +1343,7 @@ class FoundryAgentResponsesProvider:
         company_id: UUID,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        _validate_foundry_access(profile, access, company_id)
+        validate_foundry_access(profile, access, company_id)
         if transport is None and access.qualification != "LIVE_METADATA_VERIFIED":
             raise ProviderConfigurationError("FOUNDRY_QUALIFICATION_INVALID")
         self.profile = profile

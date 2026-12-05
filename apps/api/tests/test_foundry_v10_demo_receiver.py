@@ -15,7 +15,13 @@ import pytest
 from cryptography.exceptions import InvalidSignature
 from pydantic import ValidationError
 from test_foundry_memory_handoff import NONCE, Pipe, account_frame, frame
-from test_foundry_v10_report_transport import FILE, ISOLATED_COPY, REPORT_BYTES, Scenario
+from test_foundry_v10_report_transport import (
+    FILE,
+    ISOLATED_COPY,
+    REPORT_BYTES,
+    Scenario,
+    synthetic_mvp_v4_pin,
+)
 
 from apbra_api import foundry_memory_handoff as memory
 from apbra_api.foundry_browser_handoff import run_handoff
@@ -329,11 +335,13 @@ def test_old_or_wrong_copy_ack_is_rejected(tmp_path):
             host.send_grant(Pipe(response), NONCE, grant)
 
 
-def test_owned_browser_and_pid1_compose_only_case_bound_capabilities(tmp_path, monkeypatch):
+@pytest.mark.parametrize("source", ["isolated-copy", "mvp-v4"])
+def test_owned_browser_and_pid1_compose_only_case_bound_capabilities(tmp_path, monkeypatch, source):
     from test_foundry_browser_handoff import Browser
     from test_foundry_browser_metadata import CLIENT, TENANT, setup, terminal
 
-    s = Scenario(tmp_path, pin=ISOLATED_COPY)
+    pin = synthetic_mvp_v4_pin(monkeypatch) if source == "mvp-v4" else ISOLATED_COPY
+    s = Scenario(tmp_path, pin=pin)
     base, identity = bind(s)
     grant = grant_for(base.case, tenant=TENANT, client=CLIENT)
     plan = memory.HandoffPlan(grant.case.company_id, TENANT, CLIENT, grant.expires)
@@ -501,3 +509,37 @@ def test_live_grant_needs_fresh_signed_independent_evidence_each_time(tmp_path, 
     ):
         with pytest.raises(memory.HandoffError):
             host.serve_proofs(HostRequests(frames(pair)), grant, lease)
+
+def test_mvp_v4_signed_case_requires_the_explicit_no_knowledge_binding(tmp_path, monkeypatch):
+    pin = synthetic_mvp_v4_pin(monkeypatch)
+    scenario = Scenario(tmp_path, pin=pin)
+    grant, identity = bind(scenario)
+    assert V10DemoGrant.model_validate_json(grant.model_dump_json()) == grant
+    raw = grant.case.model_dump(mode="json")
+    assert raw["copy_pin"]["kind"] == "MVP_V4"
+    for changes in ({"knowledge_scope": "TENANT_PRIVATE"}, {"knowledge_binding": "unknown"},
+                    {"copy_pin": None}, {"agent_name": "shared-agent"}):
+        with pytest.raises(ValidationError):
+            V10DemoCase.model_validate(raw | changes)
+    admitted = receiver(scenario, grant)
+    assert admitted.permits(scenario.operation, **identity)
+    altered = replace(scenario.operation, knowledge_scope="SHARED_STANDARDS")
+    assert not admitted.permits(altered, **identity)
+    assert not scenario.requests
+
+
+@pytest.mark.parametrize(("ceiling", "posted", "current"), [
+    ("24", "23", True), ("25", "24", True), ("25", "25", False),
+    ("25.01", "1", False), ("26", "25", False),
+])
+def test_mvp_v4_grant_caps_total(tmp_path, monkeypatch, ceiling, posted, current):
+    scenario = Scenario(tmp_path, pin=synthetic_mvp_v4_pin(monkeypatch))
+    grant, _ = bind(scenario)
+    candidate = grant.model_copy(update={"ceiling_aud": ceiling, "posted_aud": posted})
+    assert candidate.current() is current
+    if not current:
+        with pytest.raises(ProviderCallError):
+            receiver(scenario, candidate)
+        with pytest.raises(memory.HandoffError):
+            V10DemoHost(Mock(), Mock(), Mock()).send_grant(Pipe(b""), NONCE, candidate)
+    assert not scenario.requests

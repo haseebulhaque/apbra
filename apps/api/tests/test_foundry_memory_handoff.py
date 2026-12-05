@@ -1342,3 +1342,44 @@ def test_preview_receiver_preserves_exact_previously_tested_receiver(signed_in_r
             without_preview_receiver_changes(current.replace(after, "", 1))
         with pytest.raises(ValueError):
             without_preview_receiver_changes(current + after)
+
+def test_mvp_v4_rejects_wrong_signed_in_settings_deployment_before_bearer(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from test_foundry_v10_demo_receiver import bind, grant_for
+    from test_foundry_v10_report_transport import Scenario, synthetic_mvp_v4_pin
+
+    from apbra_api.foundry_v10_demo_receiver import V10DemoHost
+    from apbra_api.native_contracts import digest
+
+    scenario = Scenario(tmp_path, pin=synthetic_mvp_v4_pin(monkeypatch))
+    configuration = setup(monkeypatch)
+    wrong = scenario.profile.model_copy(update={"model_or_deployment": "unqualified-deployment"})
+    original_grant, _ = bind(scenario)
+    wrong_case = original_grant.case.model_copy(
+        update={"profile_sha256": digest(wrong.model_dump(mode="json"))}
+    )
+    grant = grant_for(wrong_case)
+    plan = m.HandoffPlan(grant.case.company_id, grant.tenant_id, grant.client_id, grant.expires)
+    snapshot = replace(
+        configuration.snapshot, company_id=grant.case.company_id, id=grant.case.settings_id,
+        digest=grant.case.settings_digest,
+        settings=configuration.snapshot.settings.model_copy(update={"provider_profile": wrong}),
+    )
+    settings = configuration.settings.model_copy(update={
+        "automatic_generation_enabled": False, "bootstrap_enabled": False,
+        "qualified_provider_profiles_json": json.dumps([wrong.model_dump(mode="json")]),
+    })
+    host = V10DemoHost(Mock(), Mock(), Mock())
+    signed = host._sign({"mode": "SIGNED_IN_V10", "nonce": NONCE,
+                         "grant": grant.model_dump(mode="json")})
+    raw = json.dumps(signed, sort_keys=True, separators=(",", ":")).encode()
+    channel = Pipe(m.HELLO + len(raw).to_bytes(4, "big") + raw)
+    with pytest.raises(HandoffError):
+        m.run_receiver(
+            plan, channel, settings=settings, snapshot_loader=lambda: snapshot,
+            serve=lambda *_: pytest.fail("unqualified deployment reached app"),
+            nonce_factory=lambda: NONCE, v10_public_verifier=host.verification_key,
+        )
+    assert b"V10_COPY_ACCEPTED" not in channel.output
+    assert channel.closed

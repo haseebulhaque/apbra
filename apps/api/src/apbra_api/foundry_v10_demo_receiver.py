@@ -34,8 +34,21 @@ from pydantic import (
 
 from .foundry_artifacts import GeneratedFile
 from .foundry_memory_handoff import MAX_FRAME, Channel, HandoffPlan, exact, pairs, require
-from .foundry_v10_report_transport import V10CopyPin, V10Operation, V10Original, V10ReportTransport
-from .model_provider import FoundryAccess, ProviderCallError, ProviderProfile, ProviderRequest
+from .foundry_v10_report_transport import (
+    MvpV4Pin,
+    NativeFoundryPin,
+    V10Operation,
+    V10Original,
+    V10ReportTransport,
+)
+from .model_provider import (
+    NO_CONNECTED_KNOWLEDGE,
+    FoundryAccess,
+    FoundryKnowledgeScope,
+    ProviderCallError,
+    ProviderProfile,
+    ProviderRequest,
+)
 from .native_contracts import digest
 from .native_response_archive import NativeResponseArchive
 from .native_response_probe import NativeReceiveResult
@@ -46,6 +59,7 @@ _save_proof_deadline: ContextVar[float | None] = ContextVar("v10_save_proof_dead
 Purpose = Literal["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Amount = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]*)(\.[0-9]+)?$")]
+MVP_V4_MAX_CEILING_AUD = 25
 # The separately authorised six-row synthetic work-order CSV, including its final newline.
 DEMO_SOURCE_SHA256 = "5226ffea2c59ff6c00e7171e38787de98584775491e1f591922434714b1842f4"
 
@@ -69,16 +83,21 @@ class V10DemoCase(_Private):
     project_url: str = Field(repr=False)
     agent_name: str
     knowledge_binding: str
-    knowledge_scope: Literal["SHARED_STANDARDS", "TENANT_PRIVATE"]
+    knowledge_scope: FoundryKnowledgeScope
     profile_sha256: Digest
-    copy_pin: V10CopyPin | None = None
+    copy_pin: NativeFoundryPin | None = None
 
     @model_validator(mode="after")
     def pinned_route(self) -> V10DemoCase:
         if self.copy_pin is not None and (self.project_url, self.agent_name) != (
             self.copy_pin.project_url, self.copy_pin.agent_name,
         ):
-            raise ValueError("The admitted case does not match the isolated copy")
+            raise ValueError("The admitted case does not match the pinned Foundry source")
+        if isinstance(self.copy_pin, MvpV4Pin):
+            if (self.knowledge_scope, self.knowledge_binding) != ("NONE", NO_CONNECTED_KNOWLEDGE):
+                raise ValueError("MVP v4 requires no connected Knowledge")
+        elif self.knowledge_scope == "NONE":
+            raise ValueError("No connected Knowledge requires MVP v4")
         return self
 
     @model_serializer(mode="wrap")
@@ -123,6 +142,9 @@ class V10DemoGrant(_Private):
             next_month = datetime(
                 current.year + (current.month == 12), current.month % 12 + 1, 1, tzinfo=UTC
             )
+            ceiling = Fraction(self.ceiling_aud)
+            if isinstance(self.case.copy_pin, MvpV4Pin) and ceiling > MVP_V4_MAX_CEILING_AUD:
+                return False
             analysis = Fraction(self.analysis_reserve_aud)
             report = Fraction(self.report_reserve_aud)
             total = sum(map(Fraction, (self.posted_aud, self.unposted_aud, self.outstanding_aud)))
@@ -131,7 +153,7 @@ class V10DemoGrant(_Private):
                 and self.expires <= next_month.timestamp()
                 and analysis > 0
                 and report > 0
-                and total + analysis + report <= Fraction(self.ceiling_aud)
+                and total + analysis + report <= ceiling
             )
         except (ArithmeticError, ValueError, OverflowError):
             return False
@@ -441,7 +463,7 @@ def _bytes(value: object) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
-def _copy_ack(lease: str, pin: V10CopyPin) -> bytes:
+def _copy_ack(lease: str, pin: NativeFoundryPin) -> bytes:
     acknowledgement = digest({"lease": lease, "copy_pin_sha256": pin.sha256})
     return b"V10_COPY_ACCEPTED " + acknowledgement.encode("ascii") + b"\n"
 
