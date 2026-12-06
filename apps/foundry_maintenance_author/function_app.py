@@ -238,7 +238,9 @@ _service = None
 _service_lock = Lock()
 
 
-@app.route(route="mcp", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
+@app.route(
+    route="mcp", trigger_arg_name="request", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS
+)
 def mcp(request):
     global _service
     try:
