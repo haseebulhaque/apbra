@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261206-AUTHORING-FIXTURE-CORRECTION",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Preserve historical governance fixtures and the exact standalone authoring release transition.",
+  "requirements": [
+    "Historical fixture inventory accepts only the complete frozen tool bytes without granting any active Git-less authority.",
+    "Preserve every historical assertion, the required workflow, protected Git transitions and the exact reviewed six tool paths."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Owner selected the exact four-file historical correction; APBRA-160 PLAN 11241.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "scripts/check_recovered_native_registration.py",
+    "scripts/check_foundry_maintenance_authoring_scope.py",
+    "tasks/APBRA-160-foundry-maintenance-authoring-fixture-correction.json",
+    "tests/bootstrap/test_foundry_maintenance_authoring_fixture_correction_scope.py"
+  ],
+  "restricted_paths": [
+    "apps/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "The correction follows the exact ordinary PR222 issuance. Its ordinary merge admits the exact six frozen product blobs in the next protected transition.",
+    "A Git-less fixture may scan complete exact inventory as plain data and may never select the authoring or correction scope."
+  ],
+  "verification_required": [
+    "Run canonical, CI policy, full unchanged governance, pinned Linux secret scan, independent security and release review, and every required hosted check.",
+    "Rehearse direct, hosted and ordinary correction and product shapes. Reject mixed paths, unissued transitions, altered bytes, missing paths and unsafe entries."
+  ],
+  "out_of_scope": [
+    "Tool byte changes, Azure changes, provider calls, shared v7, previews, sales and live activation."
+  ],
+  "escalate_when": [
+    "A prior protection, live authority or required check cannot be preserved within the four paths."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "135af2d41c6221af86c6243c023f2c66fd1d623f",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-maintenance-authoring-tool-fixture-correction",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the ordinary correction on exact PR222 reissues the six frozen tool paths on corrected main.",
+  "dependencies": [
+    "Exact ordinary PR222 and Jira PLAN 11241. No cloud mutation."
+  ]
+}
