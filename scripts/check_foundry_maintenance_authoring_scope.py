@@ -17,6 +17,97 @@ AUTHOR_PATHS = frozenset(
                  "tests/test_authoring_and_receipt.py")
 )
 
+AUTHOR_CORRECTION_BASE = "135af2d41c6221af86c6243c023f2c66fd1d623f"
+AUTHOR_CORRECTION_HEAD = "2013bb9e16c9314ba211cb7adaa1ae445e1fd2ab"
+AUTHOR_CORRECTION_TREE = "e4173111290edae28133010bdcfd7b324c6be636"
+AUTHOR_CORRECTION_BRANCH = AUTHOR_PRODUCT + "-fixture-correction"
+AUTHOR_CORRECTION_TASK = "tasks/APBRA-160-foundry-maintenance-authoring-fixture-correction.json"
+AUTHOR_CORRECTION_TEST = "tests/bootstrap/test_foundry_maintenance_authoring_fixture_correction_scope.py"
+AUTHOR_CORRECTION_PATHS = frozenset({WRAPPER, AUTHOR_HELPER, AUTHOR_CORRECTION_TASK, AUTHOR_CORRECTION_TEST})
+AUTHOR_CORRECTION_PINS = {
+    AUTHOR_CORRECTION_TASK: "f8726c11e3f33c0fc35982169c00c5e032727f4e19238bf51d5b6ea454d40116",
+    AUTHOR_CORRECTION_TEST: "59d83c2a51e422aca163d2449500b1dd2cc011bd39d7a0c570ebee4a95aa32f2",
+}
+AUTHOR_OLD_WRAPPER = "0a42c8c82e9594546c2ab200f599d58fa6951f8c68ff47a44a885c75e5effc8e"
+AUTHOR_OLD_SEAL = "4a7a2ed7fe1415370303dfa0409a92239655ea531d0466ca365762e62bab9681"
+AUTHOR_OLD_HELPER = "a5dd86ef0d5dc29055893b05540b18b82c7822c07a50469d591a3326f067485b"
+AUTHOR_FROZEN_FILES = {
+    "apps/foundry_maintenance_author/" + path: digest
+    for path, digest in {
+        "authoring.py": "a8ab9d2634bdb5bd557ffb23b5e0954db333d7930027bc8e18181d1cce107d32",
+        "function_app.py": "702c96a09649372ec0811660d7147d2ae37d242abbbc4959bfe237a15ee79391",
+        "host.json": "ef1da03ed51f78fb51ab25f752ba3020fc0511dac7a23aaed0bb61e34634c639",
+        "receipt.py": "dd7c199c5b2e720ef6530185a8ed6aa5bea978e24ff83cc97806a6b7fe3132f5",
+        "requirements.txt": "87ce0f7ea1a3c9ef67333dd6dc44a614532efddd21262b225470ca4de4c6e85f",
+        "tests/test_authoring_and_receipt.py": "cd2e3a48474639113778d96cb7c96b46e0ab0a3c94c2eda2eb2d448e04b03a22",
+    }.items()
+}
+AUTHOR_INVENTORY = "maintenance-authoring-static-inventory"
+
+_author_current_preimage = maintenance_preimage
+
+
+def author_previous_wrapper(data):
+    """Recover only the two pinned PR222 declarations."""
+    if _sh(data) == AUTHOR_OLD_WRAPPER:
+        return data
+    expected = ((b"_author_seal", _author_seal, AUTHOR_OLD_SEAL),
+                (b"_author_pin", _author_pin, AUTHOR_OLD_HELPER))
+    for name, current, previous in expected:
+        row = name + b' = "' + current.encode() + b'"'
+        if data.count(row) != 1:
+            raise ValueError("Maintenance correction declaration differs")
+        data = data.replace(row, name + b' = "' + previous.encode() + b'"', 1)
+    if _sh(data) != AUTHOR_OLD_WRAPPER:
+        raise ValueError("Maintenance correction predecessor differs")
+    return data
+
+
+def maintenance_preimage(data):
+    if _sh(data) == AUTHOR_OLD_WRAPPER:
+        before = data.partition(b"\n# MAINTENANCE-AUTHORING\n")[0]
+        restored = before.replace(b" = _nw =", b" =", 1).replace(b"_nw", b"INVITATION_READBACK_WRAPPER")
+        if _sh(restored) != "39e05ad8e0c0a7b9b4b19bf1e23424c067f17b8a3f2763bca29db30fb02fd287":
+            raise ValueError("Maintenance predecessor differs")
+        return restored
+    return _author_current_preimage(data)
+
+
+def author_exact_files(root, pins):
+    return all(
+        safe(root, path) and not (root / path).stat().st_mode & 0o111
+        and _sh((root / path).read_bytes()) == digest
+        for path, digest in pins.items()
+    )
+
+
+def author_correction_present(root):
+    return any(os.path.lexists(root / path) for path in AUTHOR_CORRECTION_PINS)
+
+
+def author_correction_task(root):
+    if not author_exact_files(root, AUTHOR_CORRECTION_PINS):
+        raise ValueError("Maintenance correction contract or fixture differs")
+    wrapper = (root / WRAPPER).read_bytes()
+    if author_previous_wrapper(wrapper) == wrapper:
+        raise ValueError("Maintenance correction wrapper is missing")
+    return json.loads((root / AUTHOR_CORRECTION_TASK).read_bytes())
+
+
+def author_static_inventory(root):
+    folder = root / "apps/foundry_maintenance_author"
+    if not os.path.lexists(folder):
+        return False
+    expected_dirs = {folder, folder / "tests"}
+    if folder.is_symlink() or not folder.is_dir() or not author_exact_files(root, AUTHOR_FROZEN_FILES):
+        raise ValueError("Maintenance static inventory requires six exact regular files")
+    contents = set(folder.rglob("*"))
+    expected = {root / name for name in AUTHOR_PATHS} | (expected_dirs - {folder})
+    if contents != expected or any(path.is_symlink() for path in contents):
+        raise ValueError("Maintenance static inventory contains unexpected entries")
+    return True
+
+
 _author_previous_stage = stage_authorities
 _author_previous_branch = issued_v7_branch
 _author_previous_label_state = label_state
@@ -57,6 +148,9 @@ def author_state(root):
 
 def author_physical(root):
     author_task(root)
+    corrected = author_correction_present(root)
+    if corrected:
+        author_correction_task(root)
     label_task(root)
     reader, meta = author_readers(root)
     reader["require_checkout"](root, meta)
@@ -65,6 +159,8 @@ def author_physical(root):
     raw = lambda directory, path: (directory / path).read_bytes()
     frozen_label = LABEL_PACKET | LABEL_WEB.keys()
     existing = AUTHOR_PACKET | frozen_label
+    if corrected:
+        existing |= AUTHOR_CORRECTION_PATHS
     if (not meta["ancestor"](root, AUTHOR_BASE, main)
             or not meta["ancestor"](root, main, head)
             or git(root, "status", "--porcelain", "--untracked-files=all", "-z")
@@ -84,7 +180,7 @@ def author_physical(root):
         AUTHOR_LABEL_PRODUCT_HEAD: label_overlay,
     }
     previous = AUTHOR_BASE
-    registered = product = active = None
+    registered = correction = product = active = None
     watched = existing | AUTHOR_PATHS
     for revision in git(root, "rev-list", "--first-parent", "--reverse", AUTHOR_BASE + ".." + main).decode().split():
         parents = reader["parents"](root, git, revision)
@@ -94,11 +190,18 @@ def author_physical(root):
         if changed & watched:
             if (previous == AUTHOR_BASE and changed == AUTHOR_PACKET
                     and meta["owner_merge"](root, revision, AUTHOR_ISSUER, changed)
-                    and meta["matches_commit"](root, changed, revision, raw)):
+                    and (author_original_release(root, reader, meta, revision) if corrected
+                         else meta["matches_commit"](root, changed, revision, raw))):
                 registered = revision
-            elif (registered and previous == registered and changed == AUTHOR_PATHS
-                  and meta["owner_merge"](root, revision, AUTHOR_PRODUCT, changed)
+            elif (corrected and previous == registered == AUTHOR_CORRECTION_BASE
+                  and changed == AUTHOR_CORRECTION_PATHS
+                  and meta["owner_merge"](root, revision, AUTHOR_CORRECTION_BRANCH, changed)
                   and meta["matches_commit"](root, changed, revision, raw)):
+                correction = revision
+            elif (registered and previous == (correction if corrected else registered)
+                  and changed == AUTHOR_PATHS and meta["owner_merge"](root, revision, AUTHOR_PRODUCT, changed)
+                  and meta["matches_commit"](root, changed, revision, raw)
+                  and (not corrected or author_exact_files(root, AUTHOR_FROZEN_FILES))):
                 product = revision
             else:
                 raise ValueError("Unexpected maintenance authoring release transition")
@@ -111,16 +214,38 @@ def author_physical(root):
         active = AUTHOR_ISSUER
     elif not registered:
         raise ValueError("Maintenance authoring registration requires the actual ordinary first merge")
+    elif (corrected and main == registered == AUTHOR_CORRECTION_BASE
+          and docs_checkout_candidate(root, reader, meta, raw, main, AUTHOR_CORRECTION_BRANCH, AUTHOR_CORRECTION_PATHS)):
+        active = AUTHOR_CORRECTION_BRANCH
     elif delta(root, main, head) & watched:
-        if main != registered or not docs_checkout_candidate(root, reader, meta, raw, main, AUTHOR_PRODUCT, AUTHOR_PATHS):
+        if (main != (correction if corrected else registered)
+                or not docs_checkout_candidate(root, reader, meta, raw, main, AUTHOR_PRODUCT, AUTHOR_PATHS)
+                or (corrected and not author_exact_files(root, AUTHOR_FROZEN_FILES))):
             raise ValueError("Only the six issued maintenance authoring paths are eligible")
         active = AUTHOR_PRODUCT
+    if corrected and not correction and active != AUTHOR_CORRECTION_BRANCH:
+        raise ValueError("Maintenance correction requires the exact ordinary merge or its issued branch")
     if (product or active == AUTHOR_PRODUCT) and any(
             not safe(root, path) or (root / path).stat().st_mode & 0o111 for path in AUTHOR_PATHS):
         raise ValueError("Maintenance authoring files require regular non-executable sources")
     covered[head] = label_overlay
     label = main, head, AUTHOR_LABEL_ISSUER, AUTHOR_BASE, None, covered
-    return registered, active, label
+    return correction if corrected else registered, active, label
+
+
+def author_original_release(root, reader, meta, revision):
+    """Check the immutable issuance, including both replaced historical sources."""
+    git = meta["git"]
+    if (revision != AUTHOR_CORRECTION_BASE
+            or reader["parents"](root, git, revision) != [AUTHOR_BASE, AUTHOR_CORRECTION_HEAD]
+            or meta["ref"](root, revision + "^{tree}") != AUTHOR_CORRECTION_TREE):
+        return False
+    originals = dict(AUTHOR_PINS, **{WRAPPER: AUTHOR_OLD_WRAPPER, AUTHOR_HELPER: AUTHOR_OLD_HELPER})
+    return all(
+        git(root, "ls-tree", revision, "--", path).startswith(b"100644 ")
+        and _sh(git(root, "show", revision + ":" + path)) == digest
+        for path, digest in originals.items()
+    )
 
 
 def label_state(root):
@@ -131,15 +256,19 @@ def label_state(root):
 
 
 def issued_v7_branch(branch):
-    return branch in {AUTHOR_ISSUER, AUTHOR_PRODUCT} or _author_previous_branch(branch)
+    return branch in {AUTHOR_ISSUER, AUTHOR_PRODUCT, AUTHOR_CORRECTION_BRANCH} or _author_previous_branch(branch)
 
 
 @historical_fixture_invocation
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    selected = branch in {AUTHOR_ISSUER, AUTHOR_PRODUCT}
+    selected = branch in {AUTHOR_ISSUER, AUTHOR_PRODUCT, AUTHOR_CORRECTION_BRANCH}
     try:
         state = author_state(root)
-        scope = AUTHOR_PACKET if branch == AUTHOR_ISSUER else AUTHOR_PATHS
+        physical = os.path.lexists(root / ".git")
+        if (identity == AUTHOR_INVENTORY or not physical
+                and (selected or (paths or set()) & (AUTHOR_PATHS | set(AUTHOR_CORRECTION_PINS)))):
+            raise ValueError("Maintenance inventory is not task authority")
+        scope = {AUTHOR_ISSUER: AUTHOR_PACKET, AUTHOR_CORRECTION_BRANCH: AUTHOR_CORRECTION_PATHS}.get(branch, AUTHOR_PATHS)
         if selected and (not state or identity != REPORT_DOCS_ISSUE or state[1] != branch or paths != scope):
             raise ValueError("Unissued maintenance authoring scope")
         authorities, faults = _author_previous_stage(
@@ -158,6 +287,27 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         issuer = dict(task, branch=AUTHOR_ISSUER, execution_id=task["execution_id"] + "-ISSUANCE",
                       allowed_paths=sorted(AUTHOR_PACKET), restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
         authorities += ((issuer, frozenset(AUTHOR_PACKET)),)
+        corrected = author_correction_present(root)
+        if corrected:
+            correction = author_correction_task(root)
+            if (schema_errors(schema, correction) or task_errors(correction, catalog, source)
+                    or not ready(correction)
+                    or (correction["task_id"], correction["base_commit"], correction["branch"],
+                        set(correction["allowed_paths"])) != (REPORT_DOCS_ISSUE, AUTHOR_CORRECTION_BASE,
+                        AUTHOR_CORRECTION_BRANCH, AUTHOR_CORRECTION_PATHS)):
+                raise ValueError("Maintenance fixture correction scope differs")
+            if physical:
+                authorities += ((correction, AUTHOR_CORRECTION_PATHS),)
+            else:
+                # Whole-tree scanning still checks every file. This entry never
+                # advertises a real task identity or selectable branch.
+                inventory_paths = AUTHOR_CORRECTION_PATHS
+                if author_static_inventory(root):
+                    inventory_paths |= AUTHOR_PATHS
+                inventory = dict(correction, task_id=AUTHOR_INVENTORY, branch="",
+                                 allowed_paths=sorted(inventory_paths),
+                                 restricted_paths=task["restricted_paths"])
+                authorities += ((inventory, inventory_paths),)
         if state and state[0]:
             authorities += ((dict(task, base_commit=state[0]), AUTHOR_PATHS),)
         return authorities, faults
