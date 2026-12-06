@@ -1,4 +1,4 @@
-"""Register exactly one Foundry maintenance authoring and signed receipt tool."""
+"""Verify the Foundry maintenance tool release and the pinned HTTP binding correction."""
 
 AUTHOR_BASE = "473feb6a44857133774938384d5f4a87ea5d80e7"
 AUTHOR_LABEL_ISSUER = "2598da16b62c32480762537bc88a24264b8d1f46"
@@ -44,6 +44,32 @@ AUTHOR_FROZEN_FILES = {
 }
 AUTHOR_INVENTORY = "maintenance-authoring-static-inventory"
 
+# The protected PR223 and PR224 trees remain independent historical witnesses
+# after their authoring checker and HTTP binding files have successors.
+AUTHOR_CORRECTION_RELEASE = "33f24c5aeb405bf3dacbd61b4fa8be2516bb3468"
+AUTHOR_CORRECTION_RELEASE_HEAD = "1b043682e8d2aa2581e9b0008dd91ff1faa78518"
+AUTHOR_CORRECTION_RELEASE_TREE = "38e734284c70236a8663c77139874dadc893b182"
+AUTHOR_CORRECTION_WRAPPER = "da6f13779d4342d60e499b0f9dc5efe8d9e58c41173ad503c07a97296759dfc3"
+AUTHOR_CORRECTION_HELPER = "b5125a1718936d23cbbec471f43e8c9286637e8e0aeb838291edf89cec405ab3"
+INDEX_BASE = "e4b41c98537b665edfb8890c868bd1eac2542baa"
+INDEX_BASE_HEAD = "c9f38f0977638523c94b7ae215677309f1e9f023"
+INDEX_BASE_TREE = "fd3843dcceb3d625eb6350a866a487e4de4d8b0d"
+INDEX_PRODUCT = "agent/APBRA-DEVOPS/APBRA-160-foundry-maintenance-mcp-indexing"
+INDEX_ISSUER = INDEX_PRODUCT + "-issuance"
+INDEX_TASK = "tasks/APBRA-160-foundry-maintenance-mcp-indexing-20261207.json"
+INDEX_TEST = "tests/bootstrap/test_foundry_maintenance_mcp_indexing_scope.py"
+INDEX_PINS = {
+    INDEX_TASK: "3a4df6122f4367e337c91ed7aef1e40470da35852396ba00a10c5ffad776414f",
+    INDEX_TEST: "395d62cb804fdb1a02431988b85d9cbd90f60e6ff5003e0e6d8556d17c692eb2",
+}
+INDEX_PACKET = frozenset(INDEX_PINS) | {WRAPPER, AUTHOR_HELPER}
+INDEX_PRODUCT_PINS = {
+    "apps/foundry_maintenance_author/function_app.py":
+        "12ee478fbe4eecd33cea74d4cbc47fc81a0396a32b1b0e44e3627b82abbb1449",
+    "apps/foundry_maintenance_author/tests/test_authoring_and_receipt.py":
+        "871b529125ceedb32038b2d425683421b7c1be1c541a9413c7b99d9c92f0cff4",
+}
+
 _author_current_preimage = maintenance_preimage
 
 
@@ -64,7 +90,7 @@ def author_previous_wrapper(data):
 
 
 def maintenance_preimage(data):
-    if _sh(data) == AUTHOR_OLD_WRAPPER:
+    if _sh(data) in (AUTHOR_OLD_WRAPPER, AUTHOR_CORRECTION_WRAPPER):
         before = data.partition(b"\n# MAINTENANCE-AUTHORING\n")[0]
         restored = before.replace(b" = _nw =", b" =", 1).replace(b"_nw", b"INVITATION_READBACK_WRAPPER")
         if _sh(restored) != "39e05ad8e0c0a7b9b4b19bf1e23424c067f17b8a3f2763bca29db30fb02fd287":
@@ -94,13 +120,36 @@ def author_correction_task(root):
     return json.loads((root / AUTHOR_CORRECTION_TASK).read_bytes())
 
 
+
+def author_indexing_present(root):
+    return any(os.path.lexists(root / path) for path in INDEX_PINS)
+
+
+def author_indexing_task(root):
+    if not author_exact_files(root, INDEX_PINS):
+        raise ValueError("Maintenance indexing contract or fixture differs")
+    task = json.loads((root / INDEX_TASK).read_bytes())
+    if (task["task_id"], task["base_commit"], task["branch"], set(task["allowed_paths"])) != (
+            REPORT_DOCS_ISSUE, INDEX_BASE, INDEX_PRODUCT, INDEX_PRODUCT_PINS.keys()):
+        raise ValueError("Maintenance indexing scope differs")
+    return task
+
+
+def author_tool_pins(indexed):
+    return AUTHOR_FROZEN_FILES | (INDEX_PRODUCT_PINS if indexed else {})
+
+
 def author_static_inventory(root):
     folder = root / "apps/foundry_maintenance_author"
     if not os.path.lexists(folder):
         return False
     expected_dirs = {folder, folder / "tests"}
-    if folder.is_symlink() or not folder.is_dir() or not author_exact_files(root, AUTHOR_FROZEN_FILES):
+    if folder.is_symlink() or not folder.is_dir():
         raise ValueError("Maintenance static inventory requires six exact regular files")
+    if not author_exact_files(root, AUTHOR_FROZEN_FILES):
+        if not author_indexing_present(root) or not author_exact_files(root, author_tool_pins(True)):
+            raise ValueError("Maintenance static inventory requires six exact regular files")
+        author_indexing_task(root)
     contents = set(folder.rglob("*"))
     expected = {root / name for name in AUTHOR_PATHS} | (expected_dirs - {folder})
     if contents != expected or any(path.is_symlink() for path in contents):
@@ -151,6 +200,9 @@ def author_physical(root):
     corrected = author_correction_present(root)
     if corrected:
         author_correction_task(root)
+    indexing = author_indexing_present(root)
+    if indexing:
+        author_indexing_task(root)
     label_task(root)
     reader, meta = author_readers(root)
     reader["require_checkout"](root, meta)
@@ -161,6 +213,10 @@ def author_physical(root):
     existing = AUTHOR_PACKET | frozen_label
     if corrected:
         existing |= AUTHOR_CORRECTION_PATHS
+    if indexing:
+        existing |= INDEX_PACKET
+        if not corrected or not meta["ancestor"](root, INDEX_BASE, main):
+            raise ValueError("Maintenance indexing requires the actual PR224 release")
     if (not meta["ancestor"](root, AUTHOR_BASE, main)
             or not meta["ancestor"](root, main, head)
             or git(root, "status", "--porcelain", "--untracked-files=all", "-z")
@@ -180,7 +236,7 @@ def author_physical(root):
         AUTHOR_LABEL_PRODUCT_HEAD: label_overlay,
     }
     previous = AUTHOR_BASE
-    registered = correction = product = active = None
+    registered = correction = product = index_issuer = index_product = active = None
     watched = existing | AUTHOR_PATHS
     for revision in git(root, "rev-list", "--first-parent", "--reverse", AUTHOR_BASE + ".." + main).decode().split():
         parents = reader["parents"](root, git, revision)
@@ -196,13 +252,23 @@ def author_physical(root):
             elif (corrected and previous == registered == AUTHOR_CORRECTION_BASE
                   and changed == AUTHOR_CORRECTION_PATHS
                   and meta["owner_merge"](root, revision, AUTHOR_CORRECTION_BRANCH, changed)
-                  and meta["matches_commit"](root, changed, revision, raw)):
+                  and (author_correction_release(root, reader, meta, revision) if indexing
+                       else meta["matches_commit"](root, changed, revision, raw))):
                 correction = revision
             elif (registered and previous == (correction if corrected else registered)
                   and changed == AUTHOR_PATHS and meta["owner_merge"](root, revision, AUTHOR_PRODUCT, changed)
-                  and meta["matches_commit"](root, changed, revision, raw)
-                  and (not corrected or author_exact_files(root, AUTHOR_FROZEN_FILES))):
+                  and (author_indexing_base(root, reader, meta, revision) if indexing
+                       else meta["matches_commit"](root, changed, revision, raw)
+                       and (not corrected or author_exact_files(root, AUTHOR_FROZEN_FILES)))):
                 product = revision
+            elif (indexing and previous == product == INDEX_BASE and changed == INDEX_PACKET
+                  and meta["owner_merge"](root, revision, INDEX_ISSUER, changed)
+                  and meta["matches_commit"](root, changed, revision, raw)):
+                index_issuer = revision
+            elif (index_issuer and previous == index_issuer and changed == INDEX_PRODUCT_PINS.keys()
+                  and meta["owner_merge"](root, revision, INDEX_PRODUCT, changed)
+                  and author_exact_entries(root, git, revision, author_tool_pins(True))):
+                index_product = revision
             else:
                 raise ValueError("Unexpected maintenance authoring release transition")
         covered[revision] = label_overlay
@@ -217,6 +283,12 @@ def author_physical(root):
     elif (corrected and main == registered == AUTHOR_CORRECTION_BASE
           and docs_checkout_candidate(root, reader, meta, raw, main, AUTHOR_CORRECTION_BRANCH, AUTHOR_CORRECTION_PATHS)):
         active = AUTHOR_CORRECTION_BRANCH
+    elif (indexing and main == INDEX_BASE
+          and docs_checkout_candidate(root, reader, meta, raw, main, INDEX_ISSUER, INDEX_PACKET)):
+        active = INDEX_ISSUER
+    elif (index_issuer and main == index_issuer and docs_checkout_candidate(
+            root, reader, meta, raw, main, INDEX_PRODUCT, frozenset(INDEX_PRODUCT_PINS))):
+        active = INDEX_PRODUCT
     elif delta(root, main, head) & watched:
         if (main != (correction if corrected else registered)
                 or not docs_checkout_candidate(root, reader, meta, raw, main, AUTHOR_PRODUCT, AUTHOR_PATHS)
@@ -225,12 +297,44 @@ def author_physical(root):
         active = AUTHOR_PRODUCT
     if corrected and not correction and active != AUTHOR_CORRECTION_BRANCH:
         raise ValueError("Maintenance correction requires the exact ordinary merge or its issued branch")
+    if indexing:
+        if not index_issuer and active != INDEX_ISSUER:
+            raise ValueError("Maintenance indexing requires its exact ordinary issuance or registration candidate")
+        if not author_exact_files(root, author_tool_pins(bool(index_product or active == INDEX_PRODUCT))):
+            raise ValueError("Maintenance indexing tool bytes differ")
     if (product or active == AUTHOR_PRODUCT) and any(
             not safe(root, path) or (root / path).stat().st_mode & 0o111 for path in AUTHOR_PATHS):
         raise ValueError("Maintenance authoring files require regular non-executable sources")
     covered[head] = label_overlay
     label = main, head, AUTHOR_LABEL_ISSUER, AUTHOR_BASE, None, covered
-    return correction if corrected else registered, active, label
+    return correction if corrected else registered, active, label, index_issuer
+
+
+def author_exact_entries(root, git, revision, pins):
+    return all(
+        git(root, "ls-tree", revision, "--", path).startswith(b"100644 ")
+        and _sh(git(root, "show", revision + ":" + path)) == digest
+        for path, digest in pins.items()
+    )
+
+
+def author_correction_release(root, reader, meta, revision):
+    pins = AUTHOR_CORRECTION_PINS | {WRAPPER: AUTHOR_CORRECTION_WRAPPER, AUTHOR_HELPER: AUTHOR_CORRECTION_HELPER}
+    return (
+        revision == AUTHOR_CORRECTION_RELEASE
+        and reader["parents"](root, meta["git"], revision) == [AUTHOR_CORRECTION_BASE, AUTHOR_CORRECTION_RELEASE_HEAD]
+        and meta["ref"](root, revision + "^{tree}") == AUTHOR_CORRECTION_RELEASE_TREE
+        and author_exact_entries(root, meta["git"], revision, pins)
+    )
+
+
+def author_indexing_base(root, reader, meta, revision):
+    return (
+        revision == INDEX_BASE
+        and reader["parents"](root, meta["git"], revision) == [AUTHOR_CORRECTION_RELEASE, INDEX_BASE_HEAD]
+        and meta["ref"](root, revision + "^{tree}") == INDEX_BASE_TREE
+        and author_exact_entries(root, meta["git"], revision, AUTHOR_FROZEN_FILES)
+    )
 
 
 def author_original_release(root, reader, meta, revision):
@@ -240,12 +344,8 @@ def author_original_release(root, reader, meta, revision):
             or reader["parents"](root, git, revision) != [AUTHOR_BASE, AUTHOR_CORRECTION_HEAD]
             or meta["ref"](root, revision + "^{tree}") != AUTHOR_CORRECTION_TREE):
         return False
-    originals = dict(AUTHOR_PINS, **{WRAPPER: AUTHOR_OLD_WRAPPER, AUTHOR_HELPER: AUTHOR_OLD_HELPER})
-    return all(
-        git(root, "ls-tree", revision, "--", path).startswith(b"100644 ")
-        and _sh(git(root, "show", revision + ":" + path)) == digest
-        for path, digest in originals.items()
-    )
+    originals = AUTHOR_PINS | {WRAPPER: AUTHOR_OLD_WRAPPER, AUTHOR_HELPER: AUTHOR_OLD_HELPER}
+    return author_exact_entries(root, git, revision, originals)
 
 
 def label_state(root):
@@ -256,20 +356,25 @@ def label_state(root):
 
 
 def issued_v7_branch(branch):
-    return branch in {AUTHOR_ISSUER, AUTHOR_PRODUCT, AUTHOR_CORRECTION_BRANCH} or _author_previous_branch(branch)
+    return branch in {
+        AUTHOR_ISSUER, AUTHOR_PRODUCT, AUTHOR_CORRECTION_BRANCH, INDEX_ISSUER, INDEX_PRODUCT,
+    } or _author_previous_branch(branch)
 
 
 @historical_fixture_invocation
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    selected = branch in {AUTHOR_ISSUER, AUTHOR_PRODUCT, AUTHOR_CORRECTION_BRANCH}
+    scopes = {
+        AUTHOR_ISSUER: AUTHOR_PACKET, AUTHOR_CORRECTION_BRANCH: AUTHOR_CORRECTION_PATHS,
+        AUTHOR_PRODUCT: AUTHOR_PATHS, INDEX_ISSUER: INDEX_PACKET, INDEX_PRODUCT: frozenset(INDEX_PRODUCT_PINS),
+    }
+    selected = branch in scopes
     try:
         state = author_state(root)
         physical = os.path.lexists(root / ".git")
         if (identity == AUTHOR_INVENTORY or not physical
-                and (selected or (paths or set()) & (AUTHOR_PATHS | set(AUTHOR_CORRECTION_PINS)))):
+                and (selected or (paths or set()) & (AUTHOR_PATHS | set(AUTHOR_CORRECTION_PINS) | INDEX_PINS.keys()))):
             raise ValueError("Maintenance inventory is not task authority")
-        scope = {AUTHOR_ISSUER: AUTHOR_PACKET, AUTHOR_CORRECTION_BRANCH: AUTHOR_CORRECTION_PATHS}.get(branch, AUTHOR_PATHS)
-        if selected and (not state or identity != REPORT_DOCS_ISSUE or state[1] != branch or paths != scope):
+        if selected and (not state or identity != REPORT_DOCS_ISSUE or state[1] != branch or paths != scopes[branch]):
             raise ValueError("Unissued maintenance authoring scope")
         authorities, faults = _author_previous_stage(
             root, catalog, schema_errors, task_errors, identity,
@@ -287,6 +392,9 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         issuer = dict(task, branch=AUTHOR_ISSUER, execution_id=task["execution_id"] + "-ISSUANCE",
                       allowed_paths=sorted(AUTHOR_PACKET), restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
         authorities += ((issuer, frozenset(AUTHOR_PACKET)),)
+        indexing = author_indexing_task(root) if author_indexing_present(root) else None
+        if indexing and (schema_errors(schema, indexing) or task_errors(indexing, catalog, source) or not ready(indexing)):
+            raise ValueError("Maintenance indexing contract is invalid")
         corrected = author_correction_present(root)
         if corrected:
             correction = author_correction_task(root)
@@ -301,7 +409,7 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
             else:
                 # Whole-tree scanning still checks every file. This entry never
                 # advertises a real task identity or selectable branch.
-                inventory_paths = AUTHOR_CORRECTION_PATHS
+                inventory_paths = AUTHOR_CORRECTION_PATHS | (INDEX_PACKET if indexing else set())
                 if author_static_inventory(root):
                     inventory_paths |= AUTHOR_PATHS
                 inventory = dict(correction, task_id=AUTHOR_INVENTORY, branch="",
@@ -310,6 +418,12 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                 authorities += ((inventory, inventory_paths),)
         if state and state[0]:
             authorities += ((dict(task, base_commit=state[0]), AUTHOR_PATHS),)
+        if state and indexing:
+            index_issuer = dict(indexing, branch=INDEX_ISSUER, execution_id=indexing["execution_id"] + "-ISSUANCE",
+                                allowed_paths=sorted(INDEX_PACKET), restricted_paths=issuer["restricted_paths"])
+            authorities += ((index_issuer, INDEX_PACKET),)
+            if state[3]:
+                authorities += ((dict(indexing, base_commit=state[3]), scopes[INDEX_PRODUCT]),)
         return authorities, faults
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return (), ["Maintenance authoring scope denied: " + str(error)]

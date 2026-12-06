@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261207-MAINTENANCE-MCP-INDEXING",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Register the bounded follow-on correction to the Azure Functions MCP HTTP binding and its regression test.",
+  "requirements": [
+    "The ordinary registration merge on the exact PR224 release issues the two pinned product files as a separate successor.",
+    "Match the HTTP decorator binding name to the existing handler parameter. Verify the failure and correction with the Microsoft Python worker. Preserve the HTTP route, authentication, handler, signing and original-byte behavior."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Owner selected the exact four registration and two subsequent product paths. APBRA-160 PLAN 11246.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "apps/foundry_maintenance_author/function_app.py",
+    "apps/foundry_maintenance_author/tests/test_authoring_and_receipt.py"
+  ],
+  "restricted_paths": [
+    "apps/api/**",
+    "apps/web/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "local-data/**",
+    "scripts/**",
+    "tasks/**",
+    "tests/bootstrap/**"
+  ],
+  "acceptance_criteria": [
+    "The registration contains four governance files and preserves the original PR222, PR223 and PR224 assertions and independently pinned history.",
+    "Accept only the approved regular file bytes on the exact issued two-file successor. The original Python worker failure reproduces and the corrected MCP handler indexes."
+  ],
+  "verification_required": [
+    "Run canonical, CI policy, full governance and pinned Linux secret scanning. Obtain separate exact security and release reviews and pass all required hosted jobs.",
+    "Rehearse direct, hosted-shaped and ordinary release contexts. Reject early product changes, stale bases, incomplete or mixed scope, tampering and unsafe modes."
+  ],
+  "out_of_scope": [
+    "Azure changes, MCP activation, APBRA application and preview changes, provider calls, shared v7 and sales."
+  ],
+  "escalate_when": [
+    "A prior protection, source pin or required check cannot be preserved within the approved paths."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "e4b41c98537b665edfb8890c868bd1eac2542baa",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-foundry-maintenance-mcp-indexing",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the ordinary four-file registration merge on exact PR224 issues the pinned two-file HTTP binding correction. The product requires separate qualification and manual owner merge.",
+  "dependencies": [
+    "Exact protected PR224, reviewed offline worker evidence and Jira PLAN 11246. No Azure changes or live activation."
+  ]
+}
