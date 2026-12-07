@@ -3,6 +3,7 @@ import json
 import threading
 import unittest
 import zipfile
+from inspect import signature
 from dataclasses import replace
 from email.message import Message
 from unittest.mock import Mock, patch
@@ -14,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from authoring import compile_report
-from function_app import AuthoringService, AzureWriter, Profile, TOOL, check_caller, dispatch, mcp
+from function_app import AuthoringService, AzureWriter, Profile, TOOL, app, check_caller, dispatch, mcp
 from receipt import (
     BlobReader, CurrentAuthority, Denied, Grant, Receipt, Verifier, canonical, decode, digest, encode,
     observe_authenticated_response, signed_bytes, strict_json, tool_output,
@@ -38,6 +39,14 @@ def sign_message(key, message):
 
 def key():
     return ec.generate_private_key(ec.SECP256R1())
+
+
+class AzureRegistrationTests(unittest.TestCase):
+    def test_http_trigger_argument_matches_handler(self):
+        (function,) = app.get_functions()
+        trigger = function.get_trigger().get_dict_repr()
+        self.assertEqual(trigger["type"], "httpTrigger")
+        self.assertEqual(list(signature(function.get_user_function()).parameters), [trigger["name"]])
 
 
 class CompilerTests(unittest.TestCase):
