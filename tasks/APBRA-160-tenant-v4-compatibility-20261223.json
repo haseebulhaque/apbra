@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261223-TENANT-V4-COMPATIBILITY",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Recognise the observed, response-bound v4 reasoning metadata without treating it as an answer, evidence, a tool operation or report authority.",
+  "requirements": [
+    "Use only the tenant-selected, independently pinned MVP v4 Code Interpreter route with no connected Knowledge. Keep the absence of metadata valid. For a metadata item require the exact parent response, selected agent and version, unique identity and the observed inert shape. Treat its encrypted field as opaque. Never decrypt, log, execute or forward its contents as an answer.",
+    "Apply consistent validation at transport receipt and saved analysis decoding. Preserve every original byte and the existing structured answer, completed message, interpreter, native citation, single-use and deadline checks. No silent stripping, repair, retries or relaxed status for operative output.",
+    "Keep the original tenant regression unchanged. Append to the existing transport tests with synthetic coverage of both parser boundaries on unrelated CSV inputs. No sample names, hashes, values or chart choices in production logic.",
+    "Keep independent proof of the exact run and exclusive writer before file retrieval and through protected save. Preserve original-byte delivery, authorisation, revocation, isolation, explicit user confirmation and budget checks. Foundry alone generates and compiles the editable project."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 observations 11301 and 11303 and owner selection in PLAN 11304. The ordinary PR229 merge fixes the predecessor tree. Registration and product are distinct reviews and manual merges.",
+    "APBRA-160 PLAN amendment 11305. Preserve the frozen PR229 tenant regression. The owner's ordinary manual merge of this registration selects the existing transport test location for the follow-up.",
+    "Microsoft Responses API https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/responses#openaioutputitemreasoningitem",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "apps/api/src/apbra_api/foundry_v10_report_transport.py",
+    "apps/api/src/apbra_api/model_provider.py",
+    "apps/api/tests/test_foundry_v10_report_transport.py"
+  ],
+  "restricted_paths": [
+    "apps/web/**",
+    "apps/foundry_maintenance_author/**",
+    "docs/**",
+    ".github/**",
+    "scripts/**",
+    "tests/bootstrap/**",
+    "tasks/**",
+    "infra/**",
+    "packages/**",
+    "workers/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Only an ordinary owner merge of the four-file registration on exact PR229 permits the separate three-file successor. Verify the actual base, branch, single child, ordered parents, file modes and exact scope. Preserve original PR227–229 entries, older invitation and provider witnesses, and the historical regression digest.",
+    "Reproduce V10_OUTPUT_INVALID and MODEL_TOOL_ACTION_UNSUPPORTED offline. Verify the exact allowed metadata form preserves valid analysis and report handling, including saved analysis, while keeping unbound, duplicate, malformed, substituted, incomplete and action-bearing records ineligible.",
+    "Retain rejection of unsupported tools, missing answers, malformed analysis, invalid citations, substituted files, duplicate dispatch, lost authority and stale approval. Keep archive integrity and original file checks. Prove the signed-in flow independently of offline compatibility coverage before claiming live acceptance."
+  ],
+  "verification_required": [
+    "Check CI policy, canonical inventory, complete bootstrap suite and pinned Linux x64 secret scan. Exercise direct, detached hosted-merge and ordinary post-merge forms, incomplete or mixed scope, stale ancestry, altered seals, modes, payloads and static copies. Obtain separate exact-revision security and release reviews and all required hosted checks on each candidate.",
+    "Requalify the product on actual merged main with the API, database, isolation, concurrency, signed-in delivery, regression, bridge, lint, types, build and complete browser checks. Preserve original failures. Live acceptance still requires a genuine generated project, matching authenticated browser download and Power BI Desktop validation."
+  ],
+  "out_of_scope": [
+    "No edits to the application in the registration. No changes to shared v7, historical v10, alternate authoring Function, deployments, monitoring, permissions, agent configuration, source restrictions, proof requirements, billing, workflow, previews or user data. No model calls, automatic merges or production release."
+  ],
+  "escalate_when": [
+    "An earlier release, test or digest cannot be preserved, evidence differs or a further path is required. Stop for stale or missing authority. Refuse retrieval or delivery if independent origin or exclusive writer through save cannot be proved."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "c9d875b9f66f28fbc611240288ddb7343f7b5a14",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-tenant-v4-compatibility",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only an ordinary owner merge of the exact four-path registration on PR229 issues the three-path product for separate qualification against the actual registration release. No operational grant is issued.",
+  "dependencies": [
+    "Protected main c9d875b9f66f28fbc611240288ddb7343f7b5a14 and its original reviewed PR229 tree. A fresh APBRA-160 execution is required for the product. No change to the existing overall A$25 allowance."
+  ]
+}

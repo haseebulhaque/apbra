@@ -124,6 +124,111 @@ TENANT_FROZEN = {
 }
 
 
+# The tenant compatibility change follows the real PR228 and PR229 merges.
+# The prior checker and regression remain verifiable at their original trees.
+INVENTORY_RELEASE = "e9a4e0e00a9db4a9bbfc3be916fb1509e50001da"
+INVENTORY_HEAD = "12cebe7c9615e4f5b03d576b094416fd7f7c00af"
+INVENTORY_TREE = "0ee52efd4a757066541d79696f13d3d1dbcea246"
+INVENTORY_WRAPPER = "5d0a245cb222d8f3e81521f1c54b67fc1a5f2b3e3bb87df06b6f9b4a6296d224"
+INVENTORY_HELPER = "c548a3c3e55a4b0a2d6ea866a56356d63c0e7cd304616c40e2c62eeba95ae476"
+COMPAT_BASE = "c9d875b9f66f28fbc611240288ddb7343f7b5a14"
+COMPAT_BASE_HEAD = "e0ef62a40c71cef3e5c42bb832275b0fd0bface5"
+COMPAT_BASE_TREE = "c831c4e7698a2833e7cbc47214528db1cee12b93"
+COMPAT_PRODUCT = "agent/APBRA-DEVOPS/APBRA-160-tenant-v4-compatibility"
+COMPAT_ISSUER = COMPAT_PRODUCT + "-issuance"
+COMPAT_TASK = "tasks/APBRA-160-tenant-v4-compatibility-20261223.json"
+COMPAT_TEST = "tests/bootstrap/test_tenant_v4_compatibility_scope.py"
+COMPAT_PINS = {
+    COMPAT_TASK: "7bbddbd89c096f0a52a7d3277e06bcb78e0d41965793ea0bf47537139aa3a195",
+    COMPAT_TEST: "5f0bc745d40912508ad0b39bd098667983bf7c345195e970908fc348df08ac9a",
+}
+COMPAT_PACKET = frozenset(COMPAT_PINS) | {WRAPPER, AUTHOR_HELPER}
+COMPAT_TESTS = "apps/api/tests/test_foundry_v10_report_transport.py"
+COMPAT_ADDITIONAL = frozenset({"apps/api/src/apbra_api/model_provider.py", COMPAT_TESTS})
+COMPAT_FILES = COMPAT_ADDITIONAL | {"apps/api/src/apbra_api/foundry_v10_report_transport.py"}
+
+
+def compatibility_present(root):
+    return any(os.path.lexists(root / name) for name in COMPAT_PINS)
+
+
+def compatibility_task(root):
+    if not tenant_inventory_present(root) or not author_exact_files(root, COMPAT_PINS):
+        raise ValueError("Missing tenant inventory or changed compatibility registration")
+    task = json.loads((root / COMPAT_TASK).read_bytes())
+    if (task["task_id"], task["base_commit"], task["branch"], set(task["allowed_paths"])) != (
+            REPORT_DOCS_ISSUE, COMPAT_BASE, COMPAT_PRODUCT, COMPAT_FILES):
+        raise ValueError("Unexpected v4 compatibility scope")
+    return task
+
+
+def compatibility_transition(root, reader, meta, raw, main, head):
+    """One registration on PR229, then one separately issued product child."""
+    compatibility_task(root)
+    git, ref, delta = meta["git"], meta["ref"], meta["changed"]
+    parents = reader["parents"]
+    if (not meta["ancestor"](root, COMPAT_BASE, main)
+            or parents(root, git, INVENTORY_RELEASE) != [TENANT_ISSUED, INVENTORY_HEAD]
+            or ref(root, INVENTORY_RELEASE + "^{tree}") != INVENTORY_TREE
+            or parents(root, git, COMPAT_BASE) != [INVENTORY_RELEASE, COMPAT_BASE_HEAD]
+            or ref(root, COMPAT_BASE + "^{tree}") != COMPAT_BASE_TREE
+            or not author_exact_entries(root, git, INVENTORY_RELEASE, INVENTORY_PINS | {
+                WRAPPER: INVENTORY_WRAPPER, AUTHOR_HELPER: INVENTORY_HELPER})
+            or not author_exact_entries(root, git, COMPAT_BASE, TENANT_FROZEN)):
+        raise ValueError("Compatibility requires the original PR228 and PR229 entries")
+
+    issued = released = active = None
+    previous = COMPAT_BASE
+    covered = {}
+    watched = COMPAT_PACKET | COMPAT_FILES
+    for revision in git(root, "rev-list", "--first-parent", "--reverse",
+                        COMPAT_BASE + ".." + main).decode().split():
+        lineage = parents(root, git, revision)
+        if not lineage or lineage[0] != previous:
+            raise ValueError("Unexpected compatibility ancestry")
+        changes = delta(root, previous, revision)
+        if changes & watched:
+            if (previous == COMPAT_BASE and changes == COMPAT_PACKET
+                    and meta["owner_merge"](root, revision, COMPAT_ISSUER, COMPAT_PACKET)
+                    and meta["matches_commit"](root, COMPAT_PACKET, revision, raw)):
+                issued = revision
+            elif (previous == issued and changes == COMPAT_FILES
+                  and meta["owner_merge"](root, revision, COMPAT_PRODUCT, COMPAT_FILES)
+                  and meta["matches_commit"](root, COMPAT_FILES, revision, raw)):
+                released = revision
+            else:
+                raise ValueError("Unissued v4 compatibility transition")
+        if released:
+            covered[revision] = COMPAT_ADDITIONAL
+            if len(lineage) == 2 and ref(root, revision + "^{tree}") == ref(root, lineage[1] + "^{tree}"):
+                covered[lineage[1]] = COMPAT_ADDITIONAL
+        previous = revision
+
+    if not issued:
+        if main != COMPAT_BASE or not docs_checkout_candidate(
+                root, reader, meta, raw, main, COMPAT_ISSUER, COMPAT_PACKET):
+            raise ValueError("Compatibility registration requires an exact PR229 child")
+        active = COMPAT_ISSUER
+    elif delta(root, main, head) & watched:
+        if released or main != issued or not docs_checkout_candidate(
+                root, reader, meta, raw, main, COMPAT_PRODUCT, COMPAT_FILES):
+            raise ValueError("Only the issued three-file compatibility successor is eligible")
+        active = COMPAT_PRODUCT
+
+    changed = bool(released or active == COMPAT_PRODUCT)
+    required = TENANT_FILES | watched
+    unchanged = TENANT_FILES - COMPAT_FILES if changed else TENANT_FILES | COMPAT_FILES
+    if (any(not safe(root, path) or (root / path).stat().st_mode & 0o111 for path in required)
+            or not meta["matches_commit"](root, required, head, raw)
+            or not meta["matches_commit"](root, unchanged, COMPAT_BASE, raw)):
+        raise ValueError("Unsafe v4 compatibility entry or changed predecessor")
+    if changed and not raw(root, COMPAT_TESTS).startswith(
+            git(root, "show", COMPAT_BASE + ":" + COMPAT_TESTS)):
+        raise ValueError("Retain the original transport tests and append compatibility coverage")
+    covered[head] = COMPAT_ADDITIONAL if changed else set()
+    return main, head, issued, released, active, covered
+
+
 def tenant_inventory_present(root):
     return any(os.path.lexists(root / name) for name in INVENTORY_PINS)
 
@@ -192,7 +297,7 @@ def tenant_registration_matches(root, reader, meta, raw, revision, correcting):
     )
 
 
-def tenant_transition(root, reader, meta, raw, main, head):
+def tenant_transition(root, reader, meta, raw, main, head, compat=None):
     """Only the ordinary inventory correction can reissue the frozen product."""
     git, delta = meta["git"], meta["changed"]
     correcting = tenant_inventory_present(root)
@@ -216,12 +321,17 @@ def tenant_transition(root, reader, meta, raw, main, head):
                     product_base = issued
             elif (correcting and previous == issued and changes == INVENTORY_PACKET
                   and meta["owner_merge"](root, revision, INVENTORY_BRANCH, changes)
-                  and meta["matches_commit"](root, changes, revision, raw)):
+                  and (revision == INVENTORY_RELEASE if compat else
+                       meta["matches_commit"](root, changes, revision, raw))):
                 product_base = revision
             elif (previous == product_base and changes == TENANT_FILES
                   and meta["owner_merge"](root, revision, TENANT_PRODUCT, changes)
-                  and meta["matches_commit"](root, changes, revision, raw)):
+                  and (revision == COMPAT_BASE if compat else
+                       meta["matches_commit"](root, changes, revision, raw))):
                 released = revision
+            elif compat and released == COMPAT_BASE and revision in compat[2:4]:
+                # Only these two ordinary successors have been proved above.
+                pass
             else:
                 raise ValueError("Unexpected tenant report transition")
         if released:
@@ -230,7 +340,11 @@ def tenant_transition(root, reader, meta, raw, main, head):
                 covered[parents[1]] = TENANT_EXISTING
         previous = revision
 
-    if correcting and not product_base:
+    if compat:
+        if released != COMPAT_BASE:
+            raise ValueError("Missing exact tenant predecessor")
+        active = compat[4]
+    elif correcting and not product_base:
         if main != issued or not docs_checkout_candidate(
                 root, reader, meta, raw, main, INVENTORY_BRANCH, INVENTORY_PACKET):
             raise ValueError("Inventory correction requires its exact PR227 child")
@@ -247,7 +361,8 @@ def tenant_transition(root, reader, meta, raw, main, head):
         active = TENANT_PRODUCT
 
     implemented = bool(released or active == TENANT_PRODUCT)
-    if implemented and correcting and not author_exact_files(root, TENANT_FROZEN):
+    amended = compat and (compat[3] or active == COMPAT_PRODUCT)
+    if implemented and correcting and not amended and not author_exact_files(root, TENANT_FROZEN):
         raise ValueError("The four reviewed tenant agent files must remain unchanged")
     required = TENANT_FILES if implemented else TENANT_EXISTING
     if (any(not safe(root, name) or (root / name).stat().st_mode & 0o111 for name in required)
@@ -263,13 +378,19 @@ _tenant_previous_inputs = _li
 
 
 def _li(root, modules):
-    # Project only the already proved replacement of the three runtime entries
-    # into their PR226 bytes. The new API test has no earlier history.
+    # Project only individually verified successors to their historical entries.
     reader, meta = _tenant_previous_inputs(root, modules)
     state = author_state(root)
     direct = state[4] if state else None
     if not direct or not (direct[3] or direct[4] == TENANT_PRODUCT):
         return reader, meta
+    compat = state[5]
+    if compat and (compat[3] or compat[4] == COMPAT_PRODUCT):
+        # Restore the model adapter and its transport tests for earlier proofs.
+        # The three tenant runtime entries already have their own projection below.
+        reader, meta, _ = download_previous_view(
+            root, reader, meta, lambda directory, path: (directory / path).read_bytes(),
+            base=COMPAT_BASE, state=lambda _: compat)
     return download_previous_view(root, reader, meta, lambda directory, path: (directory / path).read_bytes(),
                                   base=TENANT_BASE, state=lambda _: direct)[:2]
 
@@ -295,7 +416,8 @@ def author_previous_wrapper(data):
 
 
 def maintenance_preimage(data):
-    if _sh(data) in (AUTHOR_OLD_WRAPPER, AUTHOR_CORRECTION_WRAPPER, INDEX_WRAPPER, TENANT_ISSUED_WRAPPER):
+    if _sh(data) in (AUTHOR_OLD_WRAPPER, AUTHOR_CORRECTION_WRAPPER, INDEX_WRAPPER, TENANT_ISSUED_WRAPPER,
+                      INVENTORY_WRAPPER):
         before = data.partition(b"\n# MAINTENANCE-AUTHORING\n")[0]
         restored = before.replace(b" = _nw =", b" =", 1).replace(b"_nw", b"INVITATION_READBACK_WRAPPER")
         if _sh(restored) != "39e05ad8e0c0a7b9b4b19bf1e23424c067f17b8a3f2763bca29db30fb02fd287":
@@ -416,6 +538,11 @@ def author_physical(root):
     raw = lambda directory, path: (directory / path).read_bytes()
     direct = None
     inventory = tenant_inventory_present(root)
+    compat = None
+    if compatibility_present(root):
+        if not inventory:
+            raise ValueError("Compatibility registration requires the released inventory")
+        compat = compatibility_transition(root, reader, meta, raw, main, head)
     if inventory and not tenant_direct_present(root):
         raise ValueError("Tenant inventory requires its original registration")
     if tenant_direct_present(root):
@@ -423,7 +550,7 @@ def author_physical(root):
         if (not indexing or not meta["ancestor"](root, TENANT_BASE, main)
                 or not tenant_predecessors(root, reader, meta)):
             raise ValueError("Tenant connection requires the protected PR225 and PR226 releases")
-        direct = tenant_transition(root, reader, meta, raw, main, head)
+        direct = tenant_transition(root, reader, meta, raw, main, head, compat)
     frozen_label = LABEL_PACKET | LABEL_WEB.keys()
     existing = AUTHOR_PACKET | frozen_label
     if corrected:
@@ -436,6 +563,8 @@ def author_physical(root):
         existing |= TENANT_PACKET
     if inventory:
         existing |= INVENTORY_PACKET
+    if compat:
+        existing |= COMPAT_PACKET
     if (not meta["ancestor"](root, AUTHOR_BASE, main)
             or not meta["ancestor"](root, main, head)
             or git(root, "status", "--porcelain", "--untracked-files=all", "-z")
@@ -497,6 +626,9 @@ def author_physical(root):
                   and changed == INVENTORY_PACKET):
                 # tenant_transition verified both ordinary merges, including their exact entries.
                 active = None
+            elif compat and previous == COMPAT_BASE and revision == compat[2] and changed == COMPAT_PACKET:
+                # The release includes both sealed checker files.
+                active = None
             else:
                 raise ValueError("Unexpected maintenance authoring release transition")
         covered[revision] = label_overlay
@@ -537,7 +669,7 @@ def author_physical(root):
         raise ValueError("Maintenance authoring files require regular non-executable sources")
     covered[head] = label_overlay
     label = main, head, AUTHOR_LABEL_ISSUER, AUTHOR_BASE, None, covered
-    return correction if corrected else registered, active, label, index_issuer, direct
+    return correction if corrected else registered, active, label, index_issuer, direct, compat
 
 
 def author_exact_entries(root, git, revision, pins):
@@ -588,13 +720,14 @@ def label_state(root):
 def issued_v7_branch(branch):
     return branch in {
         AUTHOR_ISSUER, AUTHOR_PRODUCT, AUTHOR_CORRECTION_BRANCH, INDEX_ISSUER, INDEX_PRODUCT,
-        TENANT_ISSUER, TENANT_PRODUCT, INVENTORY_BRANCH,
+        TENANT_ISSUER, TENANT_PRODUCT, INVENTORY_BRANCH, COMPAT_ISSUER, COMPAT_PRODUCT,
     } or _author_previous_branch(branch)
 
 
 @historical_fixture_invocation
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
     scopes = {
+        COMPAT_ISSUER: COMPAT_PACKET, COMPAT_PRODUCT: COMPAT_FILES,
         TENANT_ISSUER: TENANT_PACKET, TENANT_PRODUCT: TENANT_FILES, INVENTORY_BRANCH: INVENTORY_PACKET,
         AUTHOR_ISSUER: AUTHOR_PACKET, AUTHOR_CORRECTION_BRANCH: AUTHOR_CORRECTION_PATHS,
         AUTHOR_PRODUCT: AUTHOR_PATHS, INDEX_ISSUER: INDEX_PACKET, INDEX_PRODUCT: frozenset(INDEX_PRODUCT_PINS),
@@ -606,7 +739,7 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         if (identity in (AUTHOR_INVENTORY, TENANT_INVENTORY) or not physical
                 and (selected or (paths or set()) & (AUTHOR_PATHS | set(AUTHOR_CORRECTION_PINS)
                                                | INDEX_PINS.keys() | TENANT_PINS.keys()
-                                               | INVENTORY_PINS.keys() | {TENANT_REGRESSION}))):
+                                               | INVENTORY_PINS.keys() | COMPAT_PINS.keys() | {TENANT_REGRESSION}))):
             raise ValueError("Maintenance inventory is not task authority")
         if selected and (not state or identity != REPORT_DOCS_ISSUE or state[1] != branch or paths != scopes[branch]):
             raise ValueError("Unissued maintenance authoring scope")
@@ -637,6 +770,10 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         if amendment and (not tenant or schema_errors(schema, amendment)
                           or task_errors(amendment, catalog, source) or not ready(amendment)):
             raise ValueError("Invalid tenant inventory correction")
+        compat_task = compatibility_task(root) if compatibility_present(root) else None
+        if compat_task and (not amendment or schema_errors(schema, compat_task)
+                            or task_errors(compat_task, catalog, source) or not ready(compat_task)):
+            raise ValueError("Invalid v4 compatibility registration")
         corrected = author_correction_present(root)
         if corrected:
             correction = author_correction_task(root)
@@ -654,6 +791,13 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                 inventory_paths = AUTHOR_CORRECTION_PATHS | (INDEX_PACKET if indexing else set())
                 if tenant:
                     inventory_paths |= TENANT_PACKET
+                if compat_task:
+                    # Even a changed transport cannot make the original tenant
+                    # regression optional in a checkout without release history.
+                    if not author_exact_files(root, {name: TENANT_FROZEN[name]
+                                                     for name in TENANT_FILES - COMPAT_FILES}):
+                        raise ValueError("Compatibility inventory requires the frozen tenant entries")
+                    inventory_paths |= COMPAT_PACKET
                 if amendment:
                     inventory_paths |= INVENTORY_PACKET
                     if os.path.lexists(root / TENANT_REGRESSION):
@@ -683,6 +827,13 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
             direct = state[4]
             if direct[2]:
                 authorities += ((dict(tenant, base_commit=direct[2]), TENANT_FILES),)
+        if state and compat_task:
+            registration = dict(compat_task, branch=COMPAT_ISSUER,
+                                execution_id=compat_task["execution_id"] + "-ISSUANCE",
+                                allowed_paths=sorted(COMPAT_PACKET), restricted_paths=issuer["restricted_paths"])
+            authorities += ((registration, COMPAT_PACKET),)
+            if state[5][2]:
+                authorities += ((dict(compat_task, base_commit=state[5][2]), COMPAT_FILES),)
         return authorities, faults
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return (), ["Maintenance authoring scope denied: " + str(error)]
