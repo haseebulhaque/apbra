@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261222-TENANT-INVENTORY",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Allow historical copies to scan the exact tenant agent regression while preserving the protected release sequence.",
+  "requirements": [
+    "Preserve PR227, all earlier source checks and the maintenance tool's API exclusion. Only the separately identified regression may appear in its own non-selectable static inventory. Reject changes, unsafe files and attempts to claim task authority without Git.",
+    "Require a separate ordinary correction merge on the exact PR227 release before the four reviewed application blobs can follow as a single child. Keep the original task and application bytes unchanged."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Haseeb Ul Haque approved this four-path correction. APBRA-160 PLAN 11294 and original findings 11292–11293.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "scripts/check_foundry_maintenance_authoring_scope.py",
+    "scripts/check_recovered_native_registration.py",
+    "tasks/APBRA-160-tenant-foundry-inventory.json",
+    "tests/bootstrap/test_tenant_foundry_inventory_scope.py"
+  ],
+  "restricted_paths": [
+    "apps/**",
+    "docs/**",
+    ".github/**",
+    "infra/**",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Recognise the original two-parent PR227 tree and its historical checker and wrapper. Require exact branch, parents, path sets, contents and regular file modes in direct and hosted checkouts.",
+    "Include the approved API test in historical whole-tree scans without creating edit authority. Preserve all rejection cases, historical manifests, application files and mandatory checks."
+  ],
+  "verification_required": [
+    "Reproduce the original failure. Run CI policy, canonical inventory, all original and new governance tests, and the pinned Linux secret scan on full Git history.",
+    "Rehearse the actual four frozen product files on the corrected release in direct, GitHub merge and ordinary merge checkouts. Reject mixed scope, wrong sequence, file substitution, stale base, extra commits, unapproved paths and unsafe modes.",
+    "Obtain independent security and release reviews on the final base and head and all required hosted checks before Haseeb's manual ordinary merge."
+  ],
+  "out_of_scope": [
+    "Editing any product files or existing tests, changing workflows, expanding tool permissions, Azure changes, providers, shared v7, preview changes, live activation and automatic merge."
+  ],
+  "escalate_when": [
+    "A prior protection, live authority or required check cannot be preserved within the four paths."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "57b233b309393a183e881141dc3b5dbf96ade5de",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-tenant-foundry-inventory",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only an ordinary owner merge on exact PR227 issues the four frozen product blobs for separate qualification on that actual release.",
+  "dependencies": [
+    "Protected PR227 and APBRA-160 PLAN 11294. The original regression and application sources remain frozen."
+  ]
+}
