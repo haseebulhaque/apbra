@@ -1655,3 +1655,191 @@ def test_mvp_v4_report_authority_and_original_fail_closed(tmp_path, monkeypatch,
         original = run.read(result.receipt.id)
         assert original.content == REPORT_BYTES
         assert original.digest == hashlib.sha256(REPORT_BYTES).hexdigest()
+
+
+def _prepend_reasoning(response):
+    """Synthetic copy of the status-less metadata shape. Keep the opaque value inert."""
+    for item in response["output"]:
+        item.update(response_id=response["id"], agent_reference=response["agent_reference"].copy())
+    response["output"].insert(0, {
+        "type": "reasoning", "id": "rs_fixture", "response_id": response["id"],
+        "agent_reference": response["agent_reference"].copy(),
+        "content": [], "summary": [], "encrypted_content": "opaque synthetic metadata",
+    })
+
+
+def _saved_analysis(run, receipt, **profile_changes):
+    from apbra_api.native_contracts import SavedNativeContract
+
+    return SavedNativeContract(
+        run.archive.read(receipt.id), receipt_id=receipt.id, task="REQUIREMENT_ANALYSIS",
+        profile=run.profile.model_copy(update=profile_changes),
+        metadata={
+            "knowledge_binding": run.operation.knowledge_binding,
+            "knowledge_scope": run.operation.knowledge_scope,
+            "agent_version": run.operation.agent_version,
+            "qualification": run.send_access.qualification,
+        },
+    )
+
+
+@pytest.mark.parametrize("stage", ["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"])
+@pytest.mark.parametrize("with_metadata", [False, True])
+def test_tenant_v4_reasoning_preserves_answer_and_original(
+    tmp_path, monkeypatch, stage, with_metadata,
+):
+    from test_tenant_foundry_direct import UNRELATED, tenant_scenario
+
+    for text, goal in ((CSV, GOAL), (UNRELATED, "Show total quantity by region.")):
+        run = tenant_scenario(tmp_path, monkeypatch, text, stage)
+        run.operation = replace(run.operation, goal=goal)
+        run.rebind()
+        native_transport.validate_tenant_request(run.operation, run.profile, run.request)
+        if with_metadata:
+            _prepend_reasoning(run.response)
+        raw = run.original()
+        result = run.send()
+        assert result.provider_status == "completed"
+        assert run.archive.read(result.receipt.id) == raw
+        assert result.receipt.digest == hashlib.sha256(raw).hexdigest()
+        body = json.loads(run.requests[0].content)
+        context = json.loads(body["input"][0]["content"])["context"]
+        assert context["caseFiles"][0]["sourceText"] == text
+        if stage == "REQUIREMENT_ANALYSIS":
+            answer = _saved_analysis(run, result.receipt).structured(run.request)
+            assert answer.value == {"state": "NEEDS_CLARIFICATION"}
+            assert answer.grounding["observedToolCount"] == 0
+            assert answer.grounding["references"] == []
+            assert "opaque synthetic metadata" not in json.dumps(answer.grounding)
+            assert answer.source_receipt_id == str(result.receipt.id)
+        else:
+            original = run.read(result.receipt.id)
+            assert original.content == REPORT_BYTES
+            assert original.response_digest == result.receipt.digest
+            assert original.reference == FILE
+        with pytest.raises(ProviderCallError, match="V10_DISPATCH_CONSUMED"):
+            run.send()
+        assert sum(r.method == "POST" for r in run.requests) == 1
+
+
+@pytest.mark.parametrize("fault", [
+    "wrong-response", "missing-link", "wrong-agent", "wrong-version", "missing-root",
+    "missing-agent", "blank-id", "collision", "duplicate", "out-of-order", "status",
+    "summary", "content", "empty-opaque", "wrong-type", "arguments", "tool",
+    "metadata-only", "unfinished-answer", "previous-response", "wrong-answer-link",
+    "wrong-answer-agent", "connected-tool", "other-agent-tool", "parent-id-collision",
+])
+def test_v4_reasoning_rejected_at_both_boundaries(tmp_path, monkeypatch, fault):
+    from test_tenant_foundry_direct import tenant_scenario
+
+    run = tenant_scenario(tmp_path, monkeypatch)
+    _prepend_reasoning(run.response)
+    output = run.response["output"]
+    metadata, answer = output
+    if fault == "wrong-response":
+        metadata["response_id"] = "resp_other"
+    elif fault == "missing-link":
+        del metadata["response_id"]
+    elif fault == "wrong-agent":
+        metadata["agent_reference"]["name"] = "other"
+    elif fault == "wrong-version":
+        metadata["agent_reference"]["version"] = "3"
+    elif fault == "missing-root":
+        del run.response["agent_reference"]
+    elif fault == "missing-agent":
+        del metadata["agent_reference"]
+    elif fault == "blank-id":
+        metadata["id"] = ""
+    elif fault == "collision":
+        answer["id"] = metadata["id"]
+    elif fault == "duplicate":
+        output.insert(1, dict(metadata, id="rs_second"))
+    elif fault == "out-of-order":
+        output.reverse()
+    elif fault == "status":
+        metadata["status"] = "completed"
+    elif fault in {"summary", "content"}:
+        metadata[fault] = [{"type": "output_text", "text": "{}"}]
+    elif fault == "empty-opaque":
+        metadata["encrypted_content"] = ""
+    elif fault == "wrong-type":
+        metadata["encrypted_content"] = {"message": "not opaque"}
+    elif fault == "arguments":
+        metadata["arguments"] = "{}"
+    elif fault == "tool":
+        output.append({"type": "mcp_call", "status": "completed", "id": "call_other"})
+    elif fault == "metadata-only":
+        output.remove(answer)
+    elif fault == "unfinished-answer":
+        del answer["status"]
+    elif fault == "previous-response":
+        run.response["previous_response_id"] = "resp_earlier"
+    elif fault == "wrong-answer-link":
+        answer["response_id"] = "resp_other"
+    elif fault == "wrong-answer-agent":
+        answer["agent_reference"]["name"] = "other"
+    elif fault == "connected-tool":
+        run.response["tools"] = [{"type": "mcp"}]
+    elif fault == "other-agent-tool":
+        run.response["tool_choice"] = {"type": "code_interpreter"}
+    elif fault == "parent-id-collision":
+        answer["id"] = run.response["id"]
+    result = run.send()
+    assert result.provider_status == "UNKNOWN"
+    assert run.archive.read(result.receipt.id) == run.original()
+    with pytest.raises(ProviderCallError):
+        _saved_analysis(run, result.receipt)
+    assert len(run.requests) == 1
+
+
+def test_v4_reasoning_preserves_original_answer_error_path(tmp_path, monkeypatch):
+    from test_tenant_foundry_direct import tenant_scenario
+
+    from apbra_api.model_provider import ProviderContractError
+
+    run = tenant_scenario(tmp_path, monkeypatch)
+    _prepend_reasoning(run.response)
+    run.response["output"][1]["content"][0]["text"] = '{"state":1,"state":2}'
+    result = run.send()
+    assert result.provider_status == "UNKNOWN"
+    with pytest.raises(ProviderContractError, match="NATIVE_OUTPUT_JSON_INVALID") as failure:
+        _saved_analysis(run, result.receipt)
+    assert failure.value.contract_finding["path"] == "/output/1/content/0/text"
+
+
+def test_v4_reasoning_bound_to_saved_profile(tmp_path, monkeypatch):
+    from test_tenant_foundry_direct import tenant_scenario
+
+    run = tenant_scenario(tmp_path, monkeypatch)
+    _prepend_reasoning(run.response)
+    result = run.send()
+    assert result.provider_status == "completed"
+    for change in (
+        {"agent_version": "3"}, {"endpoint": profile().endpoint},
+        {"endpoint": run.profile.endpoint.replace("fixture.services.", "other.services.")},
+        {"model_or_deployment": "other"}, {"configuration_id": "mvp-v4:" + "a" * 64},
+    ):
+        with pytest.raises(ProviderCallError):
+            _saved_analysis(run, result.receipt, **change)
+
+
+@pytest.mark.parametrize("fault", ["interpreter", "citation", "writer", "legacy"])
+def test_reasoning_cannot_authorise_report_read(tmp_path, monkeypatch, fault):
+    from test_tenant_foundry_direct import tenant_scenario
+
+    run = (Scenario(tmp_path) if fault == "legacy" else
+           tenant_scenario(tmp_path, monkeypatch, purpose="FULL_REPORT_ARTIFACT"))
+    _prepend_reasoning(run.response)
+    output = run.response["output"]
+    if fault == "interpreter":
+        output[1]["status"] = "incomplete"
+    elif fault == "citation":
+        output[-1]["content"][0]["annotations"][0]["container_id"] = "cntr_other"
+    result = run.send()
+    assert result.provider_status == ("completed" if fault == "writer" else "UNKNOWN")
+    if fault == "writer":
+        run.authority.exclusive = False
+    with pytest.raises(ProviderCallError, match="V10_FILE_ORIGIN_UNRESOLVED"):
+        run.read(result.receipt.id)
+    assert bool(run.authority.writer_checks) is (fault == "writer")
+    assert len(run.requests) == 1 and not run.read_bearer.called

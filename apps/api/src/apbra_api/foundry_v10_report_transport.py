@@ -484,6 +484,68 @@ def _id(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and _ID.fullmatch(value) is not None
 
 
+def _v4_metadata(
+    envelope: dict[str, Any], item: dict[str, Any], pin: MvpV4Pin,
+) -> bool:
+    """Recognise only the inert leading record. Never reinterpret or remove its bytes."""
+    output = envelope["output"]
+    rid = envelope.get("id")
+    reference = {"type": "agent_reference", "name": pin.agent_name, "version": pin.agent_version}
+    opaque = item.get("encrypted_content")
+    if not (
+        output[0] is item and len(output) > 1
+        and envelope.get("object") == "response" and _id(rid)
+        and envelope.get("agent_reference") == reference
+        and envelope.get("conversation") is None and envelope.get("previous_response_id") is None
+        and envelope.get("store", False) is False
+        and set(item) == {"type", "id", "response_id", "agent_reference",
+                          "content", "summary", "encrypted_content"}
+        and item["type"] == "reasoning" and item["response_id"] == rid
+        and item["agent_reference"] == reference
+        and isinstance(item["id"], str) and re.fullmatch(r"rs_[A-Za-z0-9_-]{1,252}", item["id"])
+        and item["content"] == [] and item["summary"] == []
+        and isinstance(opaque, str) and opaque.strip()
+    ):
+        return False
+    # The saved analysis parser must also catch a collision with a *later* item.
+    seen = {rid}
+    for record in output:
+        if not isinstance(record, dict):
+            return False
+        key = record.get("id")
+        if (not _id(key) or key in seen or record.get("response_id", rid) != rid
+                or record.get("agent_reference", reference) != reference):
+            return False
+        seen.add(key)
+    return True
+
+
+def saved_v4_metadata(
+    envelope: dict[str, Any], item: dict[str, Any], profile: ProviderProfile,
+) -> bool:
+    """Recheck the registered source from the archived operation's trusted profile."""
+    project = profile.endpoint.partition("/agents/")[0]
+    try:
+        pin = MvpV4Pin(
+            kind="MVP_V4", project_url=project, agent_name="apbra-report-builder",
+            agent_version="4", deployment="apbra-gpt-54-mini", deployment_version="2026-03-17",
+            deployment_sku="GlobalStandard", tool="code_interpreter", connected_knowledge=False,
+            definition_sha256=MVP_V4_DEFINITION_SHA256,
+            analysis_schema_sha256=MVP_V4_ANALYSIS_SHA256,
+            report_design_schema_sha256=MVP_V4_DESIGN_SHA256,
+        )
+    except ValueError:
+        return False
+    tools = envelope.get("tools", [])
+    return (
+        profile.protocol == "FOUNDRY_AGENT_RESPONSES" and pin.matches_profile(profile)
+        and isinstance(tools, list) and len(tools) <= 1
+        and all(isinstance(t, dict) and t.get("type") == "code_interpreter" for t in tools)
+        and envelope.get("tool_choice", "none") == "none"
+        and _v4_metadata(envelope, item, pin)
+    )
+
+
 def _catalogue_descriptor(value: object) -> bool:
     """Only check the metadata envelope. Schema and annotations are opaque data."""
     return (
@@ -552,6 +614,9 @@ def _origin(op: V10Operation, envelope: dict[str, Any], output_limit: int) -> _O
         seen.add(item["id"])
         agent = item.get("agent_reference")
         link = item.get("response_id")
+        if item.get("type") == "reasoning" and isinstance(op.copy_pin, MvpV4Pin):
+            _require(_v4_metadata(envelope, item, op.copy_pin), "V10_OUTPUT_INVALID")
+            continue
         if item.get("type") == "mcp_list_tools":
             label = item.get("server_label")
             pin = op.copy_pin
