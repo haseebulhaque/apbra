@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261222-TENANT-FOUNDRY-DIRECT",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Use the signed-in organisation's saved fixed v4 Foundry connection for Create report with an authorised CSV, regardless of the maintenance example's bytes or row count.",
+  "requirements": [
+    "Read the current AI agent from Tenant settings. Require an exact match to the authenticated fixed MVP v4 agent, deployment, saved definition and schema pins of the PR218 runtime, with only Code Interpreter and no connected Knowledge. Reject stale, absent or substituted profiles. Never trust a client endpoint, implicit active version or fallback.",
+    "On this route replace the example checksum and row-count checks with signed authority bound to the current tenant, actor, session, case, request revision, source ID, byte count and digest. Verify the complete unsampled CSV, its structure and existing input bounds before either dispatch. Keep legacy v10 authorisations unchanged.",
+    "Use the current saved request and permitted source for the agent's analysis. Require the user's explicit confirmation and a separate deliberate generation action. Recheck authority for each stage and protected save. Preserve one-use consumption, atomicity, revocation, expiry, current spending controls and zero automatic retries.",
+    "Foundry and its authorised Code Interpreter generate and compile the complete editable project. APBRA validates and preserves the original response and file, verifies independent same-run origin and exclusive writer through commit, binds the digest and serves the original via the protected case download. Ambiguous or lost proof prevents delivery.",
+    "Retain shared v7, the historical v10 and v4 receipts and all earlier release checks. Do not call the separate authoring Function. Treat the maintenance report as the first acceptance example, never as a production routing rule."
+  ],
+  "adrs": [
+    "docs/decisions/foundry-v10-report-transport.md"
+  ],
+  "architecture_refs": [
+    "Owner direction to connect Create report directly to the tenant agent and remove sample-specific restrictions. APBRA-160 PLAN 11288 records the finite scope for review. PR226 is the verified protected baseline.",
+    "03.08 v30 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v120 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v94 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "22.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+    "apps/api/src/apbra_api/foundry_v10_report_transport.py",
+    "apps/api/src/apbra_api/native_response_api.py",
+    "apps/api/tests/test_tenant_foundry_direct.py"
+  ],
+  "restricted_paths": [
+    "apps/web/**",
+    "apps/foundry_maintenance_author/**",
+    "docs/**",
+    ".github/**",
+    "scripts/**",
+    "tests/bootstrap/**",
+    "tasks/**",
+    "infra/**",
+    "packages/**",
+    "workers/**",
+    ".env*",
+    "**/.env",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Require the ordinary four-file registration merge on exact PR226, followed by a fresh product plan and a single four-file product child on that actual release. Protect earlier issuances, reviewed trees, checks and unchanged application files.",
+    "Exercise an authenticated owner creating a report from the maintenance CSV and a different valid CSV with different bytes and row count. Verify that cross-tenant access, missing permission, stale confirmation, altered sources or agent, replay, lost provenance, revoked access and byte substitution cannot dispatch or produce a downloadable file.",
+    "Require a real signed-in maintenance run for live acceptance. Compare the original authenticated Foundry file to the protected browser download, validate the editable Power BI project, verify totals against the input and record Desktop open, refresh, edit, save and reopen separately. Offline tests and direct text replies do not establish this result."
+  ],
+  "verification_required": [
+    "Run policy, canonical inventory, complete governance and pinned Linux secret scanning. Rehearse direct, hosted merge and ordinary release contexts, including wrong branch, base, mode, drift, mixed and premature changes. Obtain independent exact-base and exact-head security and release review plus required hosted CI before manual merge.",
+    "On the product candidate run applicable API, database, isolation, concurrency, approval, input, origin, withdrawal, rollback and original download tests, lint, types, bridges, web builds and the complete browser suite. Preserve failures and distinguish offline results from live testing."
+  ],
+  "out_of_scope": [
+    "Shared v7, legacy route or Function changes, new agent or permissions, Azure configuration, anonymous access, secrets, deployment, CI changes, production data, sales or multi-source expansion, new spending authority and automatic merge."
+  ],
+  "escalate_when": [
+    "An input, signed case, source definition, current permission, one-use allowance, writer, run-to-file link or protected save cannot be verified. Refuse unsafe delivery. Stop for scope, historical or review conflicts."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex using authenticated GitHub haseebulhaque, APBRA-DEVOPS 0.1.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "6ed059636b22ab1fdab3591c20bb4eacfe9a44ab",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-tenant-foundry-direct",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the ordinary registration merge on PR226 issues the separate four-path successor. The product branch requires its own qualification, release decision and manual merge. No live authority is conferred by this task.",
+  "dependencies": [
+    "Protected PR226 and the unchanged registered PR218 source. APBRA-160 PLAN 11288. Reconcile total test exposure within the existing A$25 allowance before an admitted live run."
+  ]
+}
