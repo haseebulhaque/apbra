@@ -32,9 +32,11 @@ from pydantic import (
     model_validator,
 )
 
+from .evidence import MAX_EVIDENCE_BYTES
 from .foundry_artifacts import GeneratedFile
 from .foundry_memory_handoff import MAX_FRAME, Channel, HandoffPlan, exact, pairs, require
 from .foundry_v10_report_transport import (
+    DEMO_SOURCE_SHA256,
     MvpV4Pin,
     NativeFoundryPin,
     V10Operation,
@@ -60,8 +62,6 @@ Purpose = Literal["REQUIREMENT_ANALYSIS", "FULL_REPORT_ARTIFACT"]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Amount = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]*)(\.[0-9]+)?$")]
 MVP_V4_MAX_CEILING_AUD = 25
-# The separately authorised six-row synthetic work-order CSV, including its final newline.
-DEMO_SOURCE_SHA256 = "5226ffea2c59ff6c00e7171e38787de98584775491e1f591922434714b1842f4"
 
 
 class _Private(BaseModel):
@@ -79,6 +79,7 @@ class V10DemoCase(_Private):
     source_id: UUID
     request_version_id: UUID
     source_digest: Digest
+    source_byte_count: int | None = Field(default=None, strict=True, gt=0, le=MAX_EVIDENCE_BYTES)
     goal: str = Field(min_length=1, repr=False)
     project_url: str = Field(repr=False)
     agent_name: str
@@ -96,6 +97,8 @@ class V10DemoCase(_Private):
         if isinstance(self.copy_pin, MvpV4Pin):
             if (self.knowledge_scope, self.knowledge_binding) != ("NONE", NO_CONNECTED_KNOWLEDGE):
                 raise ValueError("MVP v4 requires no connected Knowledge")
+        elif self.source_byte_count is not None:
+            raise ValueError("Only the tenant MVP v4 route accepts a new source binding")
         elif self.knowledge_scope == "NONE":
             raise ValueError("No connected Knowledge requires MVP v4")
         return self
@@ -106,7 +109,23 @@ class V10DemoCase(_Private):
         if self.copy_pin is None:
             # Preserve the historical grant encoding for the original offline fixtures.
             result.pop("copy_pin", None)
+        if self.source_byte_count is None:
+            result.pop("source_byte_count", None)
         return result
+
+    def source_authorized(self) -> bool:
+        if self.source_byte_count is None:
+            return self.source_digest == DEMO_SOURCE_SHA256
+        return (isinstance(self.copy_pin, MvpV4Pin) and type(self.source_byte_count) is int
+                and 0 < self.source_byte_count <= MAX_EVIDENCE_BYTES)
+
+    def matches_source(self, operation: V10Operation) -> bool:
+        return (
+            operation.source_id == self.source_id
+            and operation.request_version_id == self.request_version_id
+            and operation.source_digest == self.source_digest
+            and operation.source_byte_count == self.source_byte_count
+        )
 
     @property
     def agent_version(self) -> str:
@@ -188,8 +207,9 @@ class V10DemoReceiver:
         self.case = self._grant.case
         if (
             not self._grant.current()
-            or transport is None
-            and (self.case.source_digest != DEMO_SOURCE_SHA256 or self.case.copy_pin is None)
+            or transport is None and self.case.copy_pin is None
+            or (transport is None or isinstance(self.case.copy_pin, MvpV4Pin))
+            and not self.case.source_authorized()
             or dispatch_access.credential == read_access.credential
             or transport is not None
             and type(transport) is not httpx.MockTransport
@@ -258,6 +278,7 @@ class V10DemoReceiver:
             self._current()
             and operation.purpose in self._connections
             and operation.purpose not in self._consumed
+            and case.matches_source(operation)
             and (actor_id, membership_id, session_id, settings_id, settings_digest)
             == (
                 case.actor_id,
@@ -269,9 +290,6 @@ class V10DemoReceiver:
             and (
                 operation.scope.company_id,
                 operation.scope.case_id,
-                operation.request_version_id,
-                operation.source_id,
-                operation.source_digest,
                 operation.goal,
                 operation.profile_sha256,
                 operation.project_url,
@@ -283,9 +301,6 @@ class V10DemoReceiver:
             == (
                 case.company_id,
                 case.case_id,
-                case.request_version_id,
-                case.source_id,
-                case.source_digest,
                 case.goal,
                 case.profile_sha256,
                 case.project_url,
@@ -342,10 +357,11 @@ class V10DemoExchange:
             and _ok(self._current_case)
         )
 
-    def report_save_lease_current(self) -> bool:
+    def report_save_lease_current(self, candidate: V10Original | None = None) -> bool:
         """The save transaction checks the case itself. Ask the issuer about this file only."""
         original = self._verified_original
-        if (original is None or not self._proved_claim
+        if (original is None or (candidate is not None and candidate != original)
+                or not self._proved_claim
                 or self._operation.purpose != "FULL_REPORT_ARTIFACT"):
             return False
         deadline = self._sender.receipt_deadline(original)
@@ -513,7 +529,7 @@ class V10DemoHost:
 
     def send_grant(self, channel: Channel, nonce: str, grant: V10DemoGrant) -> str:
         require(
-            grant.case.source_digest == DEMO_SOURCE_SHA256
+            grant.case.source_authorized()
             and grant.current()
             and re.fullmatch(r"[a-f0-9]{64}", nonce)
         )
@@ -580,7 +596,7 @@ class V10PrivatePeer:
             and payload["mode"] == "SIGNED_IN_V10"
         )
         grant = V10DemoGrant.model_validate(payload["grant"])
-        require(grant.case.source_digest == DEMO_SOURCE_SHA256)
+        require(grant.case.source_authorized())
         require(
             grant.current()
             and (grant.case.company_id, grant.tenant_id, grant.client_id, grant.expires)
@@ -631,9 +647,11 @@ class V10PrivatePeer:
         if self._revoked.is_set() or self._lease is None or grant is None or not grant.current():
             return False
         pin = op.copy_pin
-        if pin != grant.case.copy_pin:
+        if pin != grant.case.copy_pin or not grant.case.matches_source(op):
             return False
         operation = asdict(op)
+        if op.source_byte_count is None:
+            operation.pop("source_byte_count")
         if pin is None:
             operation.pop("copy_pin")
         else:

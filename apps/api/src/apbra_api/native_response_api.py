@@ -32,7 +32,12 @@ from .domain import (
 )
 from .foundry_report_runtime import CURRENT, Reservations
 from .foundry_v10_demo_receiver import V10DemoReceiver
-from .foundry_v10_report_transport import MvpV4Pin, NativeFoundryPin, V10Operation
+from .foundry_v10_report_transport import (
+    MvpV4Pin,
+    NativeFoundryPin,
+    V10Operation,
+    validate_tenant_request,
+)
 from .generation import GenerationService, _provider_confirmed_requirements
 from .model_provider import (
     NO_CONNECTED_KNOWLEDGE,
@@ -381,7 +386,8 @@ def register_native_response_routes(
         profile = snapshot.settings.provider_profile
         version = cast(ApplicationPersistence, db).request_version(case.current_request_version_id)
         sources = request.context.get("caseFiles", [])
-        if (not snapshot.settings.automatic_generation_enabled or profile is None
+        if (snapshot.company_id != actor.company_id or case.company_id != actor.company_id
+                or not snapshot.settings.automatic_generation_enabled or profile is None
                 or profile.protocol != "FOUNDRY_AGENT_RESPONSES"
                 or snapshot.secret_reference_id is not None or version is None
                 or request.requires_vision or len(sources) != 1
@@ -391,20 +397,42 @@ def register_native_response_routes(
         if purpose == FULL_REPORT and contract_id is None:
             raise Conflict()
         config = v10_receiver.case
-        if config.copy_pin is not None and not config.copy_pin.matches_profile(profile):
+        pin = config.copy_pin
+        if pin is not None and not pin.matches_profile(profile):
             raise NativeInputsUnavailable()
         require_qualified_profile(profile)
-        return V10Operation(
+        if isinstance(pin, MvpV4Pin):
+            generation = snapshot.settings.generation_policy.generation
+            if purpose == FULL_REPORT and not generation.enabled:
+                raise NativeInputsUnavailable()
+            # Select the current tenant endpoint. The signed pin constrains that
+            # selection and cannot supply a replacement when settings are absent.
+            endpoint = profile.endpoint.removesuffix("/endpoint/protocols/openai/responses")
+            project_url, agent_name = endpoint.rsplit("/agents/", 1)
+            grains = tuple(generation.supported_trend_grains)
+        else:
+            project_url, agent_name = config.project_url, config.agent_name
+            grains = ("MONTH",)
+        operation = V10Operation(
             scope=NativeResponseScope(actor.company_id, case.id, case.semantic_context_version,
                                       operation_id),
-            purpose=purpose, project_url=config.project_url, agent_name=config.agent_name,
+            purpose=purpose, project_url=project_url, agent_name=agent_name,
             knowledge_binding=config.knowledge_binding, knowledge_scope=config.knowledge_scope,
             profile_sha256=digest(profile.model_dump(mode="json")),
             context_sha256=digest(request.context),
             source_id=UUID(source["id"]), request_version_id=version.id,
             source_digest=source["contentDigest"], goal=version.request_text,
-            copy_pin=config.copy_pin,
-        ), profile
+            source_byte_count=config.source_byte_count, copy_pin=pin, trend_grains=grains,
+        )
+        if isinstance(pin, MvpV4Pin):
+            try:
+                validate_tenant_request(
+                    operation, profile, request,
+                    offline_fixture=v10_receiver.qualification == "OFFLINE_FIXTURE",
+                )
+            except ProviderCallError:
+                raise NativeInputsUnavailable() from None
+        return operation, profile
 
     def v10_command(db: Session, actor: Actor, case_id: UUID, purpose: str
                     ) -> NativeReceiveCommandRow | None:
@@ -586,7 +614,7 @@ def register_native_response_routes(
             def guard(save_db: Session) -> None:
                 # Native session validation touches the password session row.
                 # Reuse the save transaction to avoid waiting on its own lock.
-                if not verify(save_db) or not exchange.report_save_lease_current():
+                if not verify(save_db) or not exchange.report_save_lease_current(original):
                     raise StaleVersion()
 
             try:
