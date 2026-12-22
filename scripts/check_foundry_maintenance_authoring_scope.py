@@ -70,6 +70,128 @@ INDEX_PRODUCT_PINS = {
         "871b529125ceedb32038b2d425683421b7c1be1c541a9413c7b99d9c92f0cff4",
 }
 
+# APBRA-160. Read the earlier registration and binding repair from their actual
+# releases when the new registration must replace the two checker files.
+INDEX_RELEASE = "37e678ce79a1859231fce44a16c9038dc99f38d2"
+INDEX_HEAD = "c6c8854b46c0046d1660d409aac22893d5d0aedc"
+INDEX_TREE = "9d571899eb292716724327e1cc5a3ecbefb0be59"
+INDEX_WRAPPER = "cd11e926f6e5f3536d26ad1fe3e6f0d3a3ca1f5847025d2505574783e83021b4"
+INDEX_HELPER = "a5d74a0f3172d1f7b5c1133400aa79e09c9b2a2bef518315eb97cb6e6915ad6e"
+TENANT_BASE = "6ed059636b22ab1fdab3591c20bb4eacfe9a44ab"
+TENANT_BASE_HEAD = "c9b0914b4bfac41883e4978daa04857ec3ee6d93"
+TENANT_BASE_TREE = "b399c58a30612f82c20c4965c276b85badcf6415"
+TENANT_PRODUCT = "agent/APBRA-DEVOPS/APBRA-160-tenant-foundry-direct"
+TENANT_ISSUER = TENANT_PRODUCT + "-issuance"
+TENANT_TASK = "tasks/APBRA-160-tenant-foundry-direct-20261222.json"
+TENANT_TEST = "tests/bootstrap/test_tenant_foundry_direct_scope.py"
+TENANT_PINS = {
+    TENANT_TASK: "ea7bbc7d04e555287869f8a81c13f2a6bbdc66f56f6e26c399139718d4de3f9e",
+    TENANT_TEST: "e36a8e08c0347b76b431a980c17d512191593e6534cef53f7952e9501c1fd9a5",
+}
+TENANT_PACKET = frozenset(TENANT_PINS) | {WRAPPER, AUTHOR_HELPER}
+TENANT_REGRESSION = "apps/api/tests/test_tenant_foundry_direct.py"
+TENANT_EXISTING = frozenset({
+    "apps/api/src/apbra_api/foundry_v10_demo_receiver.py",
+    "apps/api/src/apbra_api/foundry_v10_report_transport.py",
+    "apps/api/src/apbra_api/native_response_api.py",
+})
+TENANT_FILES = TENANT_EXISTING | {TENANT_REGRESSION}
+
+
+def tenant_direct_present(root):
+    return any(os.path.lexists(root / name) for name in (*TENANT_PINS, TENANT_REGRESSION))
+
+
+def tenant_direct_task(root):
+    author_task(root)
+    if not author_exact_files(root, TENANT_PINS):
+        raise ValueError("Tenant agent task or regression differs")
+    task = json.loads((root / TENANT_TASK).read_bytes())
+    if (task["task_id"], task["base_commit"], task["branch"], set(task["allowed_paths"])) != (
+            REPORT_DOCS_ISSUE, TENANT_BASE, TENANT_PRODUCT, TENANT_FILES):
+        raise ValueError("Unexpected tenant agent scope")
+    return task
+
+
+def tenant_predecessors(root, reader, meta):
+    git, ref = meta["git"], meta["ref"]
+    return (
+        reader["parents"](root, git, INDEX_RELEASE) == [INDEX_BASE, INDEX_HEAD]
+        and ref(root, INDEX_RELEASE + "^{tree}") == INDEX_TREE
+        and author_exact_entries(root, git, INDEX_RELEASE, INDEX_PINS | {
+            WRAPPER: INDEX_WRAPPER, AUTHOR_HELPER: INDEX_HELPER})
+        and reader["parents"](root, git, TENANT_BASE) == [INDEX_RELEASE, TENANT_BASE_HEAD]
+        and ref(root, TENANT_BASE + "^{tree}") == TENANT_BASE_TREE
+        and author_exact_entries(root, git, TENANT_BASE, author_tool_pins(True))
+    )
+
+
+def tenant_transition(root, reader, meta, raw, main, head):
+    """Require the exact first registration, then one separate four-path child."""
+    git, delta = meta["git"], meta["changed"]
+    issued = released = active = None
+    previous = TENANT_BASE
+    covered = {}
+    for revision in git(root, "rev-list", "--first-parent", "--reverse", TENANT_BASE + ".." + main).decode().split():
+        parents = reader["parents"](root, git, revision)
+        changes = delta(root, previous, revision)
+        if not parents or parents[0] != previous:
+            raise ValueError("Invalid tenant report release ancestry")
+        if changes & (TENANT_PACKET | TENANT_FILES):
+            if (previous == TENANT_BASE and changes == TENANT_PACKET
+                    and meta["owner_merge"](root, revision, TENANT_ISSUER, changes)
+                    and meta["matches_commit"](root, changes, revision, raw)):
+                issued = revision
+            elif (previous == issued and changes == TENANT_FILES
+                  and meta["owner_merge"](root, revision, TENANT_PRODUCT, changes)
+                  and meta["matches_commit"](root, changes, revision, raw)):
+                released = revision
+            else:
+                raise ValueError("Unexpected tenant report transition")
+        if released:
+            covered[revision] = TENANT_EXISTING
+            if len(parents) == 2 and meta["ref"](root, revision + "^{tree}") == meta["ref"](root, parents[1] + "^{tree}"):
+                covered[parents[1]] = TENANT_EXISTING
+        previous = revision
+
+    if not issued:
+        if main != TENANT_BASE or not docs_checkout_candidate(
+                root, reader, meta, raw, main, TENANT_ISSUER, TENANT_PACKET):
+            raise ValueError("Tenant report registration requires exact PR226")
+        active = TENANT_ISSUER
+    elif delta(root, main, head) & (TENANT_PACKET | TENANT_FILES):
+        if released or main != issued or not docs_checkout_candidate(
+                root, reader, meta, raw, main, TENANT_PRODUCT, TENANT_FILES):
+            raise ValueError("Only the issued tenant agent successor is eligible")
+        active = TENANT_PRODUCT
+
+    implemented = bool(released or active == TENANT_PRODUCT)
+    required = TENANT_FILES if implemented else TENANT_EXISTING
+    if (any(not safe(root, name) or (root / name).stat().st_mode & 0o111 for name in required)
+            or not meta["matches_commit"](root, required, head, raw)
+            or not implemented and (os.path.lexists(root / TENANT_REGRESSION)
+                                    or not meta["matches_commit"](root, required, TENANT_BASE, raw))):
+        raise ValueError("Unsafe tenant report product or predecessor")
+    covered[head] = TENANT_EXISTING if implemented else frozenset()
+    return main, head, issued, released, active, covered
+
+
+_tenant_previous_inputs = _li
+
+
+def _li(root, modules):
+    # Project only the already proved replacement of the three runtime entries
+    # into their PR226 bytes. The new API test has no earlier history.
+    reader, meta = _tenant_previous_inputs(root, modules)
+    state = author_state(root)
+    direct = state[4] if state else None
+    if not direct or not (direct[3] or direct[4] == TENANT_PRODUCT):
+        return reader, meta
+    return download_previous_view(root, reader, meta, lambda directory, path: (directory / path).read_bytes(),
+                                  base=TENANT_BASE, state=lambda _: direct)[:2]
+
+
+
 _author_current_preimage = maintenance_preimage
 
 
@@ -90,7 +212,7 @@ def author_previous_wrapper(data):
 
 
 def maintenance_preimage(data):
-    if _sh(data) in (AUTHOR_OLD_WRAPPER, AUTHOR_CORRECTION_WRAPPER):
+    if _sh(data) in (AUTHOR_OLD_WRAPPER, AUTHOR_CORRECTION_WRAPPER, INDEX_WRAPPER):
         before = data.partition(b"\n# MAINTENANCE-AUTHORING\n")[0]
         restored = before.replace(b" = _nw =", b" =", 1).replace(b"_nw", b"INVITATION_READBACK_WRAPPER")
         if _sh(restored) != "39e05ad8e0c0a7b9b4b19bf1e23424c067f17b8a3f2763bca29db30fb02fd287":
@@ -209,6 +331,13 @@ def author_physical(root):
     git, ref, delta = (meta[key] for key in ("git", "ref", "changed"))
     main, head = ref(root, meta["MAIN"]), ref(root, "HEAD")
     raw = lambda directory, path: (directory / path).read_bytes()
+    direct = None
+    if tenant_direct_present(root):
+        tenant_direct_task(root)
+        if (not indexing or not meta["ancestor"](root, TENANT_BASE, main)
+                or not tenant_predecessors(root, reader, meta)):
+            raise ValueError("Tenant connection requires the protected PR225 and PR226 releases")
+        direct = tenant_transition(root, reader, meta, raw, main, head)
     frozen_label = LABEL_PACKET | LABEL_WEB.keys()
     existing = AUTHOR_PACKET | frozen_label
     if corrected:
@@ -217,6 +346,8 @@ def author_physical(root):
         existing |= INDEX_PACKET
         if not corrected or not meta["ancestor"](root, INDEX_BASE, main):
             raise ValueError("Maintenance indexing requires the actual PR224 release")
+    if direct:
+        existing |= TENANT_PACKET
     if (not meta["ancestor"](root, AUTHOR_BASE, main)
             or not meta["ancestor"](root, main, head)
             or git(root, "status", "--porcelain", "--untracked-files=all", "-z")
@@ -263,12 +394,17 @@ def author_physical(root):
                 product = revision
             elif (indexing and previous == product == INDEX_BASE and changed == INDEX_PACKET
                   and meta["owner_merge"](root, revision, INDEX_ISSUER, changed)
-                  and meta["matches_commit"](root, changed, revision, raw)):
+                  and (revision == INDEX_RELEASE if direct else meta["matches_commit"](root, changed, revision, raw))):
                 index_issuer = revision
             elif (index_issuer and previous == index_issuer and changed == INDEX_PRODUCT_PINS.keys()
                   and meta["owner_merge"](root, revision, INDEX_PRODUCT, changed)
                   and author_exact_entries(root, git, revision, author_tool_pins(True))):
+                if direct and revision != TENANT_BASE:
+                    raise ValueError("Tenant connection predecessor differs")
                 index_product = revision
+            elif direct and revision == direct[2] and changed == TENANT_PACKET and previous == index_product:
+                # tenant_transition already verified the ordinary merge and its exact four entries.
+                active = None
             else:
                 raise ValueError("Unexpected maintenance authoring release transition")
         covered[revision] = label_overlay
@@ -289,6 +425,8 @@ def author_physical(root):
     elif (index_issuer and main == index_issuer and docs_checkout_candidate(
             root, reader, meta, raw, main, INDEX_PRODUCT, frozenset(INDEX_PRODUCT_PINS))):
         active = INDEX_PRODUCT
+    elif direct and direct[4]:
+        active = direct[4]
     elif delta(root, main, head) & watched:
         if (main != (correction if corrected else registered)
                 or not docs_checkout_candidate(root, reader, meta, raw, main, AUTHOR_PRODUCT, AUTHOR_PATHS)
@@ -307,7 +445,7 @@ def author_physical(root):
         raise ValueError("Maintenance authoring files require regular non-executable sources")
     covered[head] = label_overlay
     label = main, head, AUTHOR_LABEL_ISSUER, AUTHOR_BASE, None, covered
-    return correction if corrected else registered, active, label, index_issuer
+    return correction if corrected else registered, active, label, index_issuer, direct
 
 
 def author_exact_entries(root, git, revision, pins):
@@ -358,12 +496,14 @@ def label_state(root):
 def issued_v7_branch(branch):
     return branch in {
         AUTHOR_ISSUER, AUTHOR_PRODUCT, AUTHOR_CORRECTION_BRANCH, INDEX_ISSUER, INDEX_PRODUCT,
+        TENANT_ISSUER, TENANT_PRODUCT,
     } or _author_previous_branch(branch)
 
 
 @historical_fixture_invocation
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
     scopes = {
+        TENANT_ISSUER: TENANT_PACKET, TENANT_PRODUCT: TENANT_FILES,
         AUTHOR_ISSUER: AUTHOR_PACKET, AUTHOR_CORRECTION_BRANCH: AUTHOR_CORRECTION_PATHS,
         AUTHOR_PRODUCT: AUTHOR_PATHS, INDEX_ISSUER: INDEX_PACKET, INDEX_PRODUCT: frozenset(INDEX_PRODUCT_PINS),
     }
@@ -372,7 +512,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         state = author_state(root)
         physical = os.path.lexists(root / ".git")
         if (identity == AUTHOR_INVENTORY or not physical
-                and (selected or (paths or set()) & (AUTHOR_PATHS | set(AUTHOR_CORRECTION_PINS) | INDEX_PINS.keys()))):
+                and (selected or (paths or set()) & (AUTHOR_PATHS | set(AUTHOR_CORRECTION_PINS)
+                                               | INDEX_PINS.keys() | TENANT_PINS.keys() | {TENANT_REGRESSION}))):
             raise ValueError("Maintenance inventory is not task authority")
         if selected and (not state or identity != REPORT_DOCS_ISSUE or state[1] != branch or paths != scopes[branch]):
             raise ValueError("Unissued maintenance authoring scope")
@@ -395,6 +536,10 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         indexing = author_indexing_task(root) if author_indexing_present(root) else None
         if indexing and (schema_errors(schema, indexing) or task_errors(indexing, catalog, source) or not ready(indexing)):
             raise ValueError("Maintenance indexing contract is invalid")
+        tenant = tenant_direct_task(root) if tenant_direct_present(root) else None
+        if tenant and (not indexing or schema_errors(schema, tenant)
+                       or task_errors(tenant, catalog, source) or not ready(tenant)):
+            raise ValueError("Invalid tenant agent registration")
         corrected = author_correction_present(root)
         if corrected:
             correction = author_correction_task(root)
@@ -410,6 +555,10 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                 # Whole-tree scanning still checks every file. This entry never
                 # advertises a real task identity or selectable branch.
                 inventory_paths = AUTHOR_CORRECTION_PATHS | (INDEX_PACKET if indexing else set())
+                if tenant:
+                    inventory_paths |= TENANT_PACKET
+                    if os.path.lexists(root / TENANT_REGRESSION):
+                        inventory_paths |= {TENANT_REGRESSION}
                 if author_static_inventory(root):
                     inventory_paths |= AUTHOR_PATHS
                 inventory = dict(correction, task_id=AUTHOR_INVENTORY, branch="",
@@ -424,6 +573,13 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
             authorities += ((index_issuer, INDEX_PACKET),)
             if state[3]:
                 authorities += ((dict(indexing, base_commit=state[3]), scopes[INDEX_PRODUCT]),)
+        if state and tenant:
+            registration = dict(tenant, branch=TENANT_ISSUER, execution_id=tenant["execution_id"] + "-ISSUANCE",
+                                allowed_paths=sorted(TENANT_PACKET), restricted_paths=issuer["restricted_paths"])
+            authorities += ((registration, TENANT_PACKET),)
+            direct = state[4]
+            if direct[2]:
+                authorities += ((dict(tenant, base_commit=direct[2]), TENANT_FILES),)
         return authorities, faults
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return (), ["Maintenance authoring scope denied: " + str(error)]
