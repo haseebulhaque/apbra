@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261223-REPORT-DOCUMENTATION",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Align the repository guides and Codex instructions with the agreed tenant-selected Foundry report workflow.",
+  "requirements": [
+    "Preserve the exact 22 reviewed replacements and one obsolete page removal from APBRA-160 comment 11314. Preserve the immutable sales pack, code-loaded guidance, tests, security and release controls.",
+    "Foundry clarifies the request and generates and compiles the complete editable Power BI project. APBRA owns access, complete authorised conversation history, matching responses, unchanged originals, private requests, explicit co-ownership within the organisation and version restoration.",
+    "Document the remaining difference between the released writer check and the MVP decision. Users judge report accuracy. A documentation edit grants no change to file handling, access or runtime behaviour.",
+    "Use the signed-in Create report browser journey for maintenance first and sales second. No test-specific logic or configured answers, seeded requests or direct backend substitutes."
+  ],
+  "adrs": [
+    "docs/decisions/implementation-baseline.md",
+    "docs/decisions/solo-owner-process.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 PLAN 11315. GitHub #193. Haseeb Ul Haque selected the four governance files and the subsequent separate documentation review. Source IDs retain predecessor lineage. The current Confluence sources follow.",
+    "03.08 v31 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "01.10 v95 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "03.02 v8 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932402",
+    "14.03 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965562",
+    "15.06 v5 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965642",
+    "22.05 v12 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060"
+  ],
+  "allowed_paths": [
+    "AGENTS.md",
+    "AI-RAG-SPEC.md",
+    "ARCHITECTURE.md",
+    "DATA-MODEL.md",
+    "MVP-ACCEPTANCE-CRITERIA.md",
+    "POWERBI-GENERATION-SPEC.md",
+    "README.md",
+    "REQUIREMENTS.md",
+    "SECURITY.md",
+    "apps/api/README.md",
+    "apps/web/README.md",
+    "docs/decisions/foundry-v10-report-transport.md",
+    "docs/decisions/foundry-v7-qualification.md",
+    "docs/decisions/implementation-baseline.md",
+    "docs/decisions/solo-owner-process.md",
+    "docs/engineering/APBRA-27-build-contract.md",
+    "docs/engineering/bootstrap-evidence.md",
+    "docs/engineering/capstone-evidence.md",
+    "docs/engineering/codex-handoff.md",
+    "docs/engineering/public-repository-review.md",
+    "docs/engineering/repository-controls.md",
+    "docs/engineering/review-20260916.md",
+    "tests/bootstrap/evaluation/README.md"
+  ],
+  "restricted_paths": [
+    ".github/**",
+    "apps/web/knowledge/**",
+    "apps/web/src/**",
+    "apps/api/src/**",
+    "apps/api/tests/**",
+    "apps/foundry_maintenance_author/**",
+    "tests/bootstrap/fixtures/**",
+    "scripts/**",
+    "tasks/**",
+    "infra/**",
+    "workers/**",
+    "packages/**",
+    ".env*",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "The ordinary PR231 tree and registration ancestry are mandatory. Only the ordinary owner merge of this registration permits the exact 23-path documentation change. Check every approved file and the one deletion. Preserve all original history and checks.",
+    "Validate predecessor requirements on their original verified revisions. Recheck the live checkout and all links independently. Record document review separately from implementation and browser acceptance."
+  ],
+  "verification_required": [
+    "Verify exact direct, detached hosted and ordinary merge shapes for both stages. Reject stale, mixed, premature, unsafe, replayed or altered changes and incomplete history. Run CI policy, scope, complete governance tests, Linux secret scan, fresh separate review and all required hosted checks. Haseeb merges manually."
+  ],
+  "out_of_scope": [
+    "No application, imported knowledge, test fixture, CI, cloud, model, spend, shared v7, permissions or deployment changes. No command or browser test may create a live report under this task."
+  ],
+  "escalate_when": [
+    "Scope, sources or evidence differ, tests fail, or another file is required. Retain the original outcomes."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex through authenticated GitHub haseebulhaque. APBRA-DEVOPS 0.1 for governance and repository-wide publication of the APBRA-DOCS text.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "b54a61d584dc8af884f793715ab7285359a89dcf",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-report-documentation",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the ordinary owner merge on this base issues the separate exact documentation successor. Rebind its base to the actual merge and refresh review and CI.",
+  "dependencies": [
+    "PR231 b54a61d584dc8af884f793715ab7285359a89dcf and tree 8339fb9567cb89f060ea9ab0d8eee5b1bbb47a56.",
+    "Original text review ec17bbc74f22588726170f467e3125331264a5d0. See comment 11314."
+  ]
+}
