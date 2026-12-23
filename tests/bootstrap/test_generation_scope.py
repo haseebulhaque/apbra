@@ -37,7 +37,10 @@ class GenerationScopeTests(unittest.TestCase):
                 for name in names:
                     target = root / name
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(ROOT / name, target)
+                    if name == c.pn["GUIDE_REMOVED"]:
+                        target.write_bytes(c.pn["guide_historical_document"](ROOT, name))
+                    else:
+                        shutil.copyfile(ROOT / name, target)
                 if mutation is None:
                     (root / task_path).unlink()
                 elif isinstance(mutation, dict):

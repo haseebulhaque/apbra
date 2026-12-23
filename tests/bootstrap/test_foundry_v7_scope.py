@@ -26,12 +26,18 @@ def fixture():
         for path in paths:
             target = root / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / path, target)
+            if path == SCOPE["ADR"]:
+                target.write_bytes(CHECKER["pn"]["guide_historical_document"](ROOT, path))
+            else:
+                shutil.copyfile(ROOT / path, target)
         yield root
 
 
 class FoundryV7RegistrationTests(unittest.TestCase):
     def validate(self, root):
+        if root == ROOT:
+            with fixture() as historical:
+                return self.validate(historical)
         return SCOPE["validate"](
             root, CATALOG, CHECKER["schema_errors"], CHECKER["task_errors"],
         )
@@ -97,10 +103,11 @@ class FoundryV7RegistrationTests(unittest.TestCase):
                 self.assertIn("not been issued", SCOPE["phase_errors"](
                     ROOT, task, SCOPE["ISSUE"], branch, paths,
                 )[0])
-                bound, faults = SCOPE["bind"](
-                    ROOT, CATALOG, CHECKER["schema_errors"], CHECKER["task_errors"],
-                    SCOPE["ISSUE"], branch, paths,
-                )
+                with fixture() as historical:
+                    bound, faults = SCOPE["bind"](
+                        historical, CATALOG, CHECKER["schema_errors"], CHECKER["task_errors"],
+                        SCOPE["ISSUE"], branch, paths,
+                    )
                 self.assertEqual(bound, ())
                 self.assertTrue(faults)
 
@@ -224,3 +231,23 @@ class FoundryV7RegistrationTests(unittest.TestCase):
         self.assertEqual(original(*arguments, altered, candidate), set())
         self.assertEqual(original(*arguments, overlap, "f" * 40), set())
         self.assertEqual(original(ROOT, CHECKER, "APBRA-85", *expected[1:], overlap, candidate), set())
+
+
+    def test_document_read_requires_exact_staging_and_generation_sources(self):
+        helper = CHECKER["pn"]["V3"]
+        for name, inverse, addition in (
+            ("test_generation_scope.py", "strip_generation_document_adapter", "_GENERATION_READ"),
+            ("test_historical_fixture_staging_20261012_scope.py",
+             "strip_historical_staging_adapter", "_STAGING_READ"),
+        ):
+            path = "tests/bootstrap/" + name
+            current = (ROOT / path).read_text()
+            original = SCOPE["git"](ROOT, "show", CHECKER["pn"]["GUIDE_RELEASE"] + ":" + path).decode()
+            if addition == "_STAGING_READ":
+                original = helper["_prior_staging_inverse"](original)
+            self.assertEqual(helper[inverse](current), original)
+            change = helper[addition]
+            for bad in (current.replace(change, "", 1), current + change,
+                        current.replace(change, change.rstrip() + " \n", 1), current + "\n"):
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    helper[inverse](bad)

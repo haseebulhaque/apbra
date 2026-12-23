@@ -875,6 +875,51 @@ GUIDE_TEXT = {
 }
 GUIDE_PATHS = frozenset(GUIDE_TEXT)
 GUIDE_REMOVED = "docs/engineering/capstone-evidence.md"
+# Only the actual PR233 merge can authorise the separate historical correction.
+GUIDE_RELEASE = "f5beefad944467b494b101844fdfd5f20af6c629"
+GUIDE_CORRECTION = "agent/APBRA-DEVOPS/APBRA-160-report-documentation-history"
+GUIDE_HISTORY = {
+    "scripts/check_ci_browser_registration_v3.py": "fb8d8bf7c61fde0d74cfe45d5f873f30bac35e614ccd7995f3b3372e19560602",
+    "tests/bootstrap/test_generation_scope.py": "3b40cc5d563af7ab68d0b15907e4ee5eaa5d81bb9135f4305b0e5a3d0d4c7626",
+    "tests/bootstrap/test_historical_fixture_staging_20261012_scope.py": "d12f61c7ee27f5ed426d05c08a4f1c302f22effd6b1e0097261746eb1e512353",
+    "tests/bootstrap/test_foundry_v7_scope.py": "229d01737222a6905ad85f7d224ca6441232fcc05f52e304fc2625270041d9bf",
+}
+GUIDE_REPAIR = frozenset(GUIDE_HISTORY) | {AUTHOR_HELPER, WRAPPER}
+GUIDE_ORIGINALS = {
+    GUIDE_REMOVED: "16925ddfa87352ac21d9629d69410b7edaa648ced81e189c1dade7ec805e043d",
+    "docs/decisions/foundry-v7-qualification.md": "016401fadf78e113faf7aac7d0b7915188f8235256b16a85d669300a40b00602",
+}
+GUIDE_BASELINE = "docs/decisions/implementation-baseline.md"
+GUIDE_PERMALINK = "https://github.com/haseebulhaque/apbra/blob/" + GUIDE_RELEASE + "/apps/api/src/apbra_api/foundry_v10_report_transport.py"
+GUIDE_REVISED = GUIDE_TEXT | {GUIDE_BASELINE: "d3032b1dc7f6f0f715f434e846e7a2becaec9d65f0818726ef2b296b45fea6b3"}
+_guide_v3_safe = v3_safe
+
+
+def v3_safe(root):
+    # Historical readers still require the exact original V3 or parallel helper.
+    if _guide_v3_safe(root):
+        return True
+    if not author_exact_files(root, {V3_PATH: GUIDE_HISTORY[V3_PATH]}):
+        return False
+    before, marker, _ = (root / V3_PATH).read_bytes().partition(
+        b"\n\n# Project just the two documentary fixture reads back to their reviewed sources.")
+    return bool(marker) and _sh(before) == PARALLEL_PINS[V3_PATH]
+
+
+def guide_historical_document(root, path):
+    """Read one historical test input only after verifying the actual release stage."""
+    expected = GUIDE_ORIGINALS[path]
+    active, releases, _, meta = guide_checkout(root)
+    if not releases or releases[0] != GUIDE_RELEASE:
+        raise ValueError("A historical guide requires actual PR233")
+    if active != GUIDE_BRANCH and len(releases) < 3 and not author_exact_files(root, {path: expected}):
+        raise ValueError("Unexpected change before documentation release")
+    original = meta["git"](root, "show", GUIDE_RELEASE + ":" + path)
+    if _sh(original) != expected:
+        raise ValueError("Historical guide differs from the original registration")
+    return original
+
+
 _guide_prior_stage = stage_authorities
 _guide_prior_qualified = qualified_paths
 _guide_prior_branch = issued_v7_branch
@@ -882,7 +927,7 @@ _guide_prior_receiver = verify_isolated_copy_receiver_fixture
 
 
 def issued_v7_branch(branch):
-    return branch in (GUIDE_ISSUER, GUIDE_BRANCH) or _guide_prior_branch(branch)
+    return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -901,8 +946,14 @@ def guide_contract(root, catalog, schema_errors, task_errors):
 
 def guide_inventory(root):
     if os.path.lexists(root / GUIDE_REMOVED) or not author_exact_files(
-            root, {k: v for k, v in GUIDE_TEXT.items() if k != GUIDE_REMOVED}):
+            root, {k: v for k, v in GUIDE_REVISED.items() if k != GUIDE_REMOVED}):
         raise ValueError("Documentation entries or deletion differ from the reviewed candidate")
+    baseline = (root / GUIDE_BASELINE).read_bytes()
+    if (baseline.count(GUIDE_PERMALINK.encode()) != 1 or
+            _sh(baseline.replace(GUIDE_PERMALINK.encode(),
+                                 b"../../apps/api/src/apbra_api/foundry_v10_report_transport.py", 1))
+            != GUIDE_TEXT[GUIDE_BASELINE]):
+        raise ValueError("Documentation change exceeds the approved permanent link")
 
 
 def guide_checkout(root):
@@ -923,6 +974,14 @@ def guide_checkout(root):
     releases = git(root, "rev-list", "--first-parent", "--reverse",
                    GUIDE_BASE + ".." + main).decode().split()
     steps = ((GUIDE_ISSUER, GUIDE_PACKET), (GUIDE_BRANCH, GUIDE_PATHS))
+    actual = bool(releases and releases[0] == GUIDE_RELEASE)
+    if actual:
+        steps = (steps[0], (GUIDE_CORRECTION, GUIDE_REPAIR), steps[1])
+    elif releases:
+        # A historical four-file reconstruction uses this exact checker on PR231.
+        # A different merge of the original issuer must never unlock the correction.
+        if not author_exact_entries(root, git, releases[0], GUIDE_PINS | {AUTHOR_HELPER: _author_pin}):
+            raise ValueError("Unrecognised documentation issuer")
     if len(releases) > len(steps):
         raise ValueError("Unexpected release after the documentation successor")
     for revision, (branch, paths) in zip(releases, steps):
@@ -968,11 +1027,25 @@ def guide_checkout(root):
         content = (root / path).read_bytes()
         if hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest().encode() != oid:
             raise ValueError("Working file differs from committed entry")
-    if len(releases) == 2 or active == GUIDE_BRANCH:
+    if actual:
+        if len(releases) < 2 and active != GUIDE_CORRECTION:
+            raise ValueError("Historical correction has not been issued")
+        if (not author_exact_files(root, GUIDE_HISTORY | GUIDE_PINS | {AUTHOR_HELPER: _author_pin})
+                or not v3_safe(root) or not safe(root, WRAPPER)):
+            raise ValueError("Incorrect historical correction packet")
+        maintenance_preimage((root / WRAPPER).read_bytes())
+    if len(releases) == len(steps) or active == GUIDE_BRANCH:
         guide_inventory(root)
-    if releases and changed(root, releases[0], head) & GUIDE_PACKET:
+    if releases and changed(root, releases[0], head) & (GUIDE_PINS.keys() if actual else GUIDE_PACKET):
         raise ValueError("Documentation registration changed after release")
     return active, releases, reader, meta
+
+
+def guide_readback_only(active, releases):
+    # PR231-era comparisons exercise the prior checkout shape and unchanged
+    # receiver, but cannot grant documentation or subsequent product authority.
+    return bool(releases and releases[0] != GUIDE_RELEASE
+                and (active == GUIDE_BRANCH or len(releases) > 1))
 
 
 from contextlib import contextmanager
@@ -1023,7 +1096,9 @@ def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
         return _guide_prior_qualified(root, checker, identity, branch, paths, overlap, candidate)
     if (identity, branch, paths) != checker["delivery_context"](root):
         return set()
-    active, _, reader, meta = guide_checkout(root)
+    active, releases, reader, meta = guide_checkout(root)
+    if guide_readback_only(active, releases):
+        return set()
     if not author_exact_files(root, GUIDE_PINS) or (active and active != branch):
         return set()
     author_task(root)
@@ -1044,20 +1119,26 @@ def guide_static(root, catalog, schema_errors, task_errors, identity, branch, pa
     # The historical fixture suites use placeholders for deleted files. Only
     # restore the exact approved replacement entries required by the old rules.
     source = Path(__file__).resolve().parents[1]
+    # The tenant snapshot stops at PR227. Its original guide entries are identical
+    # to PR231. Read that shared tree only for non-authorising fixture inventory.
+    snapshot = "57b233b309393a183e881141dc3b5dbf96ade5de"
+    if git(source, "--no-replace-objects", "rev-parse", snapshot + "^{tree}").strip() != (
+            b"6404eae42a674572c4f4fdf535ae44fdf143eae6"):
+        raise ValueError("Unexpected historical inventory tree")
     with tempfile.TemporaryDirectory(prefix="apbra-guide-inventory-") as folder:
         previous = Path(folder) / "inventory"
         shutil.copytree(root, previous, symlinks=True)
-        for path, digest in GUIDE_TEXT.items():
+        for path, digest in GUIDE_REVISED.items():
             if digest is None or not safe(root, path):
                 continue
             current = (root / path).read_bytes()
             if _sh(current) == digest and not (root / path).stat().st_mode & 0o111:
-                (previous / path).write_bytes(git(source, "--no-replace-objects", "show", GUIDE_BASE + ":" + path))
+                (previous / path).write_bytes(git(source, "--no-replace-objects", "show", snapshot + ":" + path))
         return _guide_prior_stage(previous, *args)
 
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
-    stages = {GUIDE_ISSUER: GUIDE_PACKET, GUIDE_BRANCH: GUIDE_PATHS}
+    stages = {GUIDE_ISSUER: GUIDE_PACKET, GUIDE_CORRECTION: GUIDE_REPAIR, GUIDE_BRANCH: GUIDE_PATHS}
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
@@ -1071,6 +1152,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                 raise ValueError("Static inventory cannot issue documentation")
             return guide_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
         active, releases, reader, meta = guide_checkout(root)
+        if guide_readback_only(active, releases):
+            raise ValueError("Reconstructed history cannot authorise the documentation successor")
         if selected:
             if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
                 raise ValueError("Documentation task, checkout and changed paths disagree")
@@ -1084,6 +1167,13 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                 prior, catalog, schema_errors, task_errors, *query)
         if faults or not selected:
             return authorities, faults
+        if active == GUIDE_CORRECTION:
+            correction = dict(task, assigned_agent="APBRA-DEVOPS", branch=GUIDE_CORRECTION,
+                              execution_id="APBRA-160-20261224-DOC-HISTORY",
+                              base_commit=GUIDE_RELEASE, allowed_paths=sorted(GUIDE_REPAIR),
+                              objective="Preserve historical document tests for the PR233 successor.",
+                              restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "infra/**"])
+            return authorities + ((correction, GUIDE_REPAIR),), []
         if active == GUIDE_ISSUER:
             registration = dict(task, assigned_agent="APBRA-DEVOPS", branch=GUIDE_ISSUER,
                                 execution_id=task["execution_id"] + "-ISSUANCE",
@@ -1091,7 +1181,7 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                                 restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
             return authorities + ((registration, GUIDE_PACKET),), []
         if active == GUIDE_BRANCH:
-            return authorities + ((dict(task, base_commit=releases[0]), GUIDE_PATHS),), []
+            return authorities + ((dict(task, base_commit=releases[-1]), GUIDE_PATHS),), []
         return authorities, []
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return (), ["Documentation registration denied: " + str(error)]
