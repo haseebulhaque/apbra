@@ -449,3 +449,41 @@ def workflow_projection(root, text):
     if hashlib.sha256(text.encode()).hexdigest() == PARALLEL_WORKFLOW_SHA:
         text = parallel_policy()["previous_workflow"](text)
     return _project_v3_workflow(root, text)
+
+
+# Project just the two documentary fixture reads back to their reviewed sources.
+# All pre-existing workflow and fixture checks above remain byte-for-byte intact.
+_prior_staging_inverse = strip_historical_staging_adapter
+_GENERATION_COPY = "                    shutil.copyfile(ROOT / name, target)\n"
+_GENERATION_READ = '''                    if name == c.pn["GUIDE_REMOVED"]:
+                        target.write_bytes(c.pn["guide_historical_document"](ROOT, name))
+                    else:
+                        shutil.copyfile(ROOT / name, target)
+'''
+_STAGING_READ = '''            if name == 'test_generation_scope.py':
+                new = ast.parse(c.pn['V3']['strip_generation_document_adapter'](current))
+'''
+
+
+def _document_preimage(source, addition, original, digest):
+    if source.count(addition) != 1:
+        raise ValueError("Missing, duplicate or altered historical document read")
+    restored = source.replace(addition, original, 1)
+    if hashlib.sha256(restored.encode()).hexdigest() != digest:
+        raise ValueError("Historical test differs outside the document read")
+    return restored
+
+
+def strip_generation_document_adapter(source):
+    return _document_preimage(
+        source, _GENERATION_READ, _GENERATION_COPY,
+        "b3c5fc243840a4be68cac04899d2a8ab60930d6858a6894f678a1998e7a26e88",
+    )
+
+
+def strip_historical_staging_adapter(source):
+    restored = _document_preimage(
+        source, _STAGING_READ, "",
+        "9d408b29d75cf9a28a3c58f97cbcc68de7906b11492082915ce7275a773d8e66",
+    )
+    return _prior_staging_inverse(restored)

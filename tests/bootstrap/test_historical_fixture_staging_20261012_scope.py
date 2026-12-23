@@ -284,6 +284,8 @@ class HistoricalFixtureStagingScopeTests(unittest.TestCase):
             if name in {'test_foundry_qualification_scope.py', 'test_foundry_qualification_renewal_scope.py', 'test_foundry_qualification_renewal_20261011_scope.py'}:
                 current = c.pn['V3']['strip_historical_copy_adapter'](name, current)
             new = ast.parse(current)
+            if name == 'test_generation_scope.py':
+                new = ast.parse(c.pn['V3']['strip_generation_document_adapter'](current))
             old_generation_names = next(n.value for n in ast.walk(old) if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'names' for t in n.targets)) if name == 'test_generation_scope.py' else None
             new.body = [n for n in new.body if not (isinstance(n, ast.ImportFrom) and n.module == 'historical_fixture_staging')]
             for n in ast.walk(new):
