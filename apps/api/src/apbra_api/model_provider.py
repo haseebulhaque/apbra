@@ -1221,10 +1221,16 @@ def decode_foundry_contract(
         kind = item.get("type")
         if not isinstance(kind, str):
             raise ProviderCallError("MODEL_OUTPUT_INVALID")
+        if kind == "reasoning":
+            if unconnected or profile.configuration_id.startswith("mvp-v4:"):
+                # The transport imports provider types. Load its pin only on this route.
+                from .foundry_v10_report_transport import saved_v4_metadata
+
+                if not unconnected or not saved_v4_metadata(payload, item, profile):
+                    raise ProviderCallError("MODEL_TOOL_ACTION_UNSUPPORTED")
+            continue
         if unconnected and kind != "message":
             raise ProviderCallError("MODEL_TOOL_ACTION_UNSUPPORTED")
-        if kind == "reasoning":
-            continue
         if kind in {"mcp_call", "file_search_call", "mcp_list_tools"}:
             if item.get("status") not in (None, "completed") or item.get("error"):
                 raise ProviderCallError("MODEL_TOOL_FAILED")
