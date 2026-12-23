@@ -5031,8 +5031,8 @@ if _lf.is_file():
  exec(_ld)
 
 # MAINTENANCE-AUTHORING
-_author_seal = "9e89ce1e2fc43071cd38df04e912ea4baa9032be83880699d671150d624041dc"
-_author_pin = "6553f2a0eb4cd86a1bac61a86f86b37bd092399f5d91673d456126b26df6c141"
+_author_seal = "412fb293f30681b14c3e49151d83a8c631805497144520d07ab252f3a2c9e60f"
+_author_pin = "d3f9972f534d6c0444f4973c876462b984abc07bd7bc32f104e6be95f9f81501"
 _author_label_preimage = label_preimage
 
 def maintenance_preimage(data):
