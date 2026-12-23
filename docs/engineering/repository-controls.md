@@ -1,47 +1,23 @@
-# Repository control verification and open gates
+# Repository controls
 
-## Current state, 16 September 2026
+Use the [engineering instructions](../../AGENTS.md), [security policy](../../SECURITY.md) and [solo-owner process](../decisions/solo-owner-process.md) for each change.
 
-Repository haseebulhaque/apbra is public by owner decision. The owner configured the native ruleset through GitHub and removed every bypass actor. Readback of ruleset 23529228 confirms Active enforcement on the default branch, currently main; PR and conversation-resolution requirements; zero native approving reviews; APBRA Bootstrap Checks from GitHub Actions app 15368; strict up-to-date checking; deletion and non-fast-forward blocking. The response reports current_user_can_bypass=never.
+## Before publication
 
-[Accepted solo-owner process](../decisions/solo-owner-process.md) is authoritative for this bounded demonstration. The earlier private-plan licensing error and empty ruleset list are historical, resolved observations. The connector's lack of native administration does not prevent reading the owner-configured ruleset.
+- Check the actual protected main revision and issued task. Keep edits on an isolated branch with an exact list of permitted paths. Retain failed attempts and resolve differences against the current base.
+- Compare GitHub’s live default-branch rule with the [policy mirror](../../.github/rulesets/main-protection.json). The recorded ruleset is 23529228. Require a pull request, resolved conversations, strict up-to-date status checks and protection against deletion and non-fast-forward pushes. No bypass actors are permitted.
+- The selected process has zero native approving reviews. Code-owner and last-push approvals are off. CODEOWNERS assists routing. Require separate AI review of the actual base and head and Haseeb’s manual merge. A workflow result cannot attest to an independent reviewer.
 
-## Files and actual enforcement
+## Checks and evidence
 
-.github/rulesets/main-protection.json mirrors selected installed policy fields. Its presence does not apply a rule. The actual evidence is the live ruleset readback; no destructive push/delete/merge probe was performed. Native enforcement tests and GUI settings must never be claimed solely from JSON unit tests.
+Read the [workflow](../../.github/workflows/bootstrap.yml) for the current jobs. Verify **APBRA Bootstrap Checks** from GitHub Actions integration 15368 and all its required jobs on the exact proposed merge. Check complete governance coverage, API and web results, browser checks and the pinned Linux secret scan. Missing, skipped, timed-out or failed mandatory steps leave the change unqualified. Preserve the entire test inventory and all job limits.
 
-CODEOWNERS identifies the existing owner and assists routing; native code-owner review is not required in the solo process. Initial API-created commits retain native author metadata. They are not cryptographically signed by a fictitious reviewer. Public owner email/name metadata is separate from a password or token.
+Use standard ephemeral public GitHub-hosted Ubuntu runners with read-only repository access and no persisted checkout credentials. Keep workflow actions and the standalone scanner pinned. Do not use privileged PR execution, deployments, cloud credentials, production-connected runners, paid runners or automatic merge. Run the scanner over full fetched history and the tracked tree with redacted results. Never upload raw findings.
 
-## Merge gate
+The [policy checker](../../scripts/check_ci_policy.py) checks required commands and workflow structure. Maintain negative tests for missing or bypassed checks. The [scope checker](../../scripts/check_bootstrap.py) requires a valid task and bounded paths. A documentation change cannot waive either control.
 
-Bounded implementation -> fresh AI review against exact head/base -> required CI -> Haseeb manual merge. Native approving-review count is zero under an explicitly accepted decision, not a silent test workaround. Code-owner and last-push approval are off, and no bypass actors are configured. No collaborator invitation or second GitHub identity is required for this demonstration.
+## Before merge
 
-An AI review execution records reviewer runtime when exposed, exact revisions, findings, tests run/not run and the final recommendation. Same-session author self-review is not that independent execution. This PR remains draft until that review is available. No automatic approval or merge has been configured.
+Record the base, head, tested tree, review execution, hosted run, limitations and open findings. Requalify changed revisions. Check the live rule again if it changed. Repository files and past runs cannot prove current GitHub settings or certify a deployment.
 
-## Public CI boundary
-
-Use standard ubuntu-24.04 hosted runners, a contents-read token, pull_request/manual events, and checkout without persisted credentials. No production-connected runner, pull_request_target code execution, cloud identity, production secrets, automatic merge or paid runner. Actions and the standalone MIT Gitleaks CLI are pinned. Public CI is not permission to use billable model calls.
-
-The scanner uses complete fetched Git history and the tracked HEAD tree, offline synthetic detector checks and redacted results. Raw scan reports are not uploaded. This does not audit all native security alerts, forks, caches or unreachable objects. A no-finding result is bounded detection evidence, not proof that every possible secret is absent.
-
-The supplementary CI-policy checker requires the exact mandatory steps and rejects absent/scoped-away checks, job/step conditionals, ignored failures, shallow checkout, unapproved options and duplicate YAML mapping keys. It is intentionally narrow for bootstrap; APBRA-27 must evolve it through a reviewed contract, not delete it to admit product code. Authors can still propose modifications to policy code, so review remains necessary.
-
-## Licensing and availability preflight
-
-Public-repository branch rulesets are eligible on GitHub Free. The standard public hosted-runner path and standalone MIT scanner are selected; no paid push rules, merge queue or licensed scanner Action are used. Review storage/usage allowances before growth. Open-source-license selection for APBRA remains a separate owner decision.
-
-Codex/model access, Azure hosting, database operations, Power BI sharing and other platforms have separate entitlements and costs. Before configuring any of them: check official free features/limits, existing owner access, integration permissions and side effects; ask before purchases or material alternatives. A public GitHub repo does not grant unlimited Codex usage.
-
-## Open work
-
-The live native configuration and solo topology are verified. Remaining evidence: fresh independent AI review, owner merge decision, any specifically required safe enforcement tests, and APBRA-27's actual dependency/build verification. Product sources still carry their recorded status until owner acceptance is reconciled. No full application, tenancy, RAG, DAX, RLS or deployment assurance is claimed.
-
-See [SECURITY.md](../../SECURITY.md) for credential exposure handling. Rotation/revocation precedes coordinated cleanup; current-file deletion cannot recall published history or external copies.
-
-## References
-
-- https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets
-- https://docs.github.com/en/actions/reference/security/secure-use
-- https://developers.openai.com/codex/cloud/code-review/
-- https://developers.openai.com/codex/pricing/
-- https://github.com/gitleaks/gitleaks/blob/v8.30.1/LICENSE
+Check actual service permissions, licensing, quotas and cost before adopting external features. Obtain authorisation for material changes or new spend. Publishing source does not select a licence or grant access to Azure, model calls or customer data.

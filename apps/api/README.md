@@ -1,45 +1,23 @@
-# APBRA local API — protected cases, company lifecycle and tenant configuration
+# APBRA API
 
-APBRA-174 adds immutable per-company Tenant Settings versions. The current version, not deployment environment variables, governs clarification, upload, generation, provider selection, branding, terminology and guide behavior during ordinary operations. Deployment values are a development/test first-version seed only; they do not override an existing tenant. APBRA-151 creates a real company's version 1 from Haseeb's accepted **Private Preview Onboarding Tenant Settings Template v1** (Jira APBRA-151 comment 10406), never from `seed_settings()` or bootstrap environment values. Owner/Admin updates and restores create audited new versions with an expected-version concurrency check; members, experts without admin role, foreign-company actors and revoked actors cannot administer them.
+The API authenticates users, resolves their organisation and checks private request access. It coordinates the conversation with the agent selected under **Administration → Tenant settings → AI agent**. Foundry and its authorised tools generate and compile the editable project.
 
-The `GET/PUT /api/tenant-settings` and history/restore endpoints expose validated non-secret settings. A separate credential-replacement endpoint writes an encrypted tenant secret and returns only masked status/reference. The deployment-supplied `APBRA_TENANT_SECRET_KEYRING_JSON` defines the local AES-GCM adapter's active key and prior keys for rotation; it must remain outside source control and is not a tenant settings field. A managed secret backend could replace this adapter at the same provider-neutral boundary. A tenant may run without a provider/keyring when automatic generation is disabled. Enabling a provider requires an explicit qualified profile, protected credential and available keyring; a missing/invalid combination fails closed. Replacing or revoking a credential does not reveal plaintext or silently choose another provider.
+Read the [report contract](../../REQUIREMENTS.md) and [implementation status](../../docs/decisions/implementation-baseline.md) before changing the service. A fresh signed-in download still needs live acceptance.
 
-An accepted interpretation binds the material settings version. Model-generated questions may be optional or absent; user-requested Clarify/Enhance creates durable bounded cycles. An otherwise ready interpretation can be accepted with optional questions unanswered. Supported partial scope and omissions are disclosed, while mandatory blockers stop. Automatic ReportDesign remains untrusted until deterministic validation. Final candidate ZIPs include an exact-version-bound `Delivery-Guide.md`; the guide is not deployment or Desktop-runtime evidence.
+## Request handling
 
-This FastAPI service is the local/CI private reporting-case foundation. It uses PostgreSQL 17 for durable state and a provider-neutral APBRA identity/session boundary. The bundled issuer and synthetic identities exist only in the `development` and `test` profiles; the hosted profile cannot enable either the issuer or the bootstrap. APBRA-172 implements an Entra External ID-compatible OIDC profile and deterministic qualification tests; a real External ID sign-in has not yet run.
+- Derive internal user and organisation IDs from the current session and membership. Check request rights before disclosure, saving a result and serving a download.
+- Keep one request ID, the complete user-facing conversation and versioned input references. Send the full permitted conversation, confirmed requirements, authorised source data and internal identifiers. Create a separate session and generation ID for each attempt, including retries.
+- Resolve the tenant connection on the server. Match the returned file to this response and attempt. Fetch it immediately. Protect the original bytes, length, digest and version. A failed transfer preserves previous versions.
+- A user may download the original independently of business-quality or publication decisions. Sharing with an active colleague in the same organisation grants equal rights to this request only.
 
-Authentication establishes an external identity. Every protected operation separately rechecks the active APBRA membership and private-case grant held in PostgreSQL. Client-supplied company or role values are never authorization inputs.
+## Tenant connection
 
-## Local stack
+Tenant settings and version history expose non-secret configuration. The credential operation returns masked status. Keep the deployment keyring and provider secrets outside source control, browser responses and logs. Deployment defaults can seed a new development tenant. Subsequent ordinary operations use its saved settings.
 
-Prerequisites are Docker Desktop with Compose, Node.js 24, and a shell with `openssl`. Run from the repository root. Generate values in the current shell; do not save or commit them.
+## Local setup
 
-```sh
-export APBRA_POSTGRES_PASSWORD="$(openssl rand -hex 24)"
-export APBRA_SESSION_SECRET="$(openssl rand -hex 32)"
-docker compose up --build postgres api
-```
-
-The API applies the Alembic migration, runs the development bootstrap idempotently, and listens only on `http://127.0.0.1:8000`. Verify both the process and its database dependency:
-
-```sh
-curl --fail http://127.0.0.1:8000/api/health
-```
-
-Expected response:
-
-```json
-{"status":"ok","database":"ok"}
-```
-
-The persistent Compose volumes are `apbra_postgres_data`, `apbra_evidence_data`, `apbra_reference_data` and `apbra_artifact_data`. A normal stop/restart retains reports, immutable original and revised requests, requirements, qualified data, reference material, interpretations, confirmed contracts, automatic design attempts, generation attempts and validated candidates:
-
-```sh
-docker compose stop
-docker compose start
-```
-
-`docker compose down` also retains the named volume. Do not add `--volumes` unless deliberately deleting synthetic local data.
+Follow the [isolated local setup](../../README.md#run-the-local-application) in a fresh shell. Keep its unique Compose project name and environment for the commands below. The health endpoint checks database reachability. Use separate disposable data for automated tests. Do not reset developer or stakeholder volumes.
 
 ## Synthetic identities
 
@@ -65,7 +43,7 @@ Use the actual External ID external-tenant authority and discovery document, not
 
 An authenticated identity with no active company membership can call `POST /api/companies` with a validated display name and `Idempotency-Key`. The server derives the creator from the APBRA session. The browser cannot choose the company ID, identity, role, issuer, provider subject or initial settings. A single PostgreSQL transaction creates the company, its first `COMPANY_OWNER` membership, immutable Tenant Settings version 1 and current pointer, a durable identity-scoped replay record, creation audit and the selected session membership. The same identity, key and canonical name return the committed result on retry; a different command with the same identity/key conflicts. Concurrent first-company requests serialize on the identity. A company name is presentation data, not evidence of legal ownership, domain authority or external tenant control.
 
-The owner-approved private-preview template sets clarification to two rounds per cycle and ten overall, keeps expert escalation and automatic model generation disabled, and selects no provider or credential. The bounded generation/compiler capability remains available, while organization-specific naming, modeling, accessibility and terminology conventions start empty. The organization's name and display name use the validated company display name. Locale `en-AU`, timezone `Australia/Sydney`, preview branding, upload/clarification limits and governance settings are explicit accepted template values; they are editable in later audited Tenant Settings versions, not universal SaaS constants. Development/test `seed_settings()` remains separate and never determines a real company's version 1.
+A new organisation starts with its own versioned settings. Configure the authorised agent in Tenant settings before using a live connection. Keep development and test seed values separate from ordinary organisation configuration. An agent selection never grants report access.
 
 `GET/PATCH /api/profile` exposes and updates only the authenticated identity's mutable display name. Provider profile, issuer and subject stay immutable security identity. Company-scoped membership management cannot use a browser-supplied role or membership ID to cross company boundaries. A `COMPANY_ADMIN` cannot deactivate or promote a `COMPANY_OWNER`, and an ordinary deactivation cannot leave a company without an active owner. Membership does not grant access to every private case: exact case grants remain independently checked. Invitation replay cannot reactivate an inactive membership, and a stale selected membership must be recomputed from current active memberships before a company is presented.
 
@@ -115,7 +93,7 @@ Use the committed lock and a real PostgreSQL 17 database. SQLite and in-memory p
 Backend tests reset only a dedicated loopback database named `apbra_test`. It must be distinct from both the manual preview database (`apbra`) and the browser database (`apbra_e2e`). Target-changing libpq environment variables and connection query options are rejected before Alembic can connect or run DDL.
 
 ```sh
-docker compose exec postgres createdb -U apbra apbra_test
+docker compose --env-file apps/api/.env.example exec postgres createdb -U apbra apbra_test
 export APBRA_TEST_DATABASE_URL="postgresql+psycopg://apbra:${APBRA_POSTGRES_PASSWORD}@127.0.0.1:54321/apbra_test"
 uv --directory apps/api lock --check
 uv --directory apps/api sync --frozen --python 3.13
@@ -125,8 +103,6 @@ APBRA_DATABASE_URL="$APBRA_TEST_DATABASE_URL" uv --directory apps/api run --froz
 uv --directory apps/api run --frozen pytest
 ```
 
-APBRA-171 adds a provider-neutral, server-side structured-output boundary for requirement analysis and report-design proposals. The browser never receives provider configuration or credentials. A provider result is untrusted input: APBRA persists an immutable attempt, validates the exact current request, requirements, qualified data and reference digests, runs the canonical TypeScript contract, normalization, semantic-coverage, guardrail, compiler and candidate-validation path, and makes a design build-eligible only after every deterministic check passes. Reference PNG/JPEG files are stored separately from calculation data and remain explicitly `NOT_INTERPRETED` unless a future accepted capability profile and implementation proves otherwise.
+## Provider activation
 
-Bridge timeouts, bridge paths and storage roots remain explicit deployment/runtime inputs. `APBRA_UPLOAD_POLICY_JSON`, `APBRA_CLARIFICATION_POLICY_JSON` and `APBRA_GENERATION_POLICY_JSON` are required only to seed a first development/test tenant version; subsequent operations use the persisted effective version. Compose passes seed values through from the operator's environment and does not choose product policy. `APBRA_MODEL_PROVIDER_PROFILE_JSON` and `APBRA_MODEL_PROVIDER_API_KEY` are legacy seed inputs when expressly configured, never production defaults; an enabled tenant instead needs its explicit qualified profile and protected tenant credential. The deployment-owned `APBRA_QUALIFIED_PROVIDER_PROFILES_JSON` is an optional JSON array of explicitly qualified provider profiles, not tenant policy or a provider default. Owner/Admin may select only an entry in this catalogue and may lower, but not exceed, its approved operational budgets; profile identity and verified capabilities cannot be self-asserted. A missing catalogue permits disabled generation but no profile selection or enabled seed. Removing/changing an entry makes incompatible active profiles unavailable for new model calls until a qualified profile is selected. If the provider is disabled or a later call fails, intelligent analysis reports unavailable; it never substitutes the deterministic test simulator or invented meaning. `APBRA_TEST_SEMANTIC_SIMULATOR_ENABLED` is accepted only with `APBRA_PROFILE=test` for controlled harnesses. APBRA never selects a model, deployment, endpoint, region, quota or fallback implicitly. The compiler accepts at most six visuals per page and only `DAY`, `MONTH`, `QUARTER`, and `YEAR` trend grains; tenant policy may be narrower but cannot exceed those validated capabilities.
-
-Before enabling a real provider, verify the selected account's current official entitlement, structured-output support, quota, region, permissions and pricing. Enabling it may incur external-provider charges; the repository does not authorize purchases or paid capacity. A configuration change does not prove model quality, service availability, Power BI Desktop PASS, publishing, gateway credentials or successful deployment.
+Keep bridge timeouts, storage roots, input policies and generation settings within their issued scope. A configuration read does not establish runtime access or file retrieval. A provider call requires the applicable authority, current tenant access and usage limits. Never expose provider credentials to the browser or promote a test route into shared configuration.
