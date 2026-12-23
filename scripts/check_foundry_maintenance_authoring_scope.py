@@ -837,3 +837,241 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         return authorities, faults
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return (), ["Maintenance authoring scope denied: " + str(error)]
+
+
+# APBRA-160. One documentation successor after the ordinary PR231 release.
+GUIDE_BASE = "b54a61d584dc8af884f793715ab7285359a89dcf"
+GUIDE_TREE = "8339fb9567cb89f060ea9ab0d8eee5b1bbb47a56"
+GUIDE_PARENTS = ["8d9ee78082f55af11b5d7dadb056a78b573fab65", "71758b7a5f08143b5171c1e1bf9842fa6e593c9f"]
+GUIDE_ISSUER = "agent/APBRA-DEVOPS/APBRA-160-report-documentation-issuance"
+GUIDE_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-report-documentation"
+GUIDE_TASK = "tasks/APBRA-160-report-documentation-20261223.json"
+GUIDE_PINS = {'tasks/APBRA-160-report-documentation-20261223.json': 'e051243d2a63f12dd271bbf70861807f5f5a6fb1c1bc5d1f41bcd8372167936f', 'tests/bootstrap/test_report_documentation_successor_scope.py': 'f56b6bc6051b5e01c6b562a016fa3930480f9c55ce9bc0a7a83fcc3d482aa2eb'}
+GUIDE_PACKET = frozenset(GUIDE_PINS) | {WRAPPER, AUTHOR_HELPER}
+GUIDE_TEXT = {
+    "AGENTS.md": 'd97cd9f4f705d7fe08bb466841b67932da6fa9737b8f26314cb7dd5a2e317a6e',
+    "AI-RAG-SPEC.md": 'b1de2109edd4ba4831bc787e6450480aa262377617e3ba58c66269554f226e91',
+    "ARCHITECTURE.md": 'a38359d7e42b31a0a44a689ba26d312b5f88883b5bddd05e6f265fe852d4e358',
+    "DATA-MODEL.md": 'e2bd9eaafefb2f631c57d3bcbe93e7a140f70761bc7875bff7b02e591dda3d72',
+    "MVP-ACCEPTANCE-CRITERIA.md": 'b81fc408c5b7e082d999a6afb067366bf72f558da10ef459423ef76d254266be',
+    "POWERBI-GENERATION-SPEC.md": '0815783242fb74fb85fa062ecda1000c2d17e581b0b877209abdbc8900901997',
+    "README.md": '8d34ca694a786af44e69117fcaef80ad26f91335bd34247d6e1268c4c684cf22',
+    "REQUIREMENTS.md": '64d0d2eb81247bd00c728ddc1f1055edcc7101ee2cd7cb9b1960d8801982a70f',
+    "SECURITY.md": '5fe9737b005e03a50b45d4e9a8c533dc4bedc1f1a0239601aec5d0810b0f180b',
+    "apps/api/README.md": 'ab346f370583ae912540aa83f01a0fc987d4431e6aa001fcf3a8ac5bcd5ad15b',
+    "apps/web/README.md": 'a846e521d0569eb1ae9377068279ddc442beaa6203f89758be1e54a0d6991af6',
+    "docs/decisions/foundry-v10-report-transport.md": '1f31fed585a37ac0151d7a99a386a1ccf252f335ed1ac98f5ec1686c524b8fda',
+    "docs/decisions/foundry-v7-qualification.md": 'e4f940052495e322f231ce2b8c71b29f896a06c68325f2843424508c879161ea',
+    "docs/decisions/implementation-baseline.md": '452d3ae0bad498a61eda64a3128c2df8b03c836740a3f6bdb15c8cdab1f3631f',
+    "docs/decisions/solo-owner-process.md": '2f54928cb37329a7a7441c10abdd3ad103c8b1afe497f24473fcee5f76c48c6f',
+    "docs/engineering/APBRA-27-build-contract.md": 'ffd26c753413e17592b73d564f56c7e35f5be2ccb341a8a7d52b679bb7050600',
+    "docs/engineering/bootstrap-evidence.md": 'f6f5bc7abebe4111663bbc0d3693e7f1439f0636c2e097769e586569946e47fa',
+    "docs/engineering/capstone-evidence.md": None,
+    "docs/engineering/codex-handoff.md": '6802011b2663f8ca016721fda404e45645900bcf72379118f477d02061281b71',
+    "docs/engineering/public-repository-review.md": 'f66ffac8c98a891dd613fa5713243cd8a2ca1d4e2429a3f0719ddc1c5d1c55df',
+    "docs/engineering/repository-controls.md": '489211f09475dc40dc33c0fc916e59aed2ac4d73c7f9874e397a47d6f2fcbabc',
+    "docs/engineering/review-20260916.md": 'ef12d093ad56601381cac8790f52d1f41f29090f55dbab82fe5ea1ab5cfe067a',
+    "tests/bootstrap/evaluation/README.md": 'df019e8bfe0a5a6ad4102c9569c772624b4d5411875a722762ef9f05a3ad7061',
+}
+GUIDE_PATHS = frozenset(GUIDE_TEXT)
+GUIDE_REMOVED = "docs/engineering/capstone-evidence.md"
+_guide_prior_stage = stage_authorities
+_guide_prior_qualified = qualified_paths
+_guide_prior_branch = issued_v7_branch
+
+
+def issued_v7_branch(branch):
+    return branch in (GUIDE_ISSUER, GUIDE_BRANCH) or _guide_prior_branch(branch)
+
+
+def guide_contract(root, catalog, schema_errors, task_errors):
+    if not author_exact_files(root, GUIDE_PINS):
+        raise ValueError("Incomplete or altered documentation registration")
+    author_task(root)
+    task = json.loads((root / GUIDE_TASK).read_bytes())
+    schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+    source = json.loads((root / V10_SOURCE).read_bytes())
+    if (schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task)
+            or (task["task_id"], task["branch"], task["base_commit"], task["allowed_paths"])
+            != (REPORT_DOCS_ISSUE, GUIDE_BRANCH, GUIDE_BASE, sorted(GUIDE_PATHS))):
+        raise ValueError("Documentation task does not match the approved successor")
+    return task
+
+
+def guide_inventory(root):
+    if os.path.lexists(root / GUIDE_REMOVED) or not author_exact_files(
+            root, {k: v for k, v in GUIDE_TEXT.items() if k != GUIDE_REMOVED}):
+        raise ValueError("Documentation entries or deletion differ from the reviewed candidate")
+
+
+def guide_checkout(root):
+    """Prove actual history and disk before consulting any previous registration."""
+    reader, meta = author_readers(root)
+    reader["require_checkout"](root, meta)
+    git, ref, changed = meta["git"], meta["ref"], meta["changed"]
+    main, head = ref(root, meta["MAIN"]), ref(root, "HEAD")
+    if (reader["parents"](root, git, GUIDE_BASE) != GUIDE_PARENTS
+            or ref(root, GUIDE_BASE + "^{tree}") != GUIDE_TREE
+            or ref(root, GUIDE_PARENTS[1] + "^{tree}") != GUIDE_TREE
+            or not meta["ancestor"](root, GUIDE_BASE, main)
+            or git(root, "status", "--porcelain", "--untracked-files=all", "-z")):
+        raise ValueError("Documentation requires a clean checkout and the reviewed PR231 base")
+
+    # Full first-parent sequence, with no interleaving or cumulative authority.
+    previous = GUIDE_BASE
+    releases = git(root, "rev-list", "--first-parent", "--reverse",
+                   GUIDE_BASE + ".." + main).decode().split()
+    steps = ((GUIDE_ISSUER, GUIDE_PACKET), (GUIDE_BRANCH, GUIDE_PATHS))
+    if len(releases) > len(steps):
+        raise ValueError("Unexpected release after the documentation successor")
+    for revision, (branch, paths) in zip(releases, steps):
+        if (reader["parents"](root, git, revision)[0] != previous
+                or not meta["owner_merge"](root, revision, branch, paths)):
+            raise ValueError("Wrong documentation merge or release order")
+        previous = revision
+    if previous != main:
+        raise ValueError("Invalid documentation ancestry")
+    active = None
+    if head != main:
+        if len(releases) == len(steps):
+            raise ValueError("Documentation authority already consumed")
+        active, expected = steps[len(releases)]
+        parents = reader["parents"](root, git, head)
+        attached = git(root, "branch", "--show-current").decode().strip()
+        if attached:
+            if (attached != active or parents != [main]
+                    or os.environ.get("PR_HEAD_SHA") not in (None, "", head)
+                    or os.environ.get("GITHUB_HEAD_REF") not in (None, "", active)
+                    or os.environ.get("GITHUB_BASE_REF") not in (None, "", "main")
+                    or os.environ.get("GITHUB_HEAD_REF") and os.environ.get("GITHUB_BASE_REF") != "main"):
+                raise ValueError("Wrong documentation branch or parent")
+        elif (len(parents) != 2 or parents[0] != main
+              or os.environ.get("GITHUB_HEAD_REF") != active
+              or os.environ.get("GITHUB_BASE_REF") != "main"
+              or os.environ.get("PR_HEAD_SHA") != parents[1]
+              or reader["parents"](root, git, parents[1]) != [main]
+              or ref(root, head + "^{tree}") != ref(root, parents[1] + "^{tree}")):
+            raise ValueError("Invalid hosted documentation checkout")
+        if changed(root, main, head) != expected:
+            raise ValueError("Incomplete or mixed documentation change")
+    elif not releases:
+        raise ValueError("Registration is absent from the base")
+
+    # Check all real entries, including modes and bytes hidden by Git index flags.
+    for row in git(root, "ls-tree", "-rz", head).split(b"\0")[:-1]:
+        entry, name = row.split(b"\t", 1)
+        mode, kind, oid = entry.split()
+        path = name.decode()
+        if mode != b"100644" or kind != b"blob" or not safe(root, path) or (root / path).stat().st_mode & 0o111:
+            raise ValueError("Unsafe documentation checkout entry")
+        content = (root / path).read_bytes()
+        if hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest().encode() != oid:
+            raise ValueError("Working file differs from committed entry")
+    if len(releases) == 2 or active == GUIDE_BRANCH:
+        guide_inventory(root)
+    if releases and changed(root, releases[0], head) & GUIDE_PACKET:
+        raise ValueError("Documentation registration changed after release")
+    return active, releases, reader, meta
+
+
+from contextlib import contextmanager
+
+
+@contextmanager
+def guide_predecessor(root, reader, meta):
+    """Run the original checks on an isolated, verified checkout of their exact base."""
+    import runpy
+    import tempfile
+
+    git = meta["git"]
+    with tempfile.TemporaryDirectory(prefix="apbra-documentation-base-") as work:
+        prior = Path(work)
+        git(prior, "init", "-q", "-b", "main")
+        git(prior, "fetch", "--no-tags", str(root.resolve()), GUIDE_BASE + ":" + meta["MAIN"],
+            reader["FROZEN"] + ":refs/fixtures/invitation")
+        git(prior, "switch", "-C", "main", GUIDE_BASE)
+        if (meta["ref"](prior, "HEAD^{tree}") != GUIDE_TREE
+                or not author_exact_files(prior, {
+                    WRAPPER: "91498b2aa89d7522871e2298482a4c13d6a8e1404b4f0d8c461a0d90b9db45cf",
+                    AUTHOR_HELPER: "6553f2a0eb4cd86a1bac61a86f86b37bd092399f5d91673d456126b26df6c141"})):
+            raise ValueError("Unverified documentation predecessor")
+        yield prior, runpy.run_path(prior / WRAPPER)
+
+
+def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
+    if not any(os.path.lexists(root / name) for name in GUIDE_PINS):
+        return _guide_prior_qualified(root, checker, identity, branch, paths, overlap, candidate)
+    if (identity, branch, paths) != checker["delivery_context"](root):
+        return set()
+    active, _, reader, meta = guide_checkout(root)
+    if not author_exact_files(root, GUIDE_PINS) or (active and active != branch):
+        return set()
+    author_task(root)
+    with guide_predecessor(root, reader, meta) as (prior, module):
+        context = checker["delivery_context"](prior)
+        # No product file can differ from PR231 under either exact delta.
+        return module["qualified_paths"](prior, checker, *context, overlap, candidate)
+
+
+def guide_static(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    """Historical non-Git copies may inventory files, never issue either change."""
+    import shutil
+    import tempfile
+
+    args = catalog, schema_errors, task_errors, identity, branch, paths
+    if not safe(root, V10_ADR) or _sh((root / V10_ADR).read_bytes()) != GUIDE_TEXT[V10_ADR]:
+        return _guide_prior_stage(root, *args)
+    # The historical fixture suites use placeholders for deleted files. Only
+    # restore the exact approved replacement entries required by the old rules.
+    source = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory(prefix="apbra-guide-inventory-") as folder:
+        previous = Path(folder) / "inventory"
+        shutil.copytree(root, previous, symlinks=True)
+        for path, digest in GUIDE_TEXT.items():
+            if digest is None or not safe(root, path):
+                continue
+            current = (root / path).read_bytes()
+            if _sh(current) == digest and not (root / path).stat().st_mode & 0o111:
+                (previous / path).write_bytes(git(source, "--no-replace-objects", "show", GUIDE_BASE + ":" + path))
+        return _guide_prior_stage(previous, *args)
+
+
+def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    stages = {GUIDE_ISSUER: GUIDE_PACKET, GUIDE_BRANCH: GUIDE_PATHS}
+    selected = branch in stages
+    present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
+    if not present:
+        if selected or paths and paths & GUIDE_PINS.keys():
+            return (), ["Documentation registration missing"]
+        return _guide_prior_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
+    try:
+        task = guide_contract(root, catalog, schema_errors, task_errors)
+        if not os.path.lexists(root / ".git"):
+            if selected or paths and paths & GUIDE_PINS.keys():
+                raise ValueError("Static inventory cannot issue documentation")
+            return guide_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
+        active, releases, reader, meta = guide_checkout(root)
+        if selected:
+            if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
+                raise ValueError("Documentation task, checkout and changed paths disagree")
+        elif paths and paths & GUIDE_PINS.keys():
+            raise ValueError("Only the registration may select its contract or test")
+        # Historical task queries retain their original identity, branch, paths
+        # and rejection rules. They never acquire either new branch's authority.
+        query = (None, None, None) if selected else (identity, branch, paths)
+        with guide_predecessor(root, reader, meta) as (prior, module):
+            authorities, faults = module["stage_authorities"](
+                prior, catalog, schema_errors, task_errors, *query)
+        if faults or not selected:
+            return authorities, faults
+        if active == GUIDE_ISSUER:
+            registration = dict(task, assigned_agent="APBRA-DEVOPS", branch=GUIDE_ISSUER,
+                                execution_id=task["execution_id"] + "-ISSUANCE",
+                                allowed_paths=sorted(GUIDE_PACKET),
+                                restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
+            return authorities + ((registration, GUIDE_PACKET),), []
+        if active == GUIDE_BRANCH:
+            return authorities + ((dict(task, base_commit=releases[0]), GUIDE_PATHS),), []
+        return authorities, []
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        return (), ["Documentation registration denied: " + str(error)]
