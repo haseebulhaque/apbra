@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20261224-TENANT-REPORT-SESSION",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Issue the exact local developer and test integration for signed-in Foundry report requests after the ordinary registration merge.",
+  "requirements": [
+    "Use Create report with the tenant agent. Foundry and its authorised tools interpret, generate and compile the editable project. APBRA supplies the confirmed authorised history and inputs, retrieves the matched original and retains private versions. Users judge accuracy. No scenario-specific production branches.",
+    "Preserve server-derived organisation, actor, request, version and generation identity. Use a separate session per attempt. Recheck permissions at dispatch, save and download. Preserve original bytes and earlier versions through failures, sign-out and return.",
+    "Limit the implementation to the isolated, explicitly configured local development and test profile. Preserve default behaviour and shared v7. No credentials, real data, provider file references or operator settings in the repository.",
+    "Use signed-in browser acceptance for maintenance and then sales. Keep examples out of application behaviour. Record desktop, co-owner, restore and deployment verification separately."
+  ],
+  "adrs": [
+    "docs/decisions/implementation-baseline.md",
+    "docs/decisions/solo-owner-process.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 PLAN 11328. GitHub #193. Haseeb Ul Haque selected four registration files and the separate nine-file local successor in 11326 and 11327. Retain predecessor source IDs and refresh current sources before the application PLAN.",
+    "03.08 v31 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "01.10 v95 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "03.02 v8 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932402",
+    "14.03 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965562",
+    "15.06 v5 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965642",
+    "22.05 v12 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060",
+    "20.05 v117 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/6422580"
+  ],
+  "allowed_paths": [
+    "apps/api/src/apbra_api/api.py",
+    "apps/api/src/apbra_api/request_outputs.py",
+    "apps/api/src/apbra_api/tenant_report_session.py",
+    "apps/api/tests/test_tenant_report_session.py",
+    "apps/web/src/BusinessReportJourney.test.tsx",
+    "apps/web/src/BusinessReportJourney.tsx",
+    "apps/web/src/api.ts",
+    "apps/web/src/privateCases.test.tsx",
+    "apps/web/src/privateCases.tsx"
+  ],
+  "restricted_paths": [
+    ".github/**",
+    "apps/web/knowledge/**",
+    "apps/foundry_maintenance_author/**",
+    "apps/api/migrations/**",
+    "tests/**",
+    "scripts/**",
+    "tasks/**",
+    "docs/**",
+    "infra/**",
+    "workers/**",
+    "packages/**",
+    ".env*",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Require the protected PR235 tree and exact four-file registration. Bind the nine permitted files to the reviewed local content. Preserve historical assertions on their original inputs and check actual checkout content independently.",
+    "Reissue on the ordinary registration merge with a fresh APBRA-160 PLAN. Verify private access, session and response matching, unchanged downloads after sign-in and failure preservation. No production release or general multi-user acceptance is implied."
+  ],
+  "verification_required": [
+    "Rehearse direct, detached GitHub and ordinary checkouts for registration and successor. Reject mixed, premature, substituted, unsafe and replayed changes. Run policy, full bootstrap, pinned Linux scan, application checks and browser tests. Require independent security and release review and passing hosted CI on the final base and head. Haseeb merges manually."
+  ],
+  "out_of_scope": [
+    "No other paths, CI changes, cloud changes, public deployment, production migration, paid invocations, shared routing changes or new access grants. No live test is authorised by registration."
+  ],
+  "escalate_when": [
+    "Scope, sources or evidence differ, tests fail, or another file is required. Retain the original outcomes."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex through authenticated GitHub haseebulhaque. APBRA-DEVOPS 0.1 for cross-application integration and release controls.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "44d4c7c393ca20e6608fe5ac04bd24ffe138d15d",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-tenant-report-session",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "The four-file registration issues only the exact application successor after its ordinary manual merge. Bind the application task to the resulting protected main and renew source verification, PLAN, review and CI.",
+  "dependencies": [
+    "PR235 44d4c7c393ca20e6608fe5ac04bd24ffe138d15d and tree 010d6651d8047922dcca92779f5714411548d11d.",
+    "APBRA-160 local browser evidence 11327 is separate from public release qualification."
+  ]
+}
