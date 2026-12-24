@@ -493,6 +493,7 @@ def register_request_output_routes(
         ProviderProfile, FoundryAccess, Callable[[], bool]
     ]] | None = None,
     v10_case: tuple[UUID, UUID] | None = None,
+    tenant_reports: bool = False,
 ) -> V10ReportSave:
     def sessions() -> Iterator[Session]:
         with database.session() as db:
@@ -997,6 +998,8 @@ def register_request_output_routes(
             )
         if demo:
             metadata["demo_mode"] = "FOUNDRY_V10"
+        elif tenant_reports:
+            metadata["tenant_reports"] = True
         return {
             "items": projected,
             "has_more": has_more,

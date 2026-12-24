@@ -1,6 +1,6 @@
 import {Pagination,usePagedItems,type PageSize} from './AdminUI';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {ApiError,verifiedReportDownload,validRequestOutputPage,acceptanceApi,conversationApi,nativeFilesApi,requestOutputsApi,savedAzureApi,type AcceptanceState,type CaseRecord,type DurableQuestion,type DemoPurpose,type NativeReceipt,type NativeAnswer,type NativeAnalysisPreview,type RequestOutput,type RequestOutputPage} from './api';
+import {tenantReportApi, type TenantConversation, type ReportTurn,ApiError,verifiedReportDownload,validRequestOutputPage,acceptanceApi,conversationApi,nativeFilesApi,requestOutputsApi,savedAzureApi,type AcceptanceState,type CaseRecord,type DurableQuestion,type DemoPurpose,type NativeReceipt,type NativeAnswer,type NativeAnalysisPreview,type RequestOutput,type RequestOutputPage} from './api';
 import {DurableConversation} from './durableConversation';
 import {agentAvailabilityMessage,BusinessJourneyError,requireCurrent,runBusinessAgent,nativeAnalysisPreview,discussionReply,answerDraft,canReviewNativeGoal} from './businessAgent';
 
@@ -29,7 +29,7 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
  const informationPendingChange=useCallback((value:boolean)=>setInformationPending(value),[]);
  const [step,setStep]=useState<Step>(initialInformation?'information':'goal'),[state,setState]=useState<AcceptanceState>(empty),[loaded,setLoaded]=useState(false),[analysisSaved,setAnalysisSaved]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[recheck,setRecheck]=useState(false),[reviewed,setReviewed]=useState(false),[answers,setAnswers]=useState<Record<string,string>>({}),[refinement,setRefinement]=useState(''),[original,setOriginal]=useState<NativeAnswer|null>(null),[outputs,setOutputs]=useState<RequestOutput[]>([]),[reportReceipts,setReportReceipts]=useState<string[]>([]),[filePage,setFilePage]=useState<RequestOutputPage|null>(null),[reportAvailable,setReportAvailable]=useState(false);
  const [preview,setPreview]=useState<NativeAnalysisPreview|null>(null);
- const [route,setRoute]=useState<{binding:string;demo:boolean}|null>(null);
+ const [route,setRoute]=useState<{binding:string;demo:boolean;tenant:boolean}|null>(null);
  const [reportStarted,setReportStarted]=useState(false);
  const [downloaded,setDownloaded]=useState('');
  const binding=[record.company_id,record.id,record.semantic_context_version,csrfToken,actorRole].join(':'),active=useRef(binding),mounted=useRef(false),flight=useRef(false),auto=useRef(''),pending=useRef<{signature:string;key:string}|null>(null),heading=useRef<HTMLHeadingElement>(null);
@@ -45,7 +45,8 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
   void Promise.all([acceptanceApi.state(record.id),requestOutputsApi.page(record.id),admin?savedAzureApi.list(record.id):Promise.resolve({items:[]})]).then(async([acceptance,files,receipts])=>{
    if(!alive||!current())return;
    if(!validRequestOutputPage(files,record.id,record.semantic_context_version,record.company_id))throw new BusinessJourneyError('Saved file context changed. Reopen this report.');
-   setRoute({binding,demo:files.demo_mode==='FOUNDRY_V10'});
+   setRoute({binding,demo:files.demo_mode==='FOUNDRY_V10',tenant:files.tenant_reports===true});
+   if(files.tenant_reports){setLoaded(true);return;}
    setReportStarted(receipts.items.some(item=>item.task==='FULL_REPORT_ARTIFACT'));
    let accepted=acceptance;
    // File history is independently retained; failed analysis recovery must not
@@ -145,7 +146,7 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
    setState(next);setReviewed(false);
   });
  }
- useEffect(()=>{if(!routeKnown||demo||!visible||step!=='understanding'||!loaded||unsavedGoal||interpretation||preview||analysisSaved||busy||flight.current||auto.current===binding)return;auto.current=binding;void analyze()},[visible,step,loaded,binding,unsavedGoal,busy,analysisSaved,routeKnown,demo]);
+ useEffect(()=>{if(!routeKnown||route?.tenant||demo||!visible||step!=='understanding'||!loaded||unsavedGoal||interpretation||preview||analysisSaved||busy||flight.current||auto.current===binding)return;auto.current=binding;void analyze()},[visible,step,loaded,binding,unsavedGoal,busy,analysisSaved,routeKnown,demo]);
  async function addAnswer(question?:DurableQuestion,suggestion?:{id:string;label:string}){
   const text=(suggestion?.label??(question?answerDraft(answers,question.id):refinement)).trim();if(!text||unsavedGoal)return;
   const authoritative=Boolean(question&&interpretation);
@@ -225,6 +226,7 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
    setDownloaded(file.sha256);
   });
  }
+ if(routeKnown&&route.tenant)return <TenantReportFlow key={focusScope} {...{record,csrfToken,actorRole,goal,initialInformation,visible,unsavedGoal,onContextChanged,onReportReady,onError}}/>;
  const index=steps.findIndex(([key])=>key===step);
  const display=interpretation??(admin&&preview?.context_version===record.semantic_context_version?preview:null);
  const summary=display?.confirmation_summary;
@@ -273,4 +275,162 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
   </section>}
   <div className="wizard-navigation"><button type="button" className="subtle" disabled={busy||index===0} onClick={()=>setStep(steps[index-1][0])}>Back</button>{step==='goal'&&<button disabled={busy||unsavedGoal} onClick={()=>setStep('information')}>Continue to supporting information</button>}{step==='information'&&<button disabled={busy||unsavedGoal||informationPending} onClick={()=>setStep('understanding')}>{demo?'Review saved information':'Review my requirements with AI'}</button>}{step==='confirm'&&confirmed&&<button disabled={busy} onClick={()=>setStep('generate')}>Continue to generation</button>}{step==='generate'&&hasReport&&<button disabled={busy} onClick={()=>setStep('report')}>View saved files</button>}</div>
  </section>;
+}
+
+
+function AgentAnswer({value}:{value:string}){
+  let parsed:unknown;
+  try{parsed=JSON.parse(value)}catch{parsed=null}
+  const summary=parsed&&typeof parsed==='object'&&'confirmationSummary' in parsed?parsed.confirmationSummary:null;
+  const questions=parsed&&typeof parsed==='object'?('clarificationQuestions' in parsed?parsed.clarificationQuestions:'questions' in parsed?parsed.questions:null):null;
+  function render(part:unknown,depth=0):React.ReactNode{
+    if(depth>8)return JSON.stringify(part);
+    if(Array.isArray(part))return part.length?<ul>{part.map((v,i)=><li key={i}>{render(v,depth+1)}</li>)}</ul>:null;
+    if(part&&typeof part==='object')return <dl>{Object.entries(part).map(([key,val])=>
+      val==null||Array.isArray(val)&&!val.length?null:<div key={key}><dt><strong>{key.replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/^./,c=>c.toUpperCase())}</strong></dt><dd>{render(val,depth+1)}</dd></div>)}</dl>;
+    return String(part??'');
+  }
+  return <div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{summary?<>{render(summary)}{Array.isArray(questions)&&questions.length>0&&<section><h4>Questions from your agent</h4>{questions.map((q,i)=><p key={i}>{typeof q?.question==='string'?q.question:render(q)}</p>)}</section>}<details><summary>Full agent response</summary>{render(parsed)}</details></>:parsed?render(parsed):value}</div>;
+}
+
+const actionLayout = {display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,12rem),1fr))',overflowWrap:'normal'} as const;
+
+function TenantReportFlow({record,csrfToken,actorRole,goal,initialInformation,visible,unsavedGoal,onContextChanged,onReportReady,onError}:React.ComponentProps<typeof BusinessReportJourney>){
+  const [stage,setStage]=useState<Step>(initialInformation?'information':'goal');
+  const [session,setSession]=useState<TenantConversation>();
+  const [draft,setDraft]=useState(''),[notice,setNotice]=useState(''),[failure,setFailure]=useState('');
+  const [waiting,setWaiting]=useState(false),[pending,setPending]=useState(false);
+  const lock=useRef(false),heading=useRef<HTMLHeadingElement>(null);
+  const currentKey=[record.id,record.company_id,record.semantic_context_version,csrfToken].join('/');
+  const active=useRef('');
+  const viewEpoch=useRef(0);
+  React.useLayoutEffect(()=>{
+    active.current=visible?currentKey:'';
+    return ()=>{active.current='';viewEpoch.current+=1};
+  },[currentKey,visible]);
+  const matches=(next:TenantConversation)=>active.current===currentKey&&next.case_id===record.id&&next.company_id===record.company_id&&next.context===record.semantic_context_version;
+  useEffect(()=>{
+    let alive=true;
+    setSession(undefined);
+    setNotice('');setFailure('');
+    void tenantReportApi.current(record.id).then(next=>{
+      if(!alive||!matches(next))return;
+      setSession(next);
+      const last=next.turns.at(-1);
+      if(!initialInformation&&last?.context===next.context){
+        setStage(last.sha256?'report':last.action==='confirm'?'generate':'understanding');
+      }
+    }).catch(()=>{if(alive)setFailure('The conversation could not be opened. Reopen the request.')});
+    return ()=>{alive=false};
+  },[currentKey,visible]);
+  const items=session?.turns??[],latest=items.at(-1);
+  const versions=items.filter(i=>i.sha256&&i.filename).reverse();
+  const ready=versions.length>0;
+  useEffect(()=>{onReportReady(ready)},[ready]);
+  useEffect(()=>{if(visible)heading.current?.focus()},[stage,visible]);
+  const confirmed=latest?.action==='confirm'&&latest.status==='saved'&&latest.context===session?.context;
+  const retrying=latest?.action==='generate'&&(latest.status==='failed'||latest.status==='missing');
+  const review=retrying?[...items].reverse().find(t=>t.action==='review'):latest;
+  const reviewed=review?.action==='review'&&review.status==='saved'&&review.context===session?.context;
+  const blocked=waiting||pending||!!unsavedGoal||!session?.editable||!session?.connected||latest?.status==='pending';
+  const changeStage=(next:Step)=>{setStage(next);setNotice('');setFailure('')};
+  async function act(action:ReportTurn['action']|'recover',selected?:string){
+    if(!session||lock.current||waiting||action!=='restore'&&action!=='recover'&&blocked)return;
+    lock.current=true;setWaiting(true);setFailure('');
+    setNotice(({review:'Asking your AI agent to review the request…',confirm:'Saving your confirmation…',generate:'Foundry is building your editable report. Keep this page open.',restore:'Restoring the selected version…',recover:'Closing the interrupted attempt…'})[action]);
+    try{
+      const next=await tenantReportApi.act(session,action,csrfToken,action==='review'?draft.trim():'',selected);
+      if(!matches(next))return;
+      setSession(next);setDraft('');
+      const latestTurn=next.turns.at(-1);
+      if(action==='review'||action==='recover')changeStage('understanding');
+      else if(action==='confirm')changeStage('generate');
+      else if(latestTurn?.sha256)changeStage('report');
+      else{changeStage('understanding');setFailure('Foundry replied without an attached project. Ask it to revise the request and try again.')}
+    }catch(e){
+      if(active.current!==currentKey)return;
+      setNotice('');
+      setFailure(e instanceof ApiError?e.message:'The result is uncertain. Reopen the request to see what was saved before trying again.');
+      try{const saved=await tenantReportApi.current(record.id);if(matches(saved)){setSession(saved);if(saved.turns.at(-1)?.status==="failed")setStage("understanding")}}catch{onError(e)}
+    }finally{lock.current=false;setWaiting(false)}
+  }
+  async function download(file:ReportTurn){
+    if(!file.filename||lock.current||!visible)return;
+    const initiated=viewEpoch.current;
+    lock.current=true;setWaiting(true);setNotice('Retrieving the saved original…');setFailure('');
+    try{
+      const data=await tenantReportApi.download(record.id,file);
+      if(initiated!==viewEpoch.current||active.current!==currentKey)return;
+      const href=URL.createObjectURL(data),a=document.createElement('a');
+      a.href=href;a.download=file.filename;document.body.appendChild(a);a.click();a.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(href),30000);
+      setNotice('Download started for version '+file.version+'.');
+    }catch{if(initiated!==viewEpoch.current||active.current!==currentKey)return;setNotice('');setFailure('The original could not be downloaded. Reopen your request and check access.')}
+    finally{lock.current=false;setWaiting(false)}
+  }
+  function entry(t:ReportTurn){
+    return <article key={t.id} style={{overflowWrap:'anywhere'}}>
+      <p><strong>{t.action==='confirm'?'Confirmation':t.action==='generate'?'Generation':'Request'}</strong></p>
+      <p style={{whiteSpace:'pre-wrap'}}>{t.message}</p>
+      {t.answer&&<><p><strong>AI agent</strong></p><AgentAnswer value={t.answer}/></>}
+      {t.status==='failed'&&<p>This attempt did not finish. Your previous versions are still available.</p>}
+      {t.status==='missing'&&<p>No project was attached.</p>}
+    </article>;
+  }
+  const currentStep=steps.findIndex(([key])=>key===stage);
+  return <section className="report-wizard business-report-journey" aria-label="Create your report" aria-busy={waiting}>
+    <nav aria-label="Report steps"><ol className="journey-steps">{steps.map(([key,label],i)=>
+      <li key={key} className={key===stage?'active':'available'}>
+        <button type="button" aria-current={stage===key?'step':undefined}
+          disabled={waiting||pending&&key!=='information'||key==='confirm'&&!reviewed||key==='generate'&&!confirmed||key==='report'&&!ready}
+          onClick={()=>changeStage(key)}><span className="step-number" aria-hidden="true">{i+1}</span><strong>{label}</strong></button></li>)}</ol></nav>
+    <div className="wizard-step-heading"><span className="eyebrow">Step {currentStep+1} of {steps.length}</span>
+      <h2 ref={heading} tabIndex={-1}>{steps[currentStep][1]}</h2></div>
+    {unsavedGoal&&<p role="status">Save the changed goal before requesting a review.</p>}
+    {notice&&<p role="status" className="state-callout info">{notice}</p>}
+    {failure&&<p role="alert" className="state-callout danger">{failure}</p>}
+    <div hidden={stage!=='goal'}>{goal}</div>
+    <div hidden={stage!=='information'}><DurableConversation record={record} csrfToken={csrfToken} actorRole={actorRole} visibleStep="information" businessInformationOnly onInformationPendingChange={setPending} onContextChanged={onContextChanged} onError={onError}/></div>
+    {stage!=='report'&&session&&!session.connected&&<p className="state-callout warning">To request AI review, check the connection in Administration → Tenant settings → AI agent.</p>}
+    {latest?.status==='pending'&&!waiting&&<p role="status">{session?.recoverable?<><span>This attempt exceeded the connection time limit. You can close it without sending another request.</span> <button type="button" onClick={()=>void act('recover')}>Close interrupted attempt</button></>:'This request is already being processed. Reopen it to check the result.'}</p>}
+    {stage==='understanding'&&<section aria-label="AI understanding">
+      <h3>Conversation with your AI agent</h3>
+      {items.length>1&&<details><summary>Earlier conversation ({items.length-1})</summary>{items.slice(0,-1).map(entry)}</details>}
+      {latest&&entry(latest)}
+      <label>Clarification or change<textarea rows={3} value={draft} onChange={e=>setDraft(e.target.value)} disabled={waiting} placeholder="Describe the changes you would like, or answer the agent’s questions."/></label>
+      <div className="wizard-navigation" style={actionLayout}>
+        <button type="button" className="subtle" disabled={blocked||!!reviewed&&!draft.trim()} onClick={()=>void act('review')}>{draft.trim()?'Send to AI':'Review my requirements with AI'}</button>
+        {reviewed&&<button type="button" disabled={blocked||!!draft.trim()} onClick={()=>changeStage('confirm')}>Review and confirm</button>}
+        {confirmed&&<button type="button" disabled={blocked||!!draft.trim()} onClick={()=>changeStage('generate')}>Continue to generation</button>}
+      </div>
+    </section>}
+    {stage==='confirm'&&reviewed&&<section><h3>Review the agent’s understanding</h3><AgentAnswer value={review.answer}/>
+      <div className="wizard-navigation" style={actionLayout}><button type="button" className="subtle" onClick={()=>changeStage('understanding')}>Request changes</button>
+      <button type="button" disabled={blocked||!!draft.trim()} onClick={()=>void act('confirm')}>Confirm requirements</button></div></section>}
+    {stage==='generate'&&confirmed&&<section><p>Your requirements are confirmed. Foundry will use this conversation and the saved data to create an editable Power BI project.</p>
+      <button type="button" disabled={blocked||!!draft.trim()} onClick={()=>void act('generate')}>Generate report</button></section>}
+    {stage==='report'&&<section aria-label="Saved report versions"><h3>Your editable Power BI project</h3>
+      <p>Extract the ZIP, open the .pbip file in Power BI Desktop and select Refresh on first open.</p>
+      {versions[0]&&<article style={{overflowWrap:'anywhere'}}>
+        <h4>Version {versions[0].version} · {versions[0].filename}</h4>
+        <div className="wizard-navigation" style={actionLayout}>
+          <button type="button" disabled={waiting} onClick={()=>void download(versions[0])}>Download original</button>
+          <button type="button" className="subtle" disabled={waiting} onClick={()=>changeStage('understanding')}>{session?.editable?'Request changes':'View conversation'}</button>
+        </div>
+      </article>}
+      {versions.length>1&&<details style={{marginTop:'1rem'}}><summary>Previous versions ({versions.length-1})</summary>
+        {versions.slice(1).map(v=><article key={v.id} style={{overflowWrap:'anywhere'}}>
+          <h4>Version {v.version} · {v.filename} · {v.bytes?.toLocaleString()} bytes</h4>
+          <div className="wizard-navigation" style={actionLayout}>
+            <button type="button" disabled={waiting} onClick={()=>void download(v)}>Download version {v.version}</button>
+            {session?.editable&&<button type="button" className="subtle" disabled={waiting||pending||!!unsavedGoal} onClick={()=>void act('restore',v.id)}>Restore version {v.version} as a new version</button>}
+          </div>
+        </article>)}
+      </details>}
+    </section>}
+    {(stage==='goal'||stage==='information')&&<div className="wizard-navigation" style={actionLayout}>
+      {stage==='goal'&&<button type="button" disabled={waiting||unsavedGoal} onClick={()=>changeStage('information')}>Continue to supporting information</button>}
+      {stage==='information'&&<button type="button" disabled={blocked} onClick={()=>void act('review')}>Review my requirements with AI</button>}
+    </div>}
+  </section>;
 }
