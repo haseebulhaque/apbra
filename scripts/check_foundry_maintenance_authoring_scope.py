@@ -926,8 +926,105 @@ _guide_prior_branch = issued_v7_branch
 _guide_prior_receiver = verify_isolated_copy_receiver_fixture
 
 
+
+# APBRA-160. One exact application successor to the ordinary PR235 tree.
+SESSION_BASE = "44d4c7c393ca20e6608fe5ac04bd24ffe138d15d"
+SESSION_TREE = "010d6651d8047922dcca92779f5714411548d11d"
+SESSION_ISSUER = "agent/APBRA-DEVOPS/APBRA-160-tenant-report-registration"
+SESSION_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-tenant-report-session"
+SESSION_TASK = "tasks/APBRA-160-tenant-report-session-20261224.json"
+SESSION_PINS = {
+    "tasks/APBRA-160-tenant-report-session-20261224.json": "99bf98dff8cbb8d361284ef48bb597db390b125e38e51bdb805cdf4657a546e9",
+    "tests/bootstrap/test_tenant_report_session_scope.py": "c5eee454c14fde936a69024351f56ade7ac65262aba83125a67402c362e2b421"
+}
+SESSION_PACKET = frozenset(SESSION_PINS) | {AUTHOR_HELPER, WRAPPER}
+SESSION_PRODUCT = {
+    "apps/api/src/apbra_api/api.py":
+        "5d14ffd9c2e0ca2d809ce5ae580cb2a6522b23f7a4f7ddb3448b078ae3458ce2",
+    "apps/api/src/apbra_api/request_outputs.py":
+        "eeace6290728b6b6ed682876e937663bb0caf85082cc7aced7ba2705e8801e1a",
+    "apps/api/src/apbra_api/tenant_report_session.py":
+        "2c7aea96bcc726f330627e14478552db5afc765f65a106b45959fa749b703682",
+    "apps/api/tests/test_tenant_report_session.py":
+        "ef424b161a127758c3d6a0478fa6b5186f17e31a11f488d7f4380b589c6a4e36",
+    "apps/web/src/BusinessReportJourney.test.tsx":
+        "51858e7c90bd689b6e394420dd17824c044c2b8c2cb32a7812cb126deb7fceee",
+    "apps/web/src/BusinessReportJourney.tsx":
+        "6a03e6d50b154df04de42d695911da84f0e83140647147a85e5e201fddc65b2c",
+    "apps/web/src/api.ts":
+        "d7bf7613f7451fc3a0f3415104b7c0dd142978d7d4c758a25acb2929d046869a",
+    "apps/web/src/privateCases.test.tsx":
+        "f633fc42d33b2a93fababdf4ae231c694f76343e17b34e4ee51298d97c5d1df0",
+    "apps/web/src/privateCases.tsx":
+        "09089cca194d39de894d49e05da0b84f4df04d3b8f0b2829f28cbfee3d4da77e"
+}
+SESSION_FILES = frozenset(SESSION_PRODUCT)
+
+
+SESSION_ADDITIONS = frozenset({
+    "apps/api/src/apbra_api/tenant_report_session.py",
+    "apps/api/tests/test_tenant_report_session.py",
+})
+SESSION_INVENTORY = "report-session-static-inventory"
+
+
+def session_static(root, catalog, schema_errors, task_errors, identity, branch, paths):
+    """Inventory two new files in historical copies without issuing a branch."""
+    if identity == SESSION_INVENTORY or (paths and paths & SESSION_ADDITIONS):
+        raise ValueError("Static report session inventory grants no task authority")
+    previous, faults = guide_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
+    if faults or not any(os.path.lexists(root / name) for name in SESSION_ADDITIONS):
+        return previous, faults
+    task = session_contract(root, catalog, schema_errors, task_errors)
+    if not author_exact_files(root, {name: SESSION_PRODUCT[name] for name in SESSION_ADDITIONS}):
+        raise ValueError("Incomplete or changed report session inventory")
+    entry = dict(task, task_id=SESSION_INVENTORY, branch="", allowed_paths=sorted(SESSION_ADDITIONS))
+    return previous + ((entry, SESSION_ADDITIONS),), []
+
+
+def session_present(root):
+    return any(os.path.lexists(root / name) for name in SESSION_PINS)
+
+
+def session_contract(root, catalog, schema_errors, task_errors):
+    if not author_exact_files(root, SESSION_PINS):
+        raise ValueError("Incomplete or altered report session registration")
+    task = json.loads((root / SESSION_TASK).read_bytes())
+    schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+    source = json.loads((root / V10_SOURCE).read_bytes())
+    if (schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task)
+            or (task["task_id"], task["branch"], task["base_commit"], task["allowed_paths"])
+            != (REPORT_DOCS_ISSUE, SESSION_BRANCH, SESSION_BASE, sorted(SESSION_FILES))):
+        raise ValueError("Report session contract differs")
+    return task
+
+
+def session_checkout(root, meta, active, releases):
+    """Only the two new steps may follow the exact protected documentation tree."""
+    git, ref = meta["git"], meta["ref"]
+    if (releases[:3] != [GUIDE_RELEASE, "c5c4451ef278e17734f4381e9e2d66c3ddf17b6b", SESSION_BASE]
+            or ref(root, SESSION_BASE + "^{tree}") != SESSION_TREE
+            or git(root, "rev-parse", "--is-shallow-repository").strip() != b"false"
+            or not author_exact_files(root, SESSION_PINS)):
+        raise ValueError("Report session requires the complete PR235 history and registration")
+    # The historical label applies to the original files even after the two
+    # journey files change. The actual checkout is verified separately below.
+    for name, digest in LABEL_WEB.items():
+        if _sh(git(root, "show", SESSION_BASE + ":" + name)) != digest:
+            raise ValueError("Original source label differs")
+    if active == SESSION_BRANCH or len(releases) == 5:
+        if not author_exact_files(root, SESSION_PRODUCT):
+            raise ValueError("The nine report session files differ from the reviewed candidate")
+    elif not author_exact_files(root, LABEL_WEB):
+        raise ValueError("The registration cannot change the label files")
+    if active is None and (git(root, "branch", "--show-current").strip() not in (b"", b"main")
+                           or os.environ.get("PR_HEAD_SHA") or os.environ.get("GITHUB_HEAD_REF")):
+        raise ValueError("An issued checkout cannot replay a report session branch")
+
+
 def issued_v7_branch(branch):
-    return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH) or _guide_prior_branch(branch)
+    return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH,
+                      SESSION_ISSUER, SESSION_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -982,6 +1079,9 @@ def guide_checkout(root):
         # A different merge of the original issuer must never unlock the correction.
         if not author_exact_entries(root, git, releases[0], GUIDE_PINS | {AUTHOR_HELPER: _author_pin}):
             raise ValueError("Unrecognised documentation issuer")
+    session = session_present(root)
+    if session:
+        steps += ((SESSION_ISSUER, SESSION_PACKET), (SESSION_BRANCH, SESSION_FILES))
     if len(releases) > len(steps):
         raise ValueError("Unexpected release after the documentation successor")
     for revision, (branch, paths) in zip(releases, steps):
@@ -1034,7 +1134,9 @@ def guide_checkout(root):
                 or not v3_safe(root) or not safe(root, WRAPPER)):
             raise ValueError("Incorrect historical correction packet")
         maintenance_preimage((root / WRAPPER).read_bytes())
-    if len(releases) == len(steps) or active == GUIDE_BRANCH:
+    if session:
+        session_checkout(root, meta, active, releases)
+    if len(releases) >= (3 if actual else 2) or active == GUIDE_BRANCH:
         guide_inventory(root)
     if releases and changed(root, releases[0], head) & (GUIDE_PINS.keys() if actual else GUIDE_PACKET):
         raise ValueError("Documentation registration changed after release")
@@ -1104,7 +1206,8 @@ def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
     author_task(root)
     with guide_predecessor(root, reader, meta) as (prior, module):
         context = checker["delivery_context"](prior)
-        # No product file can differ from PR231 under either exact delta.
+        # The predecessor supplies only its original qualification. The actual
+        # report session, if present, was checked independently by guide_checkout.
         return module["qualified_paths"](prior, checker, *context, overlap, candidate)
 
 
@@ -1139,25 +1242,26 @@ def guide_static(root, catalog, schema_errors, task_errors, identity, branch, pa
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
     stages = {GUIDE_ISSUER: GUIDE_PACKET, GUIDE_CORRECTION: GUIDE_REPAIR, GUIDE_BRANCH: GUIDE_PATHS}
+    stages.update({SESSION_ISSUER: SESSION_PACKET, SESSION_BRANCH: SESSION_FILES})
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
-        if selected or paths and paths & GUIDE_PINS.keys():
+        if selected or session_present(root) or paths and paths & GUIDE_PINS.keys():
             return (), ["Documentation registration missing"]
         return _guide_prior_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
     try:
         task = guide_contract(root, catalog, schema_errors, task_errors)
         if not os.path.lexists(root / ".git"):
-            if selected or paths and paths & GUIDE_PINS.keys():
+            if selected or paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys()):
                 raise ValueError("Static inventory cannot issue documentation")
-            return guide_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
+            return session_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
         active, releases, reader, meta = guide_checkout(root)
         if guide_readback_only(active, releases):
             raise ValueError("Reconstructed history cannot authorise the documentation successor")
         if selected:
             if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
                 raise ValueError("Documentation task, checkout and changed paths disagree")
-        elif paths and paths & GUIDE_PINS.keys():
+        elif paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys()):
             raise ValueError("Only the registration may select its contract or test")
         # Historical task queries retain their original identity, branch, paths
         # and rejection rules. They never acquire either new branch's authority.
@@ -1165,6 +1269,16 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         with guide_predecessor(root, reader, meta) as (prior, module):
             authorities, faults = module["stage_authorities"](
                 prior, catalog, schema_errors, task_errors, *query)
+        if session_present(root) and not faults:
+            session = session_contract(root, catalog, schema_errors, task_errors)
+            if selected and active == SESSION_ISSUER:
+                issuer = dict(session, execution_id="APBRA-160-20261224-TENANT-REPORT-REGISTRATION",
+                              branch=SESSION_ISSUER, allowed_paths=sorted(SESSION_PACKET),
+                              objective="Register the separate local report session integration.",
+                              restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
+                return authorities + ((issuer, SESSION_PACKET),), []
+            if (selected and active == SESSION_BRANCH) or len(releases) == 5:
+                return authorities + ((dict(session, base_commit=releases[3]), SESSION_FILES),), []
         if faults or not selected:
             return authorities, faults
         if active == GUIDE_CORRECTION:
