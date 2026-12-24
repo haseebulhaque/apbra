@@ -218,7 +218,7 @@ export const savedAzureApi={
 };
 
 export type RequestOutput={v10_provenance?:'OFFLINE_FIXTURE'|'LIVE_METADATA_VERIFIED';id:string;case_id:string;request_version_id:string;context_version:number;filename:string;origin:string;bytes:number;sha256:string;native_receipt_id:string|null;native_task?:NativePurpose|null;delivery_kind?:'GENERATED_FILE'|'RETAINED_OUTPUT'|'V10_REPORT_ORIGINAL'|'V10_SUPPORTING_ORIGINAL';content_verification:'NOT_RUN'|'PACKAGE_CHECKED';created_at:string};
-export type RequestOutputPage={demo_mode?:'FOUNDRY_V10';company_id:string;case_id:string;items:RequestOutput[];page:number;page_size:number;total:number;pages:number;snapshot:string;as_of:string;current_context_version:number;current_report_available:boolean;maximum_bytes:number};
+export type RequestOutputPage={tenant_reports?:boolean;demo_mode?:'FOUNDRY_V10';company_id:string;case_id:string;items:RequestOutput[];page:number;page_size:number;total:number;pages:number;snapshot:string;as_of:string;current_context_version:number;current_report_available:boolean;maximum_bytes:number};
 export function validRequestOutputPage(value:RequestOutputPage,caseId:string,contextVersion:number,companyId?:string){
  return (value.demo_mode===undefined||value.demo_mode==='FOUNDRY_V10')&&value.case_id===caseId&&(!companyId||value.company_id===companyId)&&value.current_context_version===contextVersion&&typeof value.current_report_available==='boolean'&&Number.isSafeInteger(value.total)&&value.total>=0&&Number.isSafeInteger(value.page)&&value.page>=1&&[10,25,50,100].includes(value.page_size)&&value.pages===Math.max(1,Math.ceil(value.total/value.page_size))&&value.page<=value.pages&&typeof value.snapshot==='string'&&Array.isArray(value.items)&&value.items.length<=Math.min(value.total,value.page_size)&&value.items.every(item=>item.case_id===caseId);
 }
@@ -245,4 +245,32 @@ export type NativeGeneratedFile={index:number;filename:string;savable:boolean};
 export const nativeFilesApi={
  list:(caseId:string,receiptId:string)=>request<{items:NativeGeneratedFile[];retrieval_configured:boolean;content_verification:'NOT_RUN'}>(`/api/cases/${encodeURIComponent(caseId)}/native-response-receipts/${encodeURIComponent(receiptId)}/files`),
  save:(caseId:string,receiptId:string,index:number,context:number,command:string,csrfToken:string)=>request<{output:RequestOutput;replayed:boolean}>(`/api/cases/${encodeURIComponent(caseId)}/native-response-receipts/${encodeURIComponent(receiptId)}/files/${index}/output`,{method:'POST',headers:csrfHeaders(csrfToken),body:JSON.stringify({expected_context_version:context,command_key:command})}),
+};
+
+export type ReportTurn = {
+  id:string; action:'review'|'confirm'|'generate'|'restore'; version:number; context:number;
+  status:'pending'|'saved'|'missing'|'failed'; message:string; answer:string;
+  filename:string|null; sha256:string|null; bytes:number|null; selected:string|null;
+};
+export type TenantConversation = {
+  company_id:string; case_id:string; context:number; settings_id:string;
+  editable:boolean; connected:boolean; recoverable:boolean; turns:ReportTurn[];
+};
+export const tenantReportApi = {
+  current:(id:string)=>request<TenantConversation>('/api/cases/'+id+'/report-session',{cache:'no-store'}),
+  act:(current:TenantConversation, action:ReportTurn['action']|'recover', csrf:string, message:string, selected?:string)=>
+    request<TenantConversation>('/api/cases/'+current.case_id+'/report-session',{
+      method:'POST',headers:csrfHeaders(csrf),body:JSON.stringify({
+        action, key:crypto.randomUUID(), last:current.turns.at(-1)?.id??null,
+        context:current.context, settings_id:current.settings_id, message, selected:selected??null
+      })
+    }),
+  async download(id:string, file:ReportTurn){
+    const response=await fetch('/api/cases/'+id+'/report-session/versions/'+file.id,{cache:'no-store',redirect:'error',credentials:'same-origin'});
+    if(!response.ok||response.headers.get('X-Content-SHA256')!==file.sha256)throw new Error('Download unavailable');
+    const data=await response.arrayBuffer();
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
+    if(digest!==file.sha256||data.byteLength!==file.bytes)throw new Error('Download changed');
+    return new Blob([data],{type:'application/zip'});
+  }
 };

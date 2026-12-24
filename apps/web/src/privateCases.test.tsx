@@ -162,3 +162,12 @@ it('links profile-name guidance and invalid state to the field and prevents inva
 });
 
 it('uses customer language without preview or implementation messages on the account screen',()=>{const html=renderToStaticMarkup(<SignedOut providers={{items:[{profile_id:'local-test',display_label:'Local development identity'}],development_identities:['owner']}}/>);expect(html).toContain('Continue to your workspace');expect(html).not.toMatch(/preview|current iteration|not implemented|Local development identity|identity=owner|Company Owner/i)});
+
+import {reportHeading} from './privateCases';
+it('uses the first complete sentence when a stored goal title would cut a word in half',()=>{
+ const sentence='Show changes in volume by month.';
+ const text=sentence+' More information about the requested analysis.'.repeat(5);
+ const details={...record.current_request,request_text:text};
+ expect(reportHeading({report_title:text.slice(0,160),current_request:details})).toBe(sentence);
+ expect(reportHeading({report_title:'Selected name',current_request:details})).toBe('Selected name');
+});
