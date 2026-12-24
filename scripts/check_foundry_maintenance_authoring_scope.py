@@ -966,6 +966,9 @@ SESSION_ADDITIONS = frozenset({
     "apps/api/tests/test_tenant_report_session.py",
 })
 SESSION_INVENTORY = "report-session-static-inventory"
+SESSION_REGISTRATION = "862998885aeeba2fc464b18087fca590a061fe45"
+SESSION_CORRECTION = "agent/APBRA-DEVOPS/APBRA-160-tenant-session-inventory"
+SESSION_REPAIR = frozenset({AUTHOR_HELPER, WRAPPER})
 
 
 def session_static(root, catalog, schema_errors, task_errors, identity, branch, paths):
@@ -1000,7 +1003,7 @@ def session_contract(root, catalog, schema_errors, task_errors):
 
 
 def session_checkout(root, meta, active, releases):
-    """Only the two new steps may follow the exact protected documentation tree."""
+    """Preserve PR235 and check the registration, repair and application in order."""
     git, ref = meta["git"], meta["ref"]
     if (releases[:3] != [GUIDE_RELEASE, "c5c4451ef278e17734f4381e9e2d66c3ddf17b6b", SESSION_BASE]
             or ref(root, SESSION_BASE + "^{tree}") != SESSION_TREE
@@ -1012,7 +1015,7 @@ def session_checkout(root, meta, active, releases):
     for name, digest in LABEL_WEB.items():
         if _sh(git(root, "show", SESSION_BASE + ":" + name)) != digest:
             raise ValueError("Original source label differs")
-    if active == SESSION_BRANCH or len(releases) == 5:
+    if active == SESSION_BRANCH or len(releases) == 6:
         if not author_exact_files(root, SESSION_PRODUCT):
             raise ValueError("The nine report session files differ from the reviewed candidate")
     elif not author_exact_files(root, LABEL_WEB):
@@ -1024,7 +1027,7 @@ def session_checkout(root, meta, active, releases):
 
 def issued_v7_branch(branch):
     return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH,
-                      SESSION_ISSUER, SESSION_BRANCH) or _guide_prior_branch(branch)
+                      SESSION_ISSUER, SESSION_CORRECTION, SESSION_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -1081,7 +1084,11 @@ def guide_checkout(root):
             raise ValueError("Unrecognised documentation issuer")
     session = session_present(root)
     if session:
-        steps += ((SESSION_ISSUER, SESSION_PACKET), (SESSION_BRANCH, SESSION_FILES))
+        steps += ((SESSION_ISSUER, SESSION_PACKET),)
+        # Historical tests reconstruct the registration on PR235. Only the
+        # actual PR236 merge can issue the repair, then the frozen application.
+        if len(releases) >= 4 and releases[3] == SESSION_REGISTRATION:
+            steps += ((SESSION_CORRECTION, SESSION_REPAIR), (SESSION_BRANCH, SESSION_FILES))
     if len(releases) > len(steps):
         raise ValueError("Unexpected release after the documentation successor")
     for revision, (branch, paths) in zip(releases, steps):
@@ -1242,7 +1249,8 @@ def guide_static(root, catalog, schema_errors, task_errors, identity, branch, pa
 
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
     stages = {GUIDE_ISSUER: GUIDE_PACKET, GUIDE_CORRECTION: GUIDE_REPAIR, GUIDE_BRANCH: GUIDE_PATHS}
-    stages.update({SESSION_ISSUER: SESSION_PACKET, SESSION_BRANCH: SESSION_FILES})
+    stages.update({SESSION_ISSUER: SESSION_PACKET, SESSION_CORRECTION: SESSION_REPAIR,
+                   SESSION_BRANCH: SESSION_FILES})
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
@@ -1258,6 +1266,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         active, releases, reader, meta = guide_checkout(root)
         if guide_readback_only(active, releases):
             raise ValueError("Reconstructed history cannot authorise the documentation successor")
+        if identity == SESSION_INVENTORY or (branch != SESSION_BRANCH and paths and paths & SESSION_ADDITIONS):
+            raise ValueError("Report session inventory cannot authorise changes")
         if selected:
             if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
                 raise ValueError("Documentation task, checkout and changed paths disagree")
@@ -1277,8 +1287,22 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                               objective="Register the separate local report session integration.",
                               restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
                 return authorities + ((issuer, SESSION_PACKET),), []
-            if (selected and active == SESSION_BRANCH) or len(releases) == 5:
-                return authorities + ((dict(session, base_commit=releases[3]), SESSION_FILES),), []
+            if selected and active == SESSION_CORRECTION:
+                repair = dict(session, execution_id="APBRA-160-20261224-TENANT-SESSION-INVENTORY",
+                              branch=SESSION_CORRECTION, base_commit=SESSION_REGISTRATION,
+                              allowed_paths=sorted(SESSION_REPAIR),
+                              objective="Preserve historical inventory during report session qualification.",
+                              restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"])
+                return authorities + ((repair, SESSION_REPAIR),), []
+            if (selected and active == SESSION_BRANCH) or len(releases) == 6:
+                return authorities + ((dict(session, base_commit=releases[4]), SESSION_FILES),), []
+            if active == SESSION_BRANCH:
+                # guide_checkout verified all nine pinned files on the real
+                # branch or hosted merge. Older queries need only the two
+                # added entries and must retain their own task and path set.
+                entry = dict(session, task_id=SESSION_INVENTORY, branch="",
+                             allowed_paths=sorted(SESSION_ADDITIONS))
+                return authorities + ((entry, SESSION_ADDITIONS),), []
         if faults or not selected:
             return authorities, faults
         if active == GUIDE_CORRECTION:
