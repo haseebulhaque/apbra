@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from . import tenant_date_display
+from . import tenant_date_display, tenant_report_session
 from .application import (
     AcceptanceService,
     AnalysisAttemptFailed,
@@ -312,6 +312,7 @@ def create_app(
     password_mailer: PasswordMailer | None = None,
     password_settings: PasswordAuthSettings | None = None,
     v10_demo_receiver: V10DemoReceiver | None = None,
+    tenant_reports: tenant_report_session.Service | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     settings.validate_security_profile()
@@ -2106,8 +2107,14 @@ def create_app(
         csrf: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,
     ) -> dict[str, Any]:
         require_csrf(session_token, csrf)
-        actor = resolve_actor(db, session_token)
-        snapshot = tenant_snapshot(db, actor)
+
+        # A concurrent case read may hold a row lock until its dependency exits.
+        # Leave the event loop free to finish that request while the upload waits.
+        def identify_upload() -> tuple[Actor, TenantSettingsSnapshot]:
+            actor = resolve_actor(db, session_token)
+            return actor, tenant_snapshot(db, actor)
+
+        actor, snapshot = await run_in_threadpool(identify_upload)
         policy = local_upload_policy(snapshot)
         content_length = request.headers.get("content-length")
         if (
@@ -2122,20 +2129,24 @@ def create_app(
                 raise EvidenceInvalid()
             content_buffer.extend(chunk)
         content = bytes(content_buffer)
-        objects = local_evidence_service(snapshot)
-        result, _storage_key = objects.add(
-            db,
-            actor,
-            case_id,
-            filename=filename,
-            content=content,
-            expected_context_version=expected_context_version,
-        )
-        # A commit may have succeeded before its acknowledgement was lost. The
-        # service cleans known pre-commit failures; an uncertain commit must
-        # retain bytes until authoritative reconciliation can prove orphanhood.
-        db.commit()
-        return {"evidence": result}
+
+        def save_evidence() -> dict[str, Any]:
+            objects = local_evidence_service(snapshot)
+            result, _storage_key = objects.add(
+                db,
+                actor,
+                case_id,
+                filename=filename,
+                content=content,
+                expected_context_version=expected_context_version,
+            )
+            # A commit may have succeeded before its acknowledgement was lost. The
+            # service cleans known pre-commit failures; an uncertain commit must
+            # retain bytes until authoritative reconciliation can prove orphanhood.
+            db.commit()
+            return {"evidence": result}
+
+        return await run_in_threadpool(save_evidence)
 
     @app.get("/api/cases/{case_id}/reference-material")
     def list_reference_material(
@@ -2681,6 +2692,14 @@ def create_app(
         )
         return profile, access, lambda: credentials.ready(company_id, profile)
 
+    if tenant_reports is not None:
+        if settings.profile not in {"development", "test"} or v10_demo_receiver is not None:
+            raise ValueError("Tenant report sessions require an isolated local environment.")
+        tenant_report_session.register(
+            app, database, tenant_reports, require_csrf, qualified_profiles,
+            evidence_store, reference_store,
+        )
+
     store_v10_report = register_request_output_routes(
         app,
         database,
@@ -2689,6 +2708,7 @@ def create_app(
         cursor_secret=settings.session_secret,
         native_objects=evidence_store,
         artifact_access_for=artifact_access if foundry_credentials is not None else None,
+        tenant_reports=tenant_reports is not None,
         v10_case=(v10_demo_receiver.case.company_id, v10_demo_receiver.case.case_id)
         if v10_demo_receiver is not None else None,
     )

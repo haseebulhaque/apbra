@@ -53,3 +53,24 @@ it('checks authenticated download bytes against the retained size and SHA-256',a
  get.mockImplementation(async()=>new Response(null,{status:403}));
  await expect(verifiedReportDownload(record.id,original)).rejects.toMatchObject({status:403});
 });
+
+import {tenantReportApi,type ReportTurn} from './api';
+
+it('downloads a matching original from the signed-in case and rejects a different file',async()=>{
+ const version:ReportTurn={id:'turn1',action:'generate',version:2,context:3,status:'saved',
+   message:'Generate',answer:'Attached',filename:'Project.zip',sha256:original.sha256,
+   bytes:3,selected:null};
+ const fake=vi.fn().mockImplementation((path:string)=>Promise.resolve(
+   new Response(path.includes('/turn1')?'abc':'xyz',{headers:{'X-Content-SHA256':original.sha256}})));
+ vi.stubGlobal('fetch',fake);
+ try{
+   const originalFile=await tenantReportApi.download(record.id,version);
+   expect(await originalFile.text()).toBe('abc');
+   expect(fake).toHaveBeenCalledWith('/api/cases/case/report-session/versions/turn1',{
+     cache:'no-store',redirect:'error',credentials:'same-origin'
+   });
+   await expect(tenantReportApi.download(record.id,{...version,id:'turn2'})).rejects.toThrow();
+   await expect(tenantReportApi.download(record.id,{...version,bytes:4})).rejects.toThrow();
+   await expect(tenantReportApi.download(record.id,{...version,sha256:'0'.repeat(64)})).rejects.toThrow();
+ }finally{vi.unstubAllGlobals()}
+});
