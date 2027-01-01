@@ -1,7 +1,8 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BusinessReportJourney,canConfirmAIUnderstanding,currentAIUnderstanding,isCurrentV10Report,v10ReportSource} from './BusinessReportJourney';
-import {verifiedReportDownload,type AcceptanceState,type CaseRecord,type RequestOutput} from './api';
+import {BusinessReportJourney,reportWorkspaceKey,reportRoute,canConfirmAIUnderstanding,currentAIUnderstanding,isCurrentV10Report,v10ReportSource} from './BusinessReportJourney';
+import {DurableConversation} from './durableConversation';
+import {verifiedReportDownload,type RequestOutputPage,type AcceptanceState,type CaseRecord,type RequestOutput} from './api';
 const record:CaseRecord={id:'case',company_id:'tenant',creator_membership_id:'owner',current_request_version_id:'request',version:1,semantic_context_version:3,created_at:'2026-11-04T00:00:00Z',updated_at:'2026-11-04T00:00:00Z',current_request:{id:'request',sequence:1,request_text:'Explain costs.',created_at:'2026-11-04T00:00:00Z'}};
 const state:AcceptanceState={confirmed_contract:null,interpretation:{id:'ai',state:'READY_FOR_CONFIRMATION',current:true,context_version:3,confirmation_summary:{objective:'AI goal',businessQuestions:[],kpiDefinitions:[],scopeAndTime:[],dimensionsAndFilters:[],lifecycleDefinitions:[],materialPolicyDecisions:[]},interpretation:{assumptions:['AI uncertainty']},questions:[],unresolved_ambiguities:['Uncertainty'],simulation:'QUALIFIED_SERVER_MODEL'}};
 it('offers a business journey without technical compiler/provider controls',()=>{const html=renderToStaticMarkup(<BusinessReportJourney record={record} csrfToken="csrf" actorRole="COMPANY_OWNER" goal={<p>Saved goal once</p>} onContextChanged={()=>{}} onReportReady={()=>{}} onError={()=>{}}/>);for(const title of ['Goal','Supporting information','Understanding','Confirm','Generate','Download'])expect(html).toContain(`<strong>${title}</strong>`);expect(html).not.toMatch(/ReportDesign compiler|Ask the configured agent|Saved Azure answer|Send once to agent|Show report error history/);expect(html).toContain('Saved goal once');});
@@ -10,7 +11,7 @@ it('does not call simulator output AI',()=>{expect(currentAIUnderstanding(state,
 it('accepts no-question AI-ready understanding despite visible uncertainty',()=>{expect(canConfirmAIUnderstanding(state,3,true,false)).toBe(true);});
 it('requires current reviewed understanding, saved goal and AI-required answers',()=>{for(const [version,reviewed,unsaved] of [[4,true,false],[3,false,false],[3,true,true]] as const)expect(canConfirmAIUnderstanding(state,version,reviewed,unsaved)).toBe(false);expect(canConfirmAIUnderstanding({interpretation:null,confirmed_contract:null},3,true,false)).toBe(false);for(const required of [false,true])expect(canConfirmAIUnderstanding({...state,interpretation:{...state.interpretation!,questions:[{id:'q',required,question:'AI question',reason:'AI reason',suggestions:[],allowFreeText:true}]}},3,true,false)).toBe(!required);});
 
-it('explains that supporting information is optional in the business journey',()=>{const html=renderToStaticMarkup(<BusinessReportJourney record={record} csrfToken="csrf" actorRole="COMPANY_OWNER" initialInformation goal={<p>Saved goal</p>} onContextChanged={()=>{}} onReportReady={()=>{}} onError={()=>{}}/>);expect(html).toContain('Supporting information is optional. AI will review your saved goal and ask for any details it needs.');expect(html).not.toContain('Confirmation requires a qualified data source');});
+it('explains that supporting information is optional in the legacy business journey',()=>{const html=renderToStaticMarkup(<DurableConversation record={record} csrfToken="csrf" actorRole="COMPANY_OWNER" visibleStep="information" businessInformationOnly onContextChanged={()=>{}} onError={()=>{}}/>);expect(html).toContain('Supporting information is optional. AI will review your saved goal and ask for any details it needs.');expect(html).not.toContain('Confirmation requires a qualified data source');});
 
 const original:RequestOutput={
  id:'file',case_id:record.id,request_version_id:record.current_request_version_id,
@@ -73,4 +74,31 @@ it('downloads a matching original from the signed-in case and rejects a differen
    await expect(tenantReportApi.download(record.id,{...version,bytes:4})).rejects.toThrow();
    await expect(tenantReportApi.download(record.id,{...version,sha256:'0'.repeat(64)})).rejects.toThrow();
  }finally{vi.unstubAllGlobals()}
+});
+
+it('waits for the request workflow before exposing a file picker',()=>{
+ const html=renderToStaticMarkup(<BusinessReportJourney record={record} csrfToken="csrf" actorRole="MEMBER" initialInformation goal={null} onContextChanged={()=>{}} onReportReady={()=>{}} onError={()=>{}}/>);
+ expect(html).toContain('Loading your report');
+ expect(html).not.toContain('type="file"');
+ expect(html).not.toContain('XLSX');
+});
+
+it('refuses stale, unrelated or conflicting workflow responses',()=>{
+ const page:RequestOutputPage={case_id:record.id,company_id:record.company_id,items:[],total:0,
+   page:1,page_size:10,pages:1,current_context_version:3,current_report_available:false,
+   snapshot:'snapshot',as_of:record.updated_at,maximum_bytes:100,tenant_reports:true};
+ expect(reportRoute(page,record)).toEqual({demo:false,tenant:true});
+ for(const patch of [{current_context_version:2},{case_id:'other'},{company_id:'other'},{demo_mode:'FOUNDRY_V10' as const}]){
+   expect(()=>reportRoute({...page,...patch},record)).toThrow();
+ }
+});
+
+it('keeps a queue across saves and replaces it across user, role, organisation and request changes',()=>{
+ const key=reportWorkspaceKey(record,'first','MEMBER');
+ expect(reportWorkspaceKey({...record,semantic_context_version:4},'first','MEMBER')).toBe(key);
+ expect(reportWorkspaceKey(record,'second','MEMBER')).not.toBe(key);
+ expect(reportWorkspaceKey(record,'first','COMPANY_OWNER')).not.toBe(key);
+ for(const change of [{id:'other'},{company_id:'other'}]){
+   expect(reportWorkspaceKey({...record,...change},'first','MEMBER')).not.toBe(key);
+ }
 });

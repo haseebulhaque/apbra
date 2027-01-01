@@ -20,9 +20,27 @@ const eventText=(event:ConversationEvent)=>{
   if(typeof payload.label==='string')return payload.label;
   return 'Saved report requirement';
 };
-type PendingFile={id:string;file:File;kind:'DATA_SOURCE'|'REFERENCE_MATERIAL';status:'READY'|'UPLOADING'|'FAILED';error?:string};
+type PendingFile={id:string;file:File;kind:'DATA_SOURCE'|'REFERENCE_MATERIAL';status:'READY'|'UPLOADING'|'FAILED'|'INVALID';error?:string};
 
-export function DurableConversation({record,csrfToken,actorRole='MEMBER',visibleStep,businessInformationOnly=false,onInformationPendingChange,onContextChanged,onReportReady,onError}:{record:CaseRecord;csrfToken:string;actorRole?:string;visibleStep?:'information'|'understanding'|'confirm'|'build'|'report';businessInformationOnly?:boolean;onInformationPendingChange?:(pending:boolean)=>void;onContextChanged:(version:number)=>void;onReportReady?:(ready:boolean)=>void;onError:(error:unknown)=>void}){
+export function fileSelection(file:File,limits:UploadCapabilities,tenantCsvOnly:boolean,dataOnly:boolean){
+  const extension=file.name.includes('.')?file.name.split('.').at(-1)?.toUpperCase():'';
+  const data=!!extension&&limits.data_extensions.includes(extension);
+  const reference=!!extension&&!dataOnly&&!tenantCsvOnly&&limits.reference_extensions.includes(extension);
+  const kind:PendingFile['kind']=reference&&!data?'REFERENCE_MATERIAL':'DATA_SOURCE';
+  if(tenantCsvOnly&&(!data||extension!=='CSV'))return {kind,error:'Choose a UTF-8 CSV file. Export Excel sheets as CSV first.'};
+  if(!data&&!reference)return {kind,error:'This file type is not supported.'};
+  if(file.size>limits.max_file_bytes)return {kind,error:'This file exceeds the upload size limit.'};
+  return {kind,error:undefined};
+}
+
+export async function readableCsv(file:File){
+  const bytes=await file.arrayBuffer();
+  if(!bytes.byteLength)return false;
+  try{return !new TextDecoder('utf-8',{fatal:true}).decode(bytes).includes('\0')}
+  catch{return false}
+}
+
+export function DurableConversation({record,csrfToken,actorRole='MEMBER',visibleStep,businessInformationOnly=false,tenantCsvOnly=false,onDataChange,onInformationPendingChange,onContextChanged,onReportReady,onError}:{record:CaseRecord;csrfToken:string;actorRole?:string;visibleStep?:'information'|'understanding'|'confirm'|'build'|'report';businessInformationOnly?:boolean;tenantCsvOnly?:boolean;onDataChange?:(ready:boolean)=>void;onInformationPendingChange?:(pending:boolean)=>void;onContextChanged:(version:number)=>void;onReportReady?:(ready:boolean)=>void;onError:(error:unknown)=>void}){
   const [events,setEvents]=useState<ConversationEvent[]>([]);
   const [evidence,setEvidence]=useState<EvidenceItem[]>([]);
   const [references,setReferences]=useState<ReferenceMaterial[]>([]);
@@ -30,6 +48,10 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
   const evidencePage=usePagedItems(evidence,record.company_id+':'+record.id+':'+csrfToken);
   const referencePage=usePagedItems(references,record.company_id+':'+record.id+':'+csrfToken);
   const [capabilities,setCapabilities]=useState<UploadCapabilities|null>(null);
+  const [loadAttempt,retryLoad]=useState(0);
+  const [loadState,setLoadState]=useState<'loading'|'ready'|'failed'>('loading');
+  const waitingForData=tenantCsvOnly&&loadState!=='ready';
+  const [selectionError,setSelectionError]=useState('');
   const [pendingFiles,setPendingFiles]=useState<PendingFile[]>([]);
   const [dragging,setDragging]=useState(false);
   const [acceptance,setAcceptance]=useState<AcceptanceState>(emptyAcceptance);
@@ -50,7 +72,10 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
   const uploadLifetime=useRef(0),uploadCommand=useRef<symbol|null>(null);
   useEffect(()=>()=>{uploadLifetime.current+=1;uploadCommand.current=null},[record.id]);
 
-  useEffect(()=>{onInformationPendingChange?.(busy||pendingFiles.length>0||message.trim().length>0)},[busy,pendingFiles.length,message,onInformationPendingChange]);
+  useEffect(()=>{
+    onDataChange?.(!waitingForData&&evidence.length>0&&evidence.every(item=>item.format==='CSV'));
+  },[evidence,waitingForData,onDataChange]);
+  useEffect(()=>{onInformationPendingChange?.(busy||!!selectionError||pendingFiles.length>0||message.trim().length>0)},[busy,selectionError,pendingFiles.length,message,onInformationPendingChange]);
 
   const refresh=async()=>{
     const generation=++refreshGeneration.current;
@@ -65,6 +90,7 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
   };
   useEffect(()=>{
     setPendingFiles([]);
+    setSelectionError('');
     setMessage('');
     setAnswer('');
     messageCommand.current=null;
@@ -78,10 +104,27 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
     setContextVersion(record.semantic_context_version);
     setReportReady(false);
     onReportReady?.(false);
-    void refresh().catch(onError);
-    void capabilitiesApi.uploads().then(setCapabilities).catch(onError);
-    return()=>{refreshGeneration.current+=1};
-  },[record.id,record.semantic_context_version]);
+    let current=true;
+    const load=refresh();
+    const limits=capabilitiesApi.uploads();
+    if(tenantCsvOnly){
+      setLoadState('loading');
+      setCapabilities(null);
+      void Promise.all([load,limits]).then(([,allowed])=>{
+        if(!current)return;
+        setCapabilities(allowed);
+        setLoadState('ready');
+      }).catch(error=>{
+        if(!current)return;
+        setLoadState('failed');
+        if(error instanceof ApiError&&[401,403,404].includes(error.status))onError(error);
+      });
+    }else{
+      void load.catch(error=>{if(current)onError(error)});
+      void limits.then(value=>{if(current)setCapabilities(value)}).catch(error=>{if(current)onError(error)});
+    }
+    return()=>{current=false;refreshGeneration.current+=1};
+  },[record.id,record.semantic_context_version,tenantCsvOnly,loadAttempt]);
   const operationIsCurrent=(caseId:string,version:number)=>caseIdRef.current===caseId&&contextVersionRef.current===version;
   const changed=(next:number)=>{
     contextVersionRef.current=next;
@@ -113,15 +156,28 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
   }
 
   function selectFiles(files:File[]){
-    if(!capabilities||!files.length)return;
-    const room=Math.max(0,capabilities.max_files_per_selection-pendingFiles.length),accepted=files.slice(0,room).reduce<PendingFile[]>((items,file)=>{const extension=file.name.split('.').at(-1)?.toUpperCase()??'',kind:PendingFile['kind']|null=capabilities.data_extensions.includes(extension)?'DATA_SOURCE':!businessInformationOnly&&capabilities.reference_extensions.includes(extension)?'REFERENCE_MATERIAL':null;if(!kind||file.size>capabilities.max_file_bytes){onError(new Error(`“${file.name}” is not an allowed file or exceeds the configured size limit.`));return items}items.push({id:crypto.randomUUID(),file,kind,status:'READY'});return items},[]);
+    if(!capabilities||!files.length||busy||uploadCommand.current)return;
+    const room=Math.max(0,capabilities.max_files_per_selection-pendingFiles.length);
+    if(tenantCsvOnly&&files.length>room){
+      setSelectionError('None of these '+files.length+' files were added. Select up to '+
+        capabilities.max_files_per_selection+' at a time, including files already waiting.');
+      if(fileRef.current)fileRef.current.value='';
+      return;
+    }
+    setSelectionError('');
+    const accepted:PendingFile[]=[];
+    for(const file of files.slice(0,room)){
+      const {kind,error}=fileSelection(file,capabilities,tenantCsvOnly,businessInformationOnly);
+      if(error&&!tenantCsvOnly){onError(new Error(file.name+' — '+error));continue}
+      accepted.push({id:crypto.randomUUID(),file,kind,status:error?'INVALID':'READY',error});
+    }
     setPendingFiles(current=>[...current,...accepted]);
     if(files.length>room)onError(new Error(`Select no more than ${capabilities.max_files_per_selection} files at a time.`));
     if(fileRef.current)fileRef.current.value='';
   }
 
   async function uploadSelected(){
-    if(!pendingFiles.length||uploadCommand.current!==null)return;
+    if(waitingForData||!pendingFiles.length||uploadCommand.current!==null)return;
     const lifetime=uploadLifetime.current,caseId=record.id,command=Symbol('upload');
     uploadCommand.current=command;
     refreshGeneration.current+=1;
@@ -132,8 +188,18 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
     try{
       for(const pending of pendingFiles){
         if(!current())return;
+        if(pending.status==='INVALID'||(tenantCsvOnly&&hasFailures&&pending.status!=='FAILED'))continue;
         setPendingFiles(items=>items.map(item=>item.id===pending.id?{...item,status:'UPLOADING',error:undefined}:item));
         try{
+          if(tenantCsvOnly){
+            const valid=await readableCsv(pending.file);
+            if(!current())return;
+            if(!valid){
+              setPendingFiles(items=>items.map(item=>item.id===pending.id
+                ?{...item,status:'INVALID',error:'Save this file as UTF-8 CSV and select it again.'}:item));
+              continue;
+            }
+          }
           if(pending.kind==='DATA_SOURCE'){
             const item=await evidenceApi.add(caseId,pending.file,version,csrfToken);
             if(!current())return;
@@ -154,7 +220,7 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
           }
         }
       }
-      if(current())changed(version);
+      if(current()&&version!==beforeVersion)changed(version);
     }finally{
       if(uploadLifetime.current===lifetime&&uploadCommand.current===command){uploadCommand.current=null;setBusy(false);setBusyStep(null)}
     }
@@ -234,6 +300,8 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
   const interpretation=acceptance.interpretation;
   const summary=interpretation?.confirmation_summary;
   const stale=Boolean(interpretation&&!interpretation.current);
+  const hasFailures=pendingFiles.some(item=>item.status==='FAILED');
+  const canUpload=pendingFiles.some(item=>item.status==='READY'||item.status==='FAILED');
   const pendingQuestions=interpretation?.questions??[];
   const question=pendingQuestions[0];
   const clarification=acceptance.clarification;
@@ -252,14 +320,23 @@ export function DurableConversation({record,csrfToken,actorRole='MEMBER',visible
     <section hidden={Boolean(visibleStep&&visibleStep!=='information')} className="conversation-step" aria-label="Report requirements">
       <div className="step-heading"><span className="step-icon" aria-hidden="true">✎</span><div><span className="eyebrow">Report requirements</span><h4>Tell us what else this report should cover</h4><p>Add priorities, business definitions, rules or corrections in everyday language. APBRA keeps the original request unchanged.</p></div></div>
       <div className="conversation-events" aria-live="polite">{events.length===0?<p className="quiet-empty">No additional requirements yet. Add detail only when it helps explain your goal.</p>:<ol>{eventPage.items.map(event=><li key={event.id}><strong>{eventLabel(event.kind)}</strong><p>{eventText(event)}</p></li>)}</ol>}<Pagination label="Saved requirements" total={eventPage.total} page={eventPage.page} pageSize={eventPage.pageSize} onPage={eventPage.onPage} onPageSize={eventPage.onPageSize}/></div>
-      <div className="message-composer"><label htmlFor={'case-message-'+record.id}>Add more requirements</label><textarea id={'case-message-'+record.id} rows={3} maxLength={12000} placeholder="For example: include monthly trends and let managers filter by region…" value={message} onChange={event=>setMessage(event.target.value)}/><div className="composer-footer"><span>Saved with this private report request</span><button disabled={busy||!message.trim()} onClick={()=>void addMessage()}>Add to report requirements <span aria-hidden="true">→</span></button></div></div>
+      <div className="message-composer"><label htmlFor={'case-message-'+record.id}>Add more requirements</label><textarea id={'case-message-'+record.id} rows={3} maxLength={12000} placeholder="For example: include monthly trends and let managers filter by region…" value={message} onChange={event=>setMessage(event.target.value)}/><div className="composer-footer"><span>Saved with this private report request</span><button disabled={busy||waitingForData||!message.trim()} onClick={()=>void addMessage()}>Add to report requirements <span aria-hidden="true">→</span></button></div></div>
     </section>
     <section hidden={Boolean(visibleStep&&visibleStep!=='information')} className="evidence-step" aria-label="Supporting information">
-      <div className="step-heading"><span className="step-icon" aria-hidden="true">▦</span><div><span className="eyebrow">Information</span><h4>Data and reference material</h4><p>{businessInformationOnly?'Add CSV or Excel (XLSX) files containing the figures you want AI to use. Include relevant columns, dates and definitions. For example, upload monthly sales or service-request data; add business context above. Other document formats are planned for a later phase.':'Use CSV or XLSX as calculation data. Add screenshots, mock-ups, diagrams or sketches as reference material; images are never treated as calculation data.'}</p></div></div>
-      <input ref={fileRef} id={'case-evidence-'+record.id} className="sr-only file-input" type="file" multiple accept={capabilities?[...capabilities.data_extensions,...(businessInformationOnly?[]:capabilities.reference_extensions)].map(item=>'.'+item.toLowerCase()).join(','):undefined} disabled={busy||!capabilities} onChange={event=>selectFiles(Array.from(event.target.files??[]))}/>
-      <div className={'evidence-upload '+(dragging?'is-dragging':'')} role="button" tabIndex={0} aria-label="Add data sources or reference material" onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();fileRef.current?.click()}}} onDragEnter={event=>{event.preventDefault();setDragging(true)}} onDragOver={event=>event.preventDefault()} onDragLeave={()=>setDragging(false)} onDrop={event=>{event.preventDefault();setDragging(false);selectFiles(Array.from(event.dataTransfer.files))}}><span className="upload-symbol" aria-hidden="true">↑</span><div><strong>Drop files here or browse</strong><small>{capabilities?`${capabilities.data_extensions.join(', ')}${businessInformationOnly?' files':' data · '+capabilities.reference_extensions.join(', ')+' reference'} · up to ${capabilities.max_files_per_selection} at once`:'Loading allowed file types…'}</small></div><label className="upload-button" htmlFor={'case-evidence-'+record.id}>Browse files</label></div>
-      {pendingFiles.length>0&&<div className="pending-files" aria-live="polite"><div className="pending-files-heading"><strong>Ready to add</strong><button disabled={busy} onClick={()=>void uploadSelected()}>{busy?'Adding files…':pendingFiles.some(item=>item.status==='FAILED')?'Retry failed uploads':'Add selected files'}</button></div><ul>{pendingFiles.map(item=><li key={item.id}><div><strong>{item.file.name}</strong><small>{item.kind==='DATA_SOURCE'?'Data source':'Reference material'} · {(item.file.size/1024).toFixed(1)} KB · {item.status.toLowerCase()}</small>{item.error&&<span role="alert">{item.error}</span>}</div><button className="subtle" disabled={busy||item.status==='UPLOADING'} onClick={()=>setPendingFiles(current=>current.filter(file=>file.id!==item.id))}>Remove</button></li>)}</ul></div>}
-      {(evidence.length>0||references.length>0)?<div className="evidence-attached"><span className="status-badge status-success">{evidence.length+references.length} saved</span><ul>{evidencePage.items.map(item=><li key={item.id}><span aria-hidden="true">▦</span><div><strong>{item.filename}</strong><small>Data source · {item.format} · {item.observed_schema.tables.length} table{item.observed_schema.tables.length===1?'':'s'}</small></div>{!businessInformationOnly&&<details className="expert-details"><summary>Source details</summary><ul>{item.observed_schema.tables.map(table=><li key={table.name}>{table.name} · {table.rowCount} row{table.rowCount===1?'':'s'} · {table.columns.map(column=>column.name+' ('+column.type+')').join(', ')}</li>)}</ul></details>}</li>)}</ul><Pagination label="Supporting data files" total={evidencePage.total} page={evidencePage.page} pageSize={evidencePage.pageSize} onPage={evidencePage.onPage} onPageSize={evidencePage.onPageSize}/><ul>{referencePage.items.map(item=><li key={item.id}><span aria-hidden="true">▧</span><div><strong>{item.filename}</strong><small>Reference material · {item.interpretation_state==='NOT_INTERPRETED'?'Saved, visual meaning not interpreted':'Qualified visual interpretation available'}</small></div></li>)}</ul>{references.length>0&&<Pagination label="Reference material" total={referencePage.total} page={referencePage.page} pageSize={referencePage.pageSize} onPage={referencePage.onPage} onPageSize={referencePage.onPageSize}/>}</div>:<p className="evidence-note">{businessInformationOnly?'Supporting information is optional. AI will review your saved goal and ask for any details it needs.':'No supporting information saved yet. Confirmation requires a qualified data source; reference images are optional.'}</p>}
+      <div className="step-heading"><span className="step-icon" aria-hidden="true">▦</span><div><span className="eyebrow">Information</span><h4>Data and reference material</h4><p>{tenantCsvOnly?'Add UTF-8 CSV files with column headings. For Excel data, export each sheet as a separate CSV.':businessInformationOnly?'Add CSV or Excel (XLSX) files containing the figures you want AI to use. Include relevant columns, dates and definitions. For example, upload monthly sales or service-request data; add business context above. Other document formats are planned for a later phase.':'Use CSV or XLSX as calculation data. Add screenshots, mock-ups, diagrams or sketches as reference material; images are never treated as calculation data.'}</p></div></div>
+      {tenantCsvOnly&&loadState==='failed'&&<div role="alert" className="state-callout warning">
+        <p>We couldn’t load the saved files or upload settings. Your selection is still here.</p>
+        <button type="button" onClick={()=>retryLoad(n=>n+1)}>Retry loading supporting information</button>
+      </div>}
+      <input ref={fileRef} id={'case-evidence-'+record.id} className="sr-only file-input" type="file" multiple accept={tenantCsvOnly?'.csv':capabilities?[...capabilities.data_extensions,...(businessInformationOnly?[]:capabilities.reference_extensions)].map(item=>'.'+item.toLowerCase()).join(','):undefined} disabled={busy||!capabilities} onChange={event=>selectFiles(Array.from(event.target.files??[]))}/>
+      <div className={'evidence-upload '+(dragging?'is-dragging':'')} role="button" tabIndex={0} aria-label={tenantCsvOnly?'Add CSV files':'Add data sources or reference material'} aria-disabled={busy||!capabilities} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();fileRef.current?.click()}}} onDragEnter={event=>{event.preventDefault();setDragging(true)}} onDragOver={event=>event.preventDefault()} onDragLeave={()=>setDragging(false)} onDrop={event=>{event.preventDefault();setDragging(false);selectFiles(Array.from(event.dataTransfer.files))}}><span className="upload-symbol" aria-hidden="true">↑</span><div><strong>Drop files here or browse</strong><small>{capabilities?`${tenantCsvOnly?'UTF-8 CSV':capabilities.data_extensions.join(', ')}${businessInformationOnly?' files':' data · '+capabilities.reference_extensions.join(', ')+' reference'} · up to ${capabilities.max_files_per_selection} at once`:waitingForData&&loadState==='failed'?'Upload settings unavailable':'Loading allowed file types…'}</small></div><label className="upload-button" htmlFor={'case-evidence-'+record.id}>Browse files</label></div>
+      {selectionError&&<div className="state-callout warning" role="alert">
+        <p>{selectionError}</p>
+        <button type="button" disabled={busy} onClick={()=>setSelectionError('')}>Discard this selection</button>
+      </div>}
+      {pendingFiles.length>0&&<div className="pending-files" aria-live="polite"><div className="pending-files-heading"><strong>{hasFailures?'Some files need attention':canUpload?'Ready to add':'Remove unsupported files'}</strong>
+        {canUpload&&<button type="button" disabled={busy||waitingForData} onClick={()=>void uploadSelected()}>{busy?'Adding files…':hasFailures?'Retry failed uploads':'Add selected files'}</button>}</div><ul>{pendingFiles.map(item=><li key={item.id}><div><strong style={{overflowWrap:'anywhere'}}>{item.file.name}</strong><small>{item.kind==='DATA_SOURCE'?'Data source':'Reference material'} · {(item.file.size/1024).toFixed(1)} KB · {item.status.toLowerCase()}</small>{item.error&&<span role="alert">{item.error}</span>}</div><button className="subtle" disabled={busy||item.status==='UPLOADING'} onClick={()=>setPendingFiles(current=>current.filter(file=>file.id!==item.id))}>Remove</button></li>)}</ul></div>}
+      {(evidence.length>0||references.length>0)?<div className="evidence-attached"><span className="status-badge status-success">{evidence.length+references.length} saved</span><ul>{evidencePage.items.map(item=><li key={item.id}><span aria-hidden="true">▦</span><div><strong>{item.filename}</strong><small>Data source · {item.format} · {item.observed_schema.tables.length} table{item.observed_schema.tables.length===1?'':'s'}</small></div>{!businessInformationOnly&&<details className="expert-details"><summary>Source details</summary><ul>{item.observed_schema.tables.map(table=><li key={table.name}>{table.name} · {table.rowCount} row{table.rowCount===1?'':'s'} · {table.columns.map(column=>column.name+' ('+column.type+')').join(', ')}</li>)}</ul></details>}</li>)}</ul><Pagination label="Supporting data files" total={evidencePage.total} page={evidencePage.page} pageSize={evidencePage.pageSize} onPage={evidencePage.onPage} onPageSize={evidencePage.onPageSize}/><ul>{referencePage.items.map(item=><li key={item.id}><span aria-hidden="true">▧</span><div><strong>{item.filename}</strong><small>Reference material · {item.interpretation_state==='NOT_INTERPRETED'?'Saved, visual meaning not interpreted':'Qualified visual interpretation available'}</small></div></li>)}</ul>{references.length>0&&<Pagination label="Reference material" total={referencePage.total} page={referencePage.page} pageSize={referencePage.pageSize} onPage={referencePage.onPage} onPageSize={referencePage.onPageSize}/>}</div>:<p className="evidence-note">{tenantCsvOnly?'Save at least one UTF-8 CSV before requesting AI review.':businessInformationOnly?'Supporting information is optional. AI will review your saved goal and ask for any details it needs.':'No supporting information saved yet. Confirmation requires a qualified data source; reference images are optional.'}</p>}
     </section>
     <section hidden={Boolean(visibleStep&&!['understanding','confirm'].includes(visibleStep))} aria-busy={busy} className="acceptance-panel" aria-label="Review the understanding">
       <div className="step-heading"><span className="step-icon" aria-hidden="true">◇</span><div><span className="eyebrow">Review and confirm</span><h4>{visibleStep==='confirm'?'Review and confirm':'Here’s what APBRA understands'}</h4><p>Check the business meaning before confirming this exact version.</p></div></div>

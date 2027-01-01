@@ -328,7 +328,7 @@ def test_final_message_must_cite_a_preceding_completed_container(pin):
         reports.read_reply(raw, pin, True)
 
 
-@pytest.mark.parametrize("fault", ["none", "transfer", "revoked", "interrupted"])
+@pytest.mark.parametrize("fault", ["none", "transfer", "revoked", "interrupted", "requirements"])
 def test_operation_lifecycle_with_offline_transport_only(
     settings, database, pin, monkeypatch, fault
 ):
@@ -405,11 +405,12 @@ def test_operation_lifecycle_with_offline_transport_only(
     assert writes == [True]
     url = base + "/report-session"
 
-    def perform(action, expect=200):
+    def perform(action, expect=200, message=""):
         view = client.get(url).json()
         last = view["turns"][-1]["id"] if view["turns"] else None
         body = dict(
             action=action,
+            message=message,
             last=last,
             key=str(uuid4()),
             context=view["context"],
@@ -419,12 +420,15 @@ def test_operation_lifecycle_with_offline_transport_only(
         assert reply.status_code == expect
         return reply.json()
 
+    prompts = []
+
     def wire(client, method, url, bearer, remaining, limit, **options):
         if method == "POST":
+            prompts.append(options["body"]["input"][0]["content"])
             data = result(pin)
             if options["body"]["tool_choice"] == "none":
                 data["output"] = [data["output"][-1]]
-                data["id"] = data["output"][0]["response_id"] = "reviewresponse"
+                data["id"] = data["output"][0]["response_id"] = f"review{len(prompts)}"
                 data["output"][0]["content"] = [
                     dict(type="output_text", text="Summarise quantities")
                 ]
@@ -447,6 +451,72 @@ def test_operation_lifecycle_with_offline_transport_only(
 
     monkeypatch.setattr(reports, "_wire", wire)
     monkeypatch.setattr(reports, "_https_content", content)
+    if fault == "requirements":
+        from apbra_api.persistence import CaseAccessRow
+
+        def append(path, text, context, kind="USER_MESSAGE"):
+            command = dict(
+                kind=kind,
+                command_key=str(uuid4()),
+                expected_context_version=context,
+                payload={"text": text, "private": "omit this metadata"},
+            )
+            first = client.post(path + "/conversation", json=command, headers=csrf(user))
+            assert first.status_code == 200
+            repeated = client.post(path + "/conversation", json=command, headers=csrf(user))
+            assert repeated.json()["event"]["id"] == first.json()["event"]["id"]
+            return first.json()["event"]["id"]
+
+        other = client.post(
+            "/api/cases",
+            json={"request_text": "Separate request"},
+            headers={**csrf(user), "Idempotency-Key": str(uuid4())},
+        ).json()["case"]
+        append("/api/cases/" + other["id"], "omit unrelated", 1)
+        append(base, "omit other event", 2, "CORRECTION")
+        event = append(base, "Group by district", 3)
+        perform("review")
+        append(base, "Show empty districts and report on bearer bonds by year", 4)
+        perform("confirm", 409)
+        perform("review", message="Use totals")
+        perform("confirm")
+        # Simulate changed inputs with the same context without editing immutable events.
+        with monkeypatch.context() as stale:
+            read = reports.saved_requirements
+
+            def changed(*args):
+                messages = read(*args)
+                messages[0]["message"] = "Changed after confirmation"
+                return messages
+
+            stale.setattr(reports, "saved_requirements", changed)
+            perform("generate", 409)
+        perform("generate")
+        assert dispatches == ["review", "review", "generate"]
+        for index, prompt in enumerate(prompts):
+            history = json.loads(prompt.split("\n\n", 1)[0])["context"]["conversation"]
+            assert history[0]["id"] == event
+            assert history[0]["membershipId"] == case["creator_membership_id"]
+            assert history[0]["sequence"] == 2
+            assert prompt.count("Group by district") == 1
+            assert prompt.count("Show empty districts") == int(index > 0)
+            assert prompt.count("Use totals") == int(index > 0)
+            assert "omit" not in json.dumps(history)
+        assert [t["action"] for t in history] == [
+            "requirement", "review", "requirement", "review", "confirm"
+        ]
+        # A saved credential must stop this review before acquiring a bearer.
+        append(base, json.dumps({"refresh_token": "example"}), 5)
+        perform("review", 409)
+        assert dispatches == ["review", "review", "generate"]
+        with database.session() as db:
+            access = db.scalar(
+                select(CaseAccessRow).where(CaseAccessRow.case_id == UUID(case["id"]))
+            )
+            access.access_level = "VIEWER"
+        perform("review", 404)
+        assert len(prompts) == 3
+        return
     perform("generate", 409)
     review = perform("review")
     assert review["turns"][0]["answer"] == "Summarise quantities"
@@ -483,3 +553,25 @@ def test_operation_lifecycle_with_offline_transport_only(
             perform("confirm")
             perform("generate", 409)
             assert client.get(url).json()["turns"][-1]["status"] == "failed"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        json.dumps({"password": "example"}),
+        "refresh_token = example",
+        "Endpoint=https://example.invalid;AccountKey=example",
+        "postgresql://demo:example@db.invalid",
+        "Authorization: Bearer example",
+        "https://example.invalid/file?sig=example",
+    ],
+)
+def test_credential_material_stays_out_of_saved_requirements(text):
+    from types import SimpleNamespace
+
+    class Events:
+        def scalars(self, statement):
+            return [SimpleNamespace(payload_json=json.dumps({"text": text}))]
+
+    with pytest.raises(reports.ReportError, match="credentials"):
+        reports.saved_requirements(Events(), uuid4(), uuid4())
