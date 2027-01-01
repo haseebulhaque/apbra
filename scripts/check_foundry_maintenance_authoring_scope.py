@@ -971,6 +971,59 @@ SESSION_CORRECTION = "agent/APBRA-DEVOPS/APBRA-160-tenant-session-inventory"
 SESSION_REPAIR = frozenset({AUTHOR_HELPER, WRAPPER})
 
 
+UPLOAD_BASE = "1564433f3babaea44720773e4e964f51f2f9bd76"
+UPLOAD_TREE = "101d8ea612842c7bbf37033fc58e877c827c44ca"
+UPLOAD_ISSUER = "agent/APBRA-DEVOPS/APBRA-160-report-upload-ux-registration"
+UPLOAD_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-report-upload-ux"
+UPLOAD_TASK = "tasks/APBRA-160-report-upload-ux-20261231.json"
+UPLOAD_PINS = {
+    "tasks/APBRA-160-report-upload-ux-20261231.json": "3ceb0497aaac65404b0b2814e234e82862cfcdd1fc15d5de403623a8a619e096",
+    "tests/bootstrap/test_report_upload_ux_scope.py": "17b74f983f1bab04bcba5205d100f47d4bc5dcae174e04f581a94fe7124a72e3",
+}
+UPLOAD_PACKET = frozenset(UPLOAD_PINS) | {AUTHOR_HELPER, WRAPPER}
+UPLOAD_FILES = SESSION_ADDITIONS | {
+    "apps/web/src/BusinessReportJourney.tsx",
+    "apps/web/src/BusinessReportJourney.test.tsx",
+    "apps/web/src/durableConversation.tsx",
+    "apps/web/src/durableConversation.test.tsx",
+    "apps/web/e2e/private-case.spec.ts",
+}
+
+
+def upload_present(root):
+    return any(os.path.lexists(root / name) for name in UPLOAD_PINS)
+
+
+def upload_contract(root, catalog, schema_errors, task_errors):
+    if not author_exact_files(root, UPLOAD_PINS):
+        raise ValueError("Incomplete or altered upload registration")
+    task = json.loads((root / UPLOAD_TASK).read_bytes())
+    schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+    source = json.loads((root / V10_SOURCE).read_bytes())
+    if (schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task)
+            or (task["task_id"], task["branch"], task["base_commit"], task["allowed_paths"])
+            != (REPORT_DOCS_ISSUE, UPLOAD_BRANCH, UPLOAD_BASE, sorted(UPLOAD_FILES))):
+        raise ValueError("Report upload contract differs")
+    return task
+
+
+def upload_checkout(root, meta, releases):
+    """The seven paths are a future scope. Review and CI bind their actual bytes."""
+    git = meta["git"]
+    if (releases[5:6] != [UPLOAD_BASE] or meta["ref"](root, UPLOAD_BASE + "^{tree}") != UPLOAD_TREE
+            or not author_exact_entries(root, git, UPLOAD_BASE, SESSION_PRODUCT)
+            or not author_exact_files(root, UPLOAD_PINS)):
+        raise ValueError("Report upload requires the original PR238 and intact registration")
+    # The complete tree and working modes are checked by guide_checkout.
+    # A changed-path set alone would also match deletion of a required entry.
+    entries = git(root, "ls-tree", "--name-only", "-z", "HEAD", "--", *sorted(UPLOAD_FILES))
+    if (set(entries.decode().split("\0")[:-1]) != UPLOAD_FILES
+            or any(not safe(root, name) or not (root / name).stat().st_size for name in UPLOAD_FILES)):
+        raise ValueError("Report upload files must remain present and nonempty")
+    if len(releases) >= 7 and meta["changed"](root, releases[6], "HEAD") & UPLOAD_PACKET:
+        raise ValueError("Report upload registration changed after release")
+
+
 def session_static(root, catalog, schema_errors, task_errors, identity, branch, paths):
     """Inventory two new files in historical copies without issuing a branch."""
     if identity == SESSION_INVENTORY or (paths and paths & SESSION_ADDITIONS):
@@ -980,9 +1033,22 @@ def session_static(root, catalog, schema_errors, task_errors, identity, branch, 
         return previous, faults
     task = session_contract(root, catalog, schema_errors, task_errors)
     if not author_exact_files(root, {name: SESSION_PRODUCT[name] for name in SESSION_ADDITIONS}):
-        raise ValueError("Incomplete or changed report session inventory")
+        # Historical fixtures can copy the application after the upload change.
+        # Only inventory the two entries from a verified real successor checkout.
+        source = Path(__file__).resolve().parents[1]
+        if not author_exact_files(root, UPLOAD_PINS):
+            raise ValueError("Incomplete or changed report session inventory")
+        active, releases, _, _ = guide_checkout(source)
+        if (not upload_present(source) or (active != UPLOAD_BRANCH and len(releases) != 8)
+                or not author_exact_files(root, {p: _sh((source / p).read_bytes()) for p in SESSION_ADDITIONS})):
+            raise ValueError("Incomplete or changed report session inventory")
+    return previous + (session_inventory(task),), []
+
+
+def session_inventory(task):
+    # Existing files remain visible without authorising edits on another branch.
     entry = dict(task, task_id=SESSION_INVENTORY, branch="", allowed_paths=sorted(SESSION_ADDITIONS))
-    return previous + ((entry, SESSION_ADDITIONS),), []
+    return entry, SESSION_ADDITIONS
 
 
 def session_present(root):
@@ -1018,6 +1084,10 @@ def session_checkout(root, meta, active, releases):
     if active == SESSION_BRANCH or len(releases) == 6:
         if not author_exact_files(root, SESSION_PRODUCT):
             raise ValueError("The nine report session files differ from the reviewed candidate")
+    elif len(releases) > 6:
+        unchanged = {p: digest for p, digest in SESSION_PRODUCT.items() if p not in UPLOAD_FILES}
+        if not author_exact_files(root, unchanged):
+            raise ValueError("Report session changes outside upload scope")
     elif not author_exact_files(root, LABEL_WEB):
         raise ValueError("The registration cannot change the label files")
     if active is None and (git(root, "branch", "--show-current").strip() not in (b"", b"main")
@@ -1027,7 +1097,8 @@ def session_checkout(root, meta, active, releases):
 
 def issued_v7_branch(branch):
     return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH,
-                      SESSION_ISSUER, SESSION_CORRECTION, SESSION_BRANCH) or _guide_prior_branch(branch)
+                      SESSION_ISSUER, SESSION_CORRECTION, SESSION_BRANCH,
+                      UPLOAD_ISSUER, UPLOAD_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -1089,6 +1160,11 @@ def guide_checkout(root):
         # actual PR236 merge can issue the repair, then the frozen application.
         if len(releases) >= 4 and releases[3] == SESSION_REGISTRATION:
             steps += ((SESSION_CORRECTION, SESSION_REPAIR), (SESSION_BRANCH, SESSION_FILES))
+    upload = upload_present(root)
+    if upload:
+        if not session or releases[5:6] != [UPLOAD_BASE]:
+            raise ValueError("Report upload cannot precede PR238")
+        steps += ((UPLOAD_ISSUER, UPLOAD_PACKET), (UPLOAD_BRANCH, UPLOAD_FILES))
     if len(releases) > len(steps):
         raise ValueError("Unexpected release after the documentation successor")
     for revision, (branch, paths) in zip(releases, steps):
@@ -1143,6 +1219,8 @@ def guide_checkout(root):
         maintenance_preimage((root / WRAPPER).read_bytes())
     if session:
         session_checkout(root, meta, active, releases)
+    if upload:
+        upload_checkout(root, meta, releases)
     if len(releases) >= (3 if actual else 2) or active == GUIDE_BRANCH:
         guide_inventory(root)
     if releases and changed(root, releases[0], head) & (GUIDE_PINS.keys() if actual else GUIDE_PACKET):
@@ -1250,28 +1328,30 @@ def guide_static(root, catalog, schema_errors, task_errors, identity, branch, pa
 def stage_authorities(root, catalog, schema_errors, task_errors, identity, branch, paths):
     stages = {GUIDE_ISSUER: GUIDE_PACKET, GUIDE_CORRECTION: GUIDE_REPAIR, GUIDE_BRANCH: GUIDE_PATHS}
     stages.update({SESSION_ISSUER: SESSION_PACKET, SESSION_CORRECTION: SESSION_REPAIR,
-                   SESSION_BRANCH: SESSION_FILES})
+                   SESSION_BRANCH: SESSION_FILES, UPLOAD_ISSUER: UPLOAD_PACKET,
+                   UPLOAD_BRANCH: UPLOAD_FILES})
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
-        if selected or session_present(root) or paths and paths & GUIDE_PINS.keys():
+        if selected or session_present(root) or upload_present(root) or paths and paths & GUIDE_PINS.keys():
             return (), ["Documentation registration missing"]
         return _guide_prior_stage(root, catalog, schema_errors, task_errors, identity, branch, paths)
     try:
         task = guide_contract(root, catalog, schema_errors, task_errors)
         if not os.path.lexists(root / ".git"):
-            if selected or paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys()):
+            if selected or paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys()):
                 raise ValueError("Static inventory cannot issue documentation")
             return session_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
         active, releases, reader, meta = guide_checkout(root)
         if guide_readback_only(active, releases):
             raise ValueError("Reconstructed history cannot authorise the documentation successor")
-        if identity == SESSION_INVENTORY or (branch != SESSION_BRANCH and paths and paths & SESSION_ADDITIONS):
+        if identity == SESSION_INVENTORY or (
+                branch not in (SESSION_BRANCH, UPLOAD_BRANCH) and paths and paths & SESSION_ADDITIONS):
             raise ValueError("Report session inventory cannot authorise changes")
         if selected:
             if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
                 raise ValueError("Documentation task, checkout and changed paths disagree")
-        elif paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys()):
+        elif paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys()):
             raise ValueError("Only the registration may select its contract or test")
         # Historical task queries retain their original identity, branch, paths
         # and rejection rules. They never acquire either new branch's authority.
@@ -1294,15 +1374,20 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                               objective="Preserve historical inventory during report session qualification.",
                               restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"])
                 return authorities + ((repair, SESSION_REPAIR),), []
-            if (selected and active == SESSION_BRANCH) or len(releases) == 6:
+            if upload_present(root):
+                upload = upload_contract(root, catalog, schema_errors, task_errors)
+                if selected and active == UPLOAD_ISSUER:
+                    issuer = dict(upload, execution_id=upload["execution_id"] + "-REGISTRATION",
+                                  branch=UPLOAD_ISSUER, allowed_paths=sorted(UPLOAD_PACKET),
+                                  objective="Register the separate saved requirements and upload correction.",
+                                  restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"])
+                    return authorities + (session_inventory(session), (issuer, UPLOAD_PACKET)), []
+                if selected and active == UPLOAD_BRANCH:
+                    return authorities + ((dict(upload, base_commit=releases[6]), UPLOAD_FILES),), []
+            if (selected and active == SESSION_BRANCH) or (len(releases) == 6 and not upload_present(root)):
                 return authorities + ((dict(session, base_commit=releases[4]), SESSION_FILES),), []
-            if active == SESSION_BRANCH:
-                # guide_checkout verified all nine pinned files on the real
-                # branch or hosted merge. Older queries need only the two
-                # added entries and must retain their own task and path set.
-                entry = dict(session, task_id=SESSION_INVENTORY, branch="",
-                             allowed_paths=sorted(SESSION_ADDITIONS))
-                return authorities + ((entry, SESSION_ADDITIONS),), []
+            if active == SESSION_BRANCH or upload_present(root):
+                return authorities + (session_inventory(session),), []
         if faults or not selected:
             return authorities, faults
         if active == GUIDE_CORRECTION:
