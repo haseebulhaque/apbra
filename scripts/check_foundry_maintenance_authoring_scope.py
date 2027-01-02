@@ -1054,6 +1054,50 @@ FIELD_REVIEWED = {
 }
 
 
+# The actual PR243 merge now leads to a documentation-only successor.
+# Its proposed application stays on hold. Preserve earlier release fixtures.
+REFRESH_BASE = "cf4cb4a715322c0a4dd6cc075e91e1ec71aa2f34"
+REFRESH_TREE = "b5008f665bea4a0fc0d66be2ef21e75a4b263a05"
+REFRESH_ISSUER = "agent/APBRA-DEVOPS/APBRA-160-mvp-guide-registration"
+REFRESH_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-mvp-guide-refresh"
+REFRESH_TASK = "tasks/APBRA-160-mvp-guide-refresh-20270102.json"
+REFRESH_PINS = {
+    "tasks/APBRA-160-mvp-guide-refresh-20270102.json":
+        "cd89a8779f7fba9921076148c4871fb8ee2c4952110c379d7e20917cab28c492",
+    "tests/bootstrap/test_mvp_guide_refresh_scope.py":
+        "5d55276813fa92a57d4ad7ac6b7525b77c23b4bd8e328b1e6f4d1f8edf448c2f",
+}
+REFRESH_PACKET = frozenset(REFRESH_PINS) | {WRAPPER, AUTHOR_HELPER}
+REFRESH_TEXT = {
+    "MVP-ACCEPTANCE-CRITERIA.md":
+        "2d1883383d82e294eafbac8f1a5f41e4e8302214493b87e3c9667d8c9d4f2377",
+    "README.md":
+        "f06ecbeb816106c2ae902e904b97a77b4885077ddb320e8c5c4590653200a36e",
+    "apps/api/README.md":
+        "72ac1f2f833a848866d98faf1188d857722a0212dc00fe62633ab04d994116fa",
+    "apps/web/README.md":
+        "c65e4bab8758ca25b97eb42ae169cf3972a33c41e7b572548d3052f695088cb4",
+    "docs/decisions/implementation-baseline.md":
+        "20789c6ac9c9259adbc7171371e6065f324706b4ac4fe15ec9888fac46ec3071",
+    "docs/engineering/codex-handoff.md":
+        "1d9ba33131e896f8ce4d07ff56bfb18f9d0035f73391e9db3a21ab7435553d56",
+}
+REFRESH_FILES = frozenset(REFRESH_TEXT)
+
+
+def refresh_contract(root, catalog, schema_errors, task_errors):
+    if not author_exact_files(root, REFRESH_PINS):
+        raise ValueError("Guide refresh registration differs")
+    task = json.loads((root / REFRESH_TASK).read_bytes())
+    schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+    source = json.loads((root / V10_SOURCE).read_bytes())
+    if (schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task)
+            or (task["task_id"], task["branch"], task["base_commit"], task["allowed_paths"])
+            != (REPORT_DOCS_ISSUE, REFRESH_BRANCH, REFRESH_BASE, sorted(REFRESH_FILES))):
+        raise ValueError("Guide refresh task differs")
+    return task
+
+
 def upload_present(root):
     return any(os.path.lexists(root / name) for name in UPLOAD_PINS)
 
@@ -1099,9 +1143,18 @@ def upload_checkout(root, meta, active, releases):
                 raise ValueError("Report field registration requires the original PR242 merge")
             if len(releases) == 9 and active != FIELD_ISSUER:
                 raise ValueError("Report field registration is missing")
-        if len(releases) >= 10 and meta["changed"](root, releases[9], "HEAD") & UPLOAD_PACKET:
-            raise ValueError("Protected report field registration changed")
-        expected = FIELD_REVIEWED if active == FIELD_BRANCH or len(releases) == 11 else UPLOAD_ORIGINAL
+        if releases[9:10] == [REFRESH_BASE]:
+            # The registration updates only the two sealed helpers and adds its
+            # own task and tests. All seven application files stay at PR238.
+            if (meta["ref"](root, REFRESH_BASE + "^{tree}") != REFRESH_TREE
+                    or not author_exact_files(root, REFRESH_PINS)
+                    or not author_exact_entries(root, git, REFRESH_BASE, UPLOAD_ORIGINAL)):
+                raise ValueError("Wrong guide refresh base or registration")
+            expected = UPLOAD_ORIGINAL
+        else:
+            if len(releases) >= 10 and meta["changed"](root, releases[9], "HEAD") & UPLOAD_PACKET:
+                raise ValueError("Protected report field registration changed")
+            expected = FIELD_REVIEWED if active == FIELD_BRANCH or len(releases) == 11 else UPLOAD_ORIGINAL
         if expected.keys() != UPLOAD_FILES or not author_exact_files(root, expected):
             raise ValueError("Report upload differs from the reviewed seven files")
     elif len(releases) >= 7 and meta["changed"](root, releases[6], "HEAD") & UPLOAD_PACKET:
@@ -1183,7 +1236,8 @@ def issued_v7_branch(branch):
     return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH,
                       SESSION_ISSUER, SESSION_CORRECTION, SESSION_BRANCH,
                       UPLOAD_ISSUER, UPLOAD_BRANCH, UPLOAD_CORRECTION, UPLOAD_REISSUE,
-                      INPUT_ISSUER, INPUT_BRANCH, FIELD_ISSUER, FIELD_BRANCH) or _guide_prior_branch(branch)
+                      INPUT_ISSUER, INPUT_BRANCH, FIELD_ISSUER, FIELD_BRANCH,
+                      REFRESH_ISSUER, REFRESH_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -1204,12 +1258,108 @@ def guide_inventory(root):
     if os.path.lexists(root / GUIDE_REMOVED) or not author_exact_files(
             root, {k: v for k, v in GUIDE_REVISED.items() if k != GUIDE_REMOVED}):
         raise ValueError("Documentation entries or deletion differ from the reviewed candidate")
-    baseline = (root / GUIDE_BASELINE).read_bytes()
+    verify_guide_permalink((root / GUIDE_BASELINE).read_bytes())
+
+
+def verify_guide_permalink(baseline):
     if (baseline.count(GUIDE_PERMALINK.encode()) != 1 or
             _sh(baseline.replace(GUIDE_PERMALINK.encode(),
                                  b"../../apps/api/src/apbra_api/foundry_v10_report_transport.py", 1))
             != GUIDE_TEXT[GUIDE_BASELINE]):
         raise ValueError("Documentation change exceeds the approved permanent link")
+
+
+# The PR231 test repository can see neither PR235 nor PR243. Its unchanged
+# test copies the current 22 documents. These zero-based reverse line edits
+# recover the original inputs only for that non-authorising reconstruction.
+# Both the complete replacement set and all original hashes must match.
+GUIDE_FIXTURE_EDITS = {
+    "MVP-ACCEPTANCE-CRITERIA.md": (
+        (2, 5, (
+            '**Open milestone** — Generate a fresh editable Power BI project in a signed-in APBRA session and download the original from APBRA. These are product tests. They do not make report accuracy a condition for user downloads.\n',
+        )),
+    ),
+    "README.md": (
+        (27, 29, (
+        )),
+        (20, 21, (
+            'Sharing a request with a colleague in the same organisation gives that person the same request rights as the creator, including access to the conversation, inputs and report versions. Organisation membership alone gives no access to private requests.\n',
+        )),
+        (4, 11, (
+            '**First delivery goal** — A signed-in user can download a fresh, editable project through **Create report**. Live acceptance of this journey is pending. See the [implementation baseline](docs/decisions/implementation-baseline.md) for what the current release supports.\n',
+        )),
+    ),
+    "apps/api/README.md": (
+        (18, 20, (
+        )),
+        (11, 12, (
+            '- A user may download the original independently of business-quality or publication decisions. Sharing with an active colleague in the same organisation grants equal rights to this request only.\n',
+        )),
+        (4, 5, (
+            'Read the [report contract](../../REQUIREMENTS.md) and [implementation status](../../docs/decisions/implementation-baseline.md) before changing the service. A fresh signed-in download still needs live acceptance.\n',
+        )),
+    ),
+    "apps/web/README.md": (
+        (50, 51, (
+            'Local tests exercise browser behaviour and access controls. The [live acceptance run](../../MVP-ACCEPTANCE-CRITERIA.md) additionally needs a real response, matching original bytes and a browser download.\n',
+        )),
+        (12, 13, (
+            'Sharing makes an active colleague in the same organisation an equal co-owner of the request. Make the extent of access clear before sharing, including source data, the complete conversation and report versions.\n',
+        )),
+        (7, 8, (
+            '2. Save the goal and attach the data the agent may use. Reopen the request to check that the inputs are present.\n',
+        )),
+        (2, 3, (
+            'The web application gives business users one place to request, refine and download an editable Power BI report. The first live download from an ordinary signed-in request remains an [open acceptance test](../../MVP-ACCEPTANCE-CRITERIA.md).\n',
+        )),
+    ),
+    "docs/decisions/implementation-baseline.md": (
+        (15, 20, (
+            '## Decisions for the next implementation\n',
+        )),
+        (8, 14, (
+            '| Application foundation | The repository contains a React/Vite web application, FastAPI, PostgreSQL, sessions, organisation settings, private requests and protected content storage. | Verify the complete journey with a fresh live response in the intended organisation. |\n',
+            '| Agent selection | [PR 229](https://github.com/haseebulhaque/apbra/pull/229) connected the tenant-selected Foundry route. [PR 231](https://github.com/haseebulhaque/apbra/pull/231) addressed supported response metadata. | Reconcile the existing file retrieval and save checks with the new download decision, then prove the result through the browser. |\n',
+            '| File delivery | The [released transport](https://github.com/haseebulhaque/apbra/blob/f5beefad944467b494b101844fdfd5f20af6c629/apps/api/src/apbra_api/foundry_v10_report_transport.py) still checks for exclusive writer evidence. This can block retrieval even when Foundry returns a file reference. | Align retrieval with the MVP decision below. Show that the same live attempt yields a saved original, a matching browser download and a repeat download after sign-in. |\n',
+            '| Power BI Desktop | A manually generated maintenance project opened, refreshed, accepted edits and reopened. | Repeat those checks on the actual APBRA download. |\n',
+            '| Collaboration | The requirements define private requests, equal co-ownership, full conversation history and version restore. | Verify each right and operation, including access after revocation. |\n',
+        )),
+        (2, 3, (
+            'The first milestone is an ordinary signed-in request that returns an editable Power BI project through APBRA. The [report contract](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417) defines the intended behaviour. The [delivery checkpoint](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/6422580) records what has actually been demonstrated.\n',
+        )),
+    ),
+    "docs/engineering/codex-handoff.md": (
+        (21, 24, (
+            '1. **Check the gap.** Tenant routing and response metadata support have merged. Trace the remaining retrieval and protected save checks against the current report contract. Do not mark the browser download complete from the merge alone.\n',
+        )),
+        (19, 20, (
+            '## Next engineering work after documentation\n',
+        )),
+        (4, 5, (
+            'Demonstrate one live maintenance report from **Create report** through browser download. The agent selected in the organisation’s **Tenant settings** clarifies the requirement and compiles the complete editable Power BI project. APBRA handles permissions, conversation history, storage and delivery. Follow the [engineering contract](../../AGENTS.md) before changing any files.\n',
+        )),
+        (2, 3, (
+            '## Current goal\n',
+        )),
+    ),
+}
+
+
+def verify_guide_fixture(root):
+    unchanged = {p: v for p, v in GUIDE_REVISED.items() if p != GUIDE_REMOVED}
+    if (os.path.lexists(root / GUIDE_REMOVED)
+            or not author_exact_files(root, unchanged | REFRESH_TEXT)
+            or GUIDE_FIXTURE_EDITS.keys() != REFRESH_FILES):
+        raise ValueError("Incomplete documentation fixture")
+    for name, edits in GUIDE_FIXTURE_EDITS.items():
+        lines = (root / name).read_bytes().decode("utf-8").splitlines(keepends=True)
+        for start, stop, original in edits:
+            lines[start:stop] = original
+        restored = "".join(lines).encode("utf-8")
+        if _sh(restored) != GUIDE_REVISED[name]:
+            raise ValueError("Historical documentation fixture differs")
+        if name == GUIDE_BASELINE:
+            verify_guide_permalink(restored)
 
 
 def guide_checkout(root):
@@ -1255,7 +1405,11 @@ def guide_checkout(root):
             if releases[7:8] == [INPUT_REGISTRATION]:
                 steps += ((INPUT_ISSUER, UPLOAD_REPAIR),)
                 if releases[8:9] == [FIELD_BASE]:
-                    steps += ((FIELD_ISSUER, UPLOAD_REPAIR), (FIELD_BRANCH, UPLOAD_FILES))
+                    steps += ((FIELD_ISSUER, UPLOAD_REPAIR),)
+                    if releases[9:10] == [REFRESH_BASE]:
+                        steps += ((REFRESH_ISSUER, REFRESH_PACKET), (REFRESH_BRANCH, REFRESH_FILES))
+                    else:
+                        steps += ((FIELD_BRANCH, UPLOAD_FILES),)
         else:
             # The original registration tests reconstruct their own issuer.
             steps += ((UPLOAD_BRANCH, UPLOAD_FILES),)
@@ -1315,7 +1469,19 @@ def guide_checkout(root):
         session_checkout(root, meta, active, releases)
     if upload:
         upload_checkout(root, meta, active, releases)
-    if len(releases) >= (3 if actual else 2) or active == GUIDE_BRANCH:
+    if releases[9:10] == [REFRESH_BASE] and (active == REFRESH_BRANCH or len(releases) == 12):
+        # Check the complete old inventory at its immutable release. Only the
+        # six registered paths may differ in the current checkout.
+        previous = {k: v for k, v in GUIDE_REVISED.items() if k != GUIDE_REMOVED}
+        if (not author_exact_entries(root, git, REFRESH_BASE, previous)
+                or os.path.lexists(root / GUIDE_REMOVED)
+                or not author_exact_files(root, previous | REFRESH_TEXT)):
+            raise ValueError("Unapproved guide replacement")
+        verify_guide_permalink(git(root, "show", REFRESH_BASE + ":" + GUIDE_BASELINE))
+    elif (guide_readback_only(active, releases)
+          and author_exact_files(root, REFRESH_TEXT)):
+        verify_guide_fixture(root)
+    elif len(releases) >= (3 if actual else 2) or active == GUIDE_BRANCH:
         guide_inventory(root)
     if releases and changed(root, releases[0], head) & (GUIDE_PINS.keys() if actual else GUIDE_PACKET):
         raise ValueError("Documentation registration changed after release")
@@ -1410,7 +1576,13 @@ def guide_static(root, catalog, schema_errors, task_errors, identity, branch, pa
     with tempfile.TemporaryDirectory(prefix="apbra-guide-inventory-") as folder:
         previous = Path(folder) / "inventory"
         shutil.copytree(root, previous, symlinks=True)
-        for path, digest in GUIDE_REVISED.items():
+        # Static fixture copies can recognise the complete replacement set
+        # for inventory only. They cannot issue a task or mix the two sets.
+        refreshed = any(author_exact_files(root, {p: v}) for p, v in REFRESH_TEXT.items())
+        if refreshed and not author_exact_files(root, REFRESH_TEXT):
+            raise ValueError("Mixed guide inventory")
+        inventory = GUIDE_REVISED | REFRESH_TEXT if refreshed else GUIDE_REVISED
+        for path, digest in inventory.items():
             if digest is None or not safe(root, path):
                 continue
             current = (root / path).read_bytes()
@@ -1426,7 +1598,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                    UPLOAD_BRANCH: UPLOAD_FILES, UPLOAD_CORRECTION: UPLOAD_REPAIR,
                    UPLOAD_REISSUE: UPLOAD_FILES, INPUT_ISSUER: UPLOAD_REPAIR,
                    INPUT_BRANCH: UPLOAD_FILES, FIELD_ISSUER: UPLOAD_REPAIR,
-                   FIELD_BRANCH: UPLOAD_FILES})
+                   FIELD_BRANCH: UPLOAD_FILES, REFRESH_ISSUER: REFRESH_PACKET,
+                   REFRESH_BRANCH: REFRESH_FILES})
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
@@ -1436,7 +1609,7 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
     try:
         task = guide_contract(root, catalog, schema_errors, task_errors)
         if not os.path.lexists(root / ".git"):
-            if selected or paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys()):
+            if selected or paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys() | REFRESH_PINS.keys()):
                 raise ValueError("Static inventory cannot issue documentation")
             return session_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
         active, releases, reader, meta = guide_checkout(root)
@@ -1449,7 +1622,7 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         if selected:
             if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
                 raise ValueError("Documentation task, checkout and changed paths disagree")
-        elif paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys()):
+        elif paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys() | REFRESH_PINS.keys()):
             raise ValueError("Only the registration may select its contract or test")
         # Historical task queries retain their original identity, branch, paths
         # and rejection rules. They never acquire either new branch's authority.
@@ -1505,6 +1678,18 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                         restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"],
                     )
                     return authorities + (session_inventory(session), (registration, UPLOAD_REPAIR)), []
+                if selected and active in (REFRESH_ISSUER, REFRESH_BRANCH):
+                    refresh = refresh_contract(root, catalog, schema_errors, task_errors)
+                    history = authorities + (session_inventory(session),)
+                    if active == REFRESH_ISSUER:
+                        registration = dict(
+                            refresh, execution_id="APBRA-160-20270102-MVP-GUIDE-REGISTRATION",
+                            branch=active, allowed_paths=sorted(REFRESH_PACKET),
+                            objective="Register the separate six-file guide correction.",
+                            restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"],
+                        )
+                        return history + ((registration, REFRESH_PACKET),), []
+                    return history + ((dict(refresh, base_commit=releases[10]), REFRESH_FILES),), []
                 if selected and active == FIELD_BRANCH:
                     reissue = dict(upload, execution_id=upload["execution_id"] + "-FIELDS",
                                    branch=active, base_commit=releases[9])

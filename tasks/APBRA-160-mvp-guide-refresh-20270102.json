@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20270102-MVP-GUIDE-REFRESH",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Correct six user and engineering guides to reflect the signed-in tenant report workflow and the current MVP boundary.",
+  "requirements": [
+    "Distinguish the live local browser downloads and repeat downloads from separate Windows editing checks, offline rehearsals and production readiness. Document the current CSV and saved instruction limitations.",
+    "Keep report interpretation, generation and compilation with the tenant agent. APBRA manages identity, access, history and original downloads. Distinguish current View and Edit permissions from intended equal co-ownership.",
+    "Keep report version restore in the MVP. Defer clean installation, database upgrades, configuration for other environments and operational recovery.",
+    "Preserve all prior release evidence at its reviewed revision. Use the six exact guide replacements only. Do not release the held application change."
+  ],
+  "adrs": [
+    "docs/decisions/implementation-baseline.md",
+    "docs/decisions/solo-owner-process.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 decision 11352, registration PLAN 11353, GitHub #193. Haseeb Ul Haque selected the separate four-file registration followed by six documentation files. Source IDs below retain predecessor lineage. Current Confluence references follow.",
+    "03.08 v31 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v121 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v96 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "03.02 v8 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932402",
+    "14.03 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965562",
+    "15.06 v5 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965642",
+    "22.05 v12 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060",
+    "20.05 v121 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/6422580",
+    "02.01 v15 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932362",
+    "02.06 v23 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932382",
+    "16.05 v9 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063868"
+  ],
+  "allowed_paths": [
+    "MVP-ACCEPTANCE-CRITERIA.md",
+    "README.md",
+    "apps/api/README.md",
+    "apps/web/README.md",
+    "docs/decisions/implementation-baseline.md",
+    "docs/engineering/codex-handoff.md"
+  ],
+  "restricted_paths": [
+    ".github/**",
+    "apps/web/knowledge/**",
+    "apps/web/src/**",
+    "apps/api/src/**",
+    "apps/api/tests/**",
+    "apps/foundry_maintenance_author/**",
+    "tests/**",
+    "scripts/**",
+    "tasks/**",
+    "infra/**",
+    "workers/**",
+    "packages/**",
+    ".env*",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Verify the PR243 base and original guides. Require a separate ordinary registration merge, then a single child containing only the six reviewed replacements. Reject substitutions, mixed stages and replays.",
+    "Check local links, release statements, scope boundaries and agreement with the current delivery checkpoint. Preserve the demo, the code-loaded guidance, test fixtures and all application paths."
+  ],
+  "verification_required": [
+    "Verify exact direct, detached hosted and ordinary merge shapes for both stages. Reject stale, mixed, premature, unsafe, replayed or altered changes and incomplete history. Run CI policy, scope, complete governance tests, Linux secret scan, fresh separate review and all required hosted checks. Haseeb merges manually."
+  ],
+  "out_of_scope": [
+    "No application, imported knowledge, test fixture, CI, cloud, model, spend, shared v7, permissions or deployment changes. No command or browser test may create a live report under this task."
+  ],
+  "escalate_when": [
+    "Scope, sources or evidence differ, tests fail, or another file is required. Retain the original outcomes."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex through authenticated GitHub haseebulhaque. APBRA-DEVOPS 0.1 for bounded registration and repository documentation.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "cf4cb4a715322c0a4dd6cc075e91e1ec71aa2f34",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-mvp-guide-refresh",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the ordinary owner merge on this base issues the separate exact documentation successor. Rebind its base to the actual merge and refresh review and CI.",
+  "dependencies": [
+    "PR243 cf4cb4a715322c0a4dd6cc075e91e1ec71aa2f34 and tree b5008f665bea4a0fc0d66be2ef21e75a4b263a05.",
+    "Refresh Jira and Confluence, record a new PLAN and qualify the six guides separately against the actual registration merge."
+  ]
+}
