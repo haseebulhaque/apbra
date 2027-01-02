@@ -748,7 +748,7 @@ createRoot(document.getElementById('retained-reference')!).render(<ReferenceFixt
  const code=await retainedReferenceBundle;await page.route('**'+retainedReferencePath,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/src/style.css"></head><body><div id="retained-reference"></div><script>'+code.replaceAll('</script','<\\/script')+'</script></body></html>'}));await page.goto(retainedReferencePath);await expect(page.getByTestId('retained-reference-fixture')).toBeVisible();await expect(page.getByLabel('Browse files',{exact:true})).toBeEnabled();
 }
 
-async function syntheticRecoveryWorkspace(page:Page){
+async function syntheticRecoveryWorkspace(page:Page,tenant?:{holdOutputs?:()=>Promise<boolean>;failRead?:string}){
   const member='recovery-owner',company='recovery-company',created='2026-10-11T00:00:00Z';
   const reports=['a','b'].map(id=>({id:'recovery-'+id,company_id:company,creator_membership_id:member,current_request_version_id:'request-'+id,version:1,semantic_context_version:1,report_title:'Recovery report '+id,created_at:created,updated_at:created,current_request:{id:'request-'+id,sequence:1,request_text:'Synthetic recovery goal '+id,created_at:created}}));
   const calls:string[]=[],events:Array<Record<string,unknown>>=[],evidence:Array<Record<string,unknown>>=[];
@@ -758,7 +758,9 @@ async function syntheticRecoveryWorkspace(page:Page){
     const actor={identity_id:'recovery-identity',membership_id:member,company_id:company,display_name:'Recovery Owner',role:'COMPANY_OWNER'};
     let body:unknown,status=200;
     const record=reports.find(item=>path.startsWith('/api/cases/'+item.id));
-    if(path==='/api/auth/session')body=signedIn?{authenticated:true,identity:{id:actor.identity_id,display_name:actor.display_name},actor,csrf_token:'synthetic-only',membership_state:'ACTIVE'}:{authenticated:false};
+    if(tenant?.failRead===path&&method==='GET'){
+      status=503;body={error:{code:'UNAVAILABLE',message:'Temporary read failure'}};
+    }else if(path==='/api/auth/session')body=signedIn?{authenticated:true,identity:{id:actor.identity_id,display_name:actor.display_name},actor,csrf_token:'synthetic-only',membership_state:'ACTIVE'}:{authenticated:false};
     else if(path==='/api/auth/providers')body={items:[],development_identities:[]};
     else if(path==='/api/auth/logout'){signedIn=false;body={logged_out:true}}
     else if(path==='/api/workspace/branding')body={version:1,primary:'#17635E',accent:'#2D7D9A'};
@@ -776,7 +778,13 @@ async function syntheticRecoveryWorkspace(page:Page){
         else{record.semantic_context_version+=1;const item={id:'evidence-'+evidence.length,filename:new URL(request.url()).searchParams.get('filename'),format:'CSV',semantic_context_version:record.semantic_context_version,observed_schema:{tables:[{name:'Observations',rowCount:1,columns:[{name:'Value',type:'number'}]}]}};evidence.push(item);body={evidence:item}}
       }else body={items:record.id==='recovery-a'?evidence:[]};
     }else if(path==='/api/workspace/date-display')body={company_id:'recovery-company',version:1,time_zone:'UTC'};
-    else if(record&&path==='/api/cases/'+record.id+'/outputs')body=syntheticEmptyOutputPage(record,created);
+    else if(record&&path==='/api/cases/'+record.id+'/outputs'){
+      if(await tenant?.holdOutputs?.()){
+        status=503;body={error:{code:'UNAVAILABLE',message:'Temporary failure'}};
+      }else body={...syntheticEmptyOutputPage(record,created),tenant_reports:tenant?true:undefined};
+    }else if(tenant&&record&&path.endsWith('/report-session')&&method==='GET'){
+      body={case_id:record.id,company_id:company,context:record.semantic_context_version,settings_id:'settings',editable:true,connected:true,recoverable:false,turns:[]};
+    }
     else if(record&&path==='/api/cases/'+record.id+'/native-response-receipts')body={items:[]};
     else if(record&&path.endsWith('/reference-material'))body={items:[]};
     else if(record&&path.endsWith('/acceptance'))body={interpretation:null,confirmed_contract:null};
@@ -786,8 +794,11 @@ async function syntheticRecoveryWorkspace(page:Page){
     else{status=503;body={error:{code:'UNAVAILABLE',message:'Synthetic endpoint not available'}}}
     await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   });
-  await page.goto('/');await page.getByRole('button',{name:'Recovery report a'}).click();await openBusinessStep(page,'Information');
-  await expect(page.getByText('CSV, XLSX files · up to 8 at once')).toBeVisible();
+  await page.goto('/');await page.getByRole('button',{name:'Recovery report a'}).click();
+  if(!tenant?.holdOutputs){
+    await openBusinessStep(page,'Information');
+    await expect(page.getByText(tenant?'UTF-8 CSV files · up to 8 at once':'CSV, XLSX files · up to 8 at once')).toBeVisible();
+  }
   return{calls,allowUploads:()=>{failUpload=false},setContextVersion:(version:number)=>{reports[0].semantic_context_version=version}};
 }
 
@@ -1045,4 +1056,114 @@ test('a saved file before access denial refreshes context and stops the remainin
  const {calls,setContextVersion}=await syntheticRecoveryWorkspace(page);let posts=0;const saved:Array<Record<string,unknown>>=[];
  await page.route('**/api/cases/recovery-a/evidence**',async route=>{if(route.request().method()!=='POST'){await route.fulfill({json:{items:saved}});return}posts++;if(posts===1){setContextVersion(2);const item={id:'saved-evidence',filename:'first.csv',format:'CSV',semantic_context_version:2,observed_schema:{tables:[{name:'Observations',rowCount:1,columns:[{name:'Value',type:'number'}]}]}};saved.push(item);await route.fulfill({json:{evidence:item}})}else await route.fulfill({status:403,json:{error:{code:'FORBIDDEN',message:'Synthetic current batch access denied'}}})});
  await page.waitForLoadState('networkidle');calls.length=0;await page.getByLabel('Browse files',{exact:true}).setInputFiles(['first','second','third'].map(name=>({name:name+'.csv',mimeType:'text/csv',buffer:Buffer.from('Value\n1\n')})));await page.getByRole('button',{name:'Add selected files',exact:true}).click();await page.waitForLoadState('networkidle');await expect.poll(()=>posts).toBe(2);/* Both mounted current-journey readers refresh after the one acknowledged context change. */await expect.poll(()=>calls.filter(call=>call==='GET /api/cases/recovery-a/acceptance').length).toBe(2);await expect(page.locator('.evidence-attached')).toContainText('first.csv');await expect(page.locator('.pending-files')).not.toContainText('first.csv');await expect(page.locator('.pending-files')).toContainText('second.csv');await expect(page.locator('.pending-files')).toContainText('third.csv');await expect(page.locator('.workspace-notice[role=alert]')).toContainText('Synthetic current batch access denied');await expect(page.getByRole('button',{name:'Retry failed uploads',exact:true})).toBeEnabled();await expect(page.locator('.journey-progress')).toHaveCount(0);
+});
+
+
+test('tenant upload waits for the route and recovers from a failed lookup',async({page})=>{
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  let failed=true;
+  await syntheticRecoveryWorkspace(page,{holdOutputs:async()=>{
+    if(!failed)return false;
+    await gate;
+    return true;
+  }});
+  await expect(page.getByText('Loading your report…',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Browse files',{exact:true})).toHaveCount(0);
+  release();
+  const retry=page.getByRole('button',{name:'Retry loading report'});
+  await expect(retry).toBeVisible();
+  failed=false;
+  await retry.click();
+  await openBusinessStep(page,'Information');
+  await expect(page.getByLabel('Browse files',{exact:true})).toHaveAttribute('accept','.csv');
+  await expect(page.getByText(/CSV, XLSX files/)).toHaveCount(0);
+});
+
+test('tenant upload keeps pending CSV files, retries only failures and blocks incomplete review',async({page})=>{
+  const {calls,allowUploads}=await syntheticRecoveryWorkspace(page,{});
+  await page.setViewportSize({width:320,height:800});
+  const picker=page.getByRole('button',{name:'Add CSV files'});
+  await expect(picker).toBeEnabled();
+  const choose=page.waitForEvent('filechooser');
+  await picker.press('Enter');
+  const csv=(name:string,value:number)=>({name,mimeType:'text/csv',buffer:Buffer.from('Value\n'+value+'\n')});
+  await (await choose).setFiles([csv('saved.csv',1),csv('retry.csv',2)]);
+  const pending=page.locator('.pending-files');
+  const review=page.getByRole('button',{name:'Review my requirements with AI',exact:true});
+  await expect(pending).toContainText('retry.csv');
+  await page.getByLabel('Add more requirements').fill('Include a total');
+  await page.getByRole('button',{name:'Add to report requirements'}).click();
+  await expect(page.getByLabel('Add more requirements')).toHaveValue('');
+  await expect(pending).toContainText('saved.csv');
+  await page.getByRole('button',{name:'Add selected files'}).click();
+  const retry=page.getByRole('button',{name:'Retry failed uploads'});
+  await expect(retry).toBeEnabled();
+  await expect(pending).toContainText('retry.csv');
+  await expect(pending).not.toContainText('saved.csv');
+  await expect(page.locator('.evidence-attached')).toContainText('saved.csv');
+  await expect(review).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  allowUploads();
+  await page.getByLabel('Browse files',{exact:true}).setInputFiles([csv('later.csv',3)]);
+  await retry.click();
+  await expect(pending).not.toContainText('retry.csv');
+  await expect(pending).toContainText('later.csv');
+  await expect(review).toBeDisabled();
+  expect(calls.filter(call=>call==='POST /api/cases/recovery-a/evidence')).toHaveLength(3);
+  await page.getByRole('button',{name:'Add selected files'}).click();
+  await expect(pending).toHaveCount(0);
+  await expect(review).toBeEnabled();
+  const browse=page.getByLabel('Browse files',{exact:true});
+  await browse.setInputFiles(Array.from({length:9},(_,i)=>csv('batch'+i+'.csv',i)));
+  await expect(page.getByText(/None of these 9 files/)).toBeVisible();
+  await expect(pending).toHaveCount(0);
+  await expect(review).toBeDisabled();
+  await page.getByRole('button',{name:'Discard this selection'}).click();
+  await expect(review).toBeEnabled();
+  await picker.evaluate(node=>{
+    const transfer=new DataTransfer();
+    transfer.items.add(new File(['book'],'sheet.xlsx'));
+    transfer.items.add(new File([new Uint8Array([255])],'bad.csv'));
+    node.dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true,cancelable:true}));
+  });
+  await expect(pending).toContainText('Choose a UTF-8 CSV');
+  await page.getByRole('button',{name:'Add selected files'}).click();
+  await expect(pending).toContainText('Save this file as UTF-8 CSV');
+  await expect(review).toBeDisabled();
+  await pending.getByRole('button',{name:'Remove'}).first().click();
+  await expect(review).toBeDisabled();
+  await pending.getByRole('button',{name:'Remove'}).click();
+  await expect(review).toBeEnabled();
+  expect(calls.filter(call=>call==='POST /api/cases/recovery-a/evidence')).toHaveLength(4);
+  expect(calls).not.toContain('POST /api/cases/recovery-a/report-session');
+});
+
+test('failed supporting information reads preserve the queue and require a fresh load before review',async({page})=>{
+  const tenant:{failRead?:string}={};
+  await syntheticRecoveryWorkspace(page,tenant);
+  const review=page.getByRole('button',{name:'Review my requirements with AI',exact:true});
+  const retry=page.getByRole('button',{name:'Retry loading supporting information'});
+  const browse=page.getByLabel('Browse files',{exact:true});
+  const csv={name:'summary.csv',mimeType:'text/csv',buffer:Buffer.from('Value\n9\n')};
+  await browse.setInputFiles(csv);
+  tenant.failRead='/api/cases/capabilities/uploads';
+  await page.getByLabel('Add more requirements').fill('Keep the pending file');
+  await page.getByRole('button',{name:'Add to report requirements'}).click();
+  await expect(retry).toBeVisible();
+  await expect(browse).toBeDisabled();
+  await expect(page.locator('.pending-files')).toContainText(csv.name);
+  await expect(review).toBeDisabled();
+  delete tenant.failRead;
+  await retry.click();
+  const save=page.getByRole('button',{name:'Add selected files'});
+  await expect(save).toBeEnabled();
+  tenant.failRead='/api/cases/recovery-a/evidence';
+  await save.click();
+  await expect(retry).toBeVisible();
+  await expect(review).toBeDisabled();
+  delete tenant.failRead;
+  await retry.click();
+  await expect(review).toBeEnabled();
+  await expect(page.locator('.evidence-attached')).toContainText(csv.name);
 });

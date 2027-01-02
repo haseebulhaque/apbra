@@ -24,15 +24,31 @@ export function isCurrentV10Report(file:RequestOutput,record:CaseRecord,receiptI
   &&(receiptId===undefined||file.native_receipt_id===receiptId)
   &&Number.isSafeInteger(file.bytes)&&file.bytes>0&&/^[a-f0-9]{64}$/.test(file.sha256);
 }
-export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialInformation=false,visible=true,unsavedGoal=false,onContextChanged,onReportReady,onError}:{record:CaseRecord;csrfToken:string;actorRole:string;goal:React.ReactNode;initialInformation?:boolean;visible?:boolean;unsavedGoal?:boolean;onContextChanged:(version:number)=>void;onReportReady:(ready:boolean)=>void;onError:(error:unknown)=>void}){
+export function reportWorkspaceKey(record:CaseRecord,csrfToken:string,role:string){
+ return JSON.stringify([record.company_id,record.id,csrfToken,role]);
+}
+
+export function BusinessReportJourney(props:React.ComponentProps<typeof ReportJourney>){
+ return <ReportJourney key={reportWorkspaceKey(props.record,props.csrfToken,props.actorRole)} {...props}/>;
+}
+
+export function reportRoute(files:RequestOutputPage,record:CaseRecord){
+ if(!validRequestOutputPage(files,record.id,record.semantic_context_version,record.company_id)
+    ||(files.tenant_reports!==undefined&&typeof files.tenant_reports!=='boolean')
+    ||(files.tenant_reports&&files.demo_mode))throw new BusinessJourneyError('Saved file context changed. Reopen this report.');
+ return {demo:files.demo_mode==='FOUNDRY_V10',tenant:files.tenant_reports===true};
+}
+
+function ReportJourney({record,csrfToken,actorRole,goal,initialInformation=false,visible=true,unsavedGoal=false,onContextChanged,onReportReady,onError}:{record:CaseRecord;csrfToken:string;actorRole:string;goal:React.ReactNode;initialInformation?:boolean;visible?:boolean;unsavedGoal?:boolean;onContextChanged:(version:number)=>void;onReportReady:(ready:boolean)=>void;onError:(error:unknown)=>void}){
  const [informationPending,setInformationPending]=useState(false);
  const informationPendingChange=useCallback((value:boolean)=>setInformationPending(value),[]);
  const [step,setStep]=useState<Step>(initialInformation?'information':'goal'),[state,setState]=useState<AcceptanceState>(empty),[loaded,setLoaded]=useState(false),[analysisSaved,setAnalysisSaved]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[recheck,setRecheck]=useState(false),[reviewed,setReviewed]=useState(false),[answers,setAnswers]=useState<Record<string,string>>({}),[refinement,setRefinement]=useState(''),[original,setOriginal]=useState<NativeAnswer|null>(null),[outputs,setOutputs]=useState<RequestOutput[]>([]),[reportReceipts,setReportReceipts]=useState<string[]>([]),[filePage,setFilePage]=useState<RequestOutputPage|null>(null),[reportAvailable,setReportAvailable]=useState(false);
  const [preview,setPreview]=useState<NativeAnalysisPreview|null>(null);
+ const [routeAttempt,retryRoute]=useState(0);
  const [route,setRoute]=useState<{binding:string;demo:boolean;tenant:boolean}|null>(null);
  const [reportStarted,setReportStarted]=useState(false);
  const [downloaded,setDownloaded]=useState('');
- const binding=[record.company_id,record.id,record.semantic_context_version,csrfToken,actorRole].join(':'),active=useRef(binding),mounted=useRef(false),flight=useRef(false),auto=useRef(''),pending=useRef<{signature:string;key:string}|null>(null),heading=useRef<HTMLHeadingElement>(null);
+ const binding=JSON.stringify([record.current_request_version_id,record.semantic_context_version,routeAttempt]),active=useRef(binding),mounted=useRef(false),flight=useRef(false),auto=useRef(''),pending=useRef<{signature:string;key:string}|null>(null),heading=useRef<HTMLHeadingElement>(null);
  const focusScope=[record.company_id,record.id,csrfToken,actorRole].join(':'),returnFocus=useRef<string|null>(null);
  active.current=binding;
  const admin=['COMPANY_OWNER','COMPANY_ADMIN'].includes(actorRole);
@@ -41,11 +57,10 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
  const current=()=>mounted.current&&active.current===binding;
  function failure(value:unknown){if(!current())return;setStatus('');setRecheck(value instanceof BusinessJourneyError&&value.safeToRecheck);setError(value instanceof BusinessJourneyError?value.message:'This action could not be completed. Your saved work is safe. Ask your administrator to review the failure before trying again.');if(value instanceof ApiError&&[401,403,404].includes(value.status))onError(value);if(value instanceof BusinessJourneyError&&value.accessError)onError(value.accessError);}
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
- useEffect(()=>{let alive=true;setLoaded(false);setAnalysisSaved(false);setRoute(null);setReportStarted(false);setDownloaded('');setState(empty);setReviewed(false);setAnswers({});setOriginal(null);setPreview(null);setOutputs([]);setReportReceipts([]);setFilePage(null);setReportAvailable(false);setError('');setStatus('');onReportReady(false);
+ useEffect(()=>{let alive=true;setLoaded(false);setAnalysisSaved(false);setReportStarted(false);setDownloaded('');setState(empty);setReviewed(false);setAnswers({});setOriginal(null);setPreview(null);setOutputs([]);setReportReceipts([]);setFilePage(null);setReportAvailable(false);setError('');setStatus('');onReportReady(false);
   void Promise.all([acceptanceApi.state(record.id),requestOutputsApi.page(record.id),admin?savedAzureApi.list(record.id):Promise.resolve({items:[]})]).then(async([acceptance,files,receipts])=>{
    if(!alive||!current())return;
-   if(!validRequestOutputPage(files,record.id,record.semantic_context_version,record.company_id))throw new BusinessJourneyError('Saved file context changed. Reopen this report.');
-   setRoute({binding,demo:files.demo_mode==='FOUNDRY_V10',tenant:files.tenant_reports===true});
+   setRoute({binding,...reportRoute(files,record)});
    if(files.tenant_reports){setLoaded(true);return;}
    setReportStarted(receipts.items.some(item=>item.task==='FULL_REPORT_ARTIFACT'));
    let accepted=acceptance;
@@ -89,7 +104,7 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
  const otherFiles=displayedOutputs.filter(file=>!readyOutputs.some(ready=>ready.id===file.id));
  const hasReport=readyOutputs.length>0||reportAvailable&&(!demo||(filePage?.pages??0)>1);
  useEffect(()=>{onReportReady(hasReport)},[hasReport]);
- useEffect(()=>{if(visible)heading.current?.focus()},[step,visible]);
+ useEffect(()=>{if(visible&&routeKnown)heading.current?.focus()},[step,visible,routeKnown]);
  useEffect(()=>{
   if(returnFocus.current!==null&&returnFocus.current!==focusScope)returnFocus.current=null;
   if(returnFocus.current&&!busy&&loaded&&!flight.current){returnFocus.current=null;if(visible&&document.activeElement===document.body)heading.current?.focus()}
@@ -226,18 +241,25 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
    setDownloaded(file.sha256);
   });
  }
- if(routeKnown&&route.tenant)return <TenantReportFlow key={focusScope} {...{record,csrfToken,actorRole,goal,initialInformation,visible,unsavedGoal,onContextChanged,onReportReady,onError}}/>;
+ // A save changes context, but the queue still belongs to this request.
+ // Keep the panel mounted and hide its controls until the new route is known.
+ const loading=!routeKnown&&(loaded&&error
+   ? <p role="alert">We couldn’t open this report. <button type="button" onClick={()=>retryRoute(n=>n+1)}>Retry loading report</button></p>
+   : <p role="status">Loading your report…</p>);
+ if(route?.tenant)return <>{loading}<div hidden={!routeKnown}>
+   <TenantReportFlow {...{record,csrfToken,actorRole,goal,initialInformation,unsavedGoal,onContextChanged,onReportReady,onError}} visible={visible&&routeKnown}/>
+ </div></>;
  const index=steps.findIndex(([key])=>key===step);
  const display=interpretation??(admin&&preview?.context_version===record.semantic_context_version?preview:null);
  const summary=display?.confirmation_summary;
- return <section className="report-wizard business-report-journey" aria-label="Create your report" aria-busy={busy}>
+ return <>{loading}<section hidden={!routeKnown} className="report-wizard business-report-journey" aria-label="Create your report" aria-busy={busy}>
   <nav aria-label="Report steps"><ol className="journey-steps">{steps.map(([key,label],i)=><li key={key} className={key===step?'active':'available'}><button type="button" disabled={busy||informationPending&&key!=='information'||key==='confirm'&&!confirmed&&!canConfirmAIUnderstanding(state,record.semantic_context_version,reviewed,unsavedGoal)||key==='generate'&&!confirmed} aria-current={key===step?'step':undefined} onClick={()=>setStep(key)}><span className="step-number" aria-hidden="true">{i+1}</span><strong>{label}</strong></button></li>)}</ol></nav>
   <div className="wizard-step-heading"><span className="eyebrow">Step {index+1} of {steps.length}</span><h2 ref={heading} tabIndex={-1}>{steps[index][1]}</h2></div>
   {unsavedGoal&&<p role="status" className="state-callout warning">Save your goal changes before AI reviews this request or you confirm it.</p>}
   {busy&&<div role="status" aria-live="polite" className="state-callout info"><span className="processing-spinner" aria-hidden="true"/>{status||'Working…'}</div>}
   {error&&<p role="alert" className="state-callout danger">{error}</p>}{error&&recheck&&!demo&&step==='understanding'&&<button disabled={busy||unsavedGoal||!admin} onClick={()=>void analyze()}>Continue AI review when available</button>}
   <div hidden={step!=='goal'}>{goal}</div>
-  <div hidden={step!=='information'}><DurableConversation record={record} csrfToken={csrfToken} actorRole={actorRole} visibleStep="information" businessInformationOnly onInformationPendingChange={informationPendingChange} onContextChanged={onContextChanged} onError={onError}/></div>
+  <div hidden={step!=='information'}>{route&&<DurableConversation record={record} csrfToken={csrfToken} actorRole={actorRole} visibleStep="information" businessInformationOnly onInformationPendingChange={informationPendingChange} onContextChanged={onContextChanged} onError={onError}/>}</div>
   {['understanding','confirm'].includes(step)&&<section aria-label="AI understanding">
    {!loaded&&<p role="status">Loading your saved requirements…</p>}
    {summary?<><h3>Here’s what AI understands</h3><p>{summary.objective}</p><div className="understanding-grid">{[{label:'Business questions',items:summary.businessQuestions},{label:'Measures',items:summary.kpiDefinitions},{label:'Scope and timing',items:summary.scopeAndTime},{label:'Ways to explore',items:summary.dimensionsAndFilters},{label:'Business definitions',items:summary.lifecycleDefinitions},{label:'Policy decisions',items:summary.materialPolicyDecisions}].filter(group=>group.items.length).map(group=><div key={group.label}><h4>{group.label}</h4><ul>{group.items.map((text,i)=><li key={i}>{text}</li>)}</ul></div>)}</div>
@@ -274,7 +296,7 @@ export function BusinessReportJourney({record,csrfToken,actorRole,goal,initialIn
    {!filePage&&outputs.length>0&&<><p>Files acknowledged in this action. Reopen the report to refresh its full saved history.</p><Pagination label="Files just saved" total={acknowledgedPage.total} page={acknowledgedPage.page} pageSize={acknowledgedPage.pageSize} onPage={acknowledgedPage.onPage} onPageSize={acknowledgedPage.onPageSize}/></>}
   </section>}
   <div className="wizard-navigation"><button type="button" className="subtle" disabled={busy||index===0} onClick={()=>setStep(steps[index-1][0])}>Back</button>{step==='goal'&&<button disabled={busy||unsavedGoal} onClick={()=>setStep('information')}>Continue to supporting information</button>}{step==='information'&&<button disabled={busy||unsavedGoal||informationPending} onClick={()=>setStep('understanding')}>{demo?'Review saved information':'Review my requirements with AI'}</button>}{step==='confirm'&&confirmed&&<button disabled={busy} onClick={()=>setStep('generate')}>Continue to generation</button>}{step==='generate'&&hasReport&&<button disabled={busy} onClick={()=>setStep('report')}>View saved files</button>}</div>
- </section>;
+ </section></>;
 }
 
 
@@ -298,7 +320,10 @@ const actionLayout = {display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax
 function TenantReportFlow({record,csrfToken,actorRole,goal,initialInformation,visible,unsavedGoal,onContextChanged,onReportReady,onError}:React.ComponentProps<typeof BusinessReportJourney>){
   const [stage,setStage]=useState<Step>(initialInformation?'information':'goal');
   const [session,setSession]=useState<TenantConversation>();
+  const [attempt,retrySession]=useState(0);
+  const [loadFailed,setLoadFailed]=useState(false);
   const [draft,setDraft]=useState(''),[notice,setNotice]=useState(''),[failure,setFailure]=useState('');
+  const [hasData,setHasData]=useState(false);
   const [waiting,setWaiting]=useState(false),[pending,setPending]=useState(false);
   const lock=useRef(false),heading=useRef<HTMLHeadingElement>(null);
   const currentKey=[record.id,record.company_id,record.semantic_context_version,csrfToken].join('/');
@@ -311,18 +336,24 @@ function TenantReportFlow({record,csrfToken,actorRole,goal,initialInformation,vi
   const matches=(next:TenantConversation)=>active.current===currentKey&&next.case_id===record.id&&next.company_id===record.company_id&&next.context===record.semantic_context_version;
   useEffect(()=>{
     let alive=true;
-    setSession(undefined);
+    setSession(undefined);setLoadFailed(false);
+    if(!visible)return;
     setNotice('');setFailure('');
     void tenantReportApi.current(record.id).then(next=>{
-      if(!alive||!matches(next))return;
+      if(!alive||active.current!==currentKey)return;
+      if(!matches(next)){setLoadFailed(true);return}
       setSession(next);
       const last=next.turns.at(-1);
-      if(!initialInformation&&last?.context===next.context){
+      if(!initialInformation&&!pending&&last?.context===next.context){
         setStage(last.sha256?'report':last.action==='confirm'?'generate':'understanding');
       }
-    }).catch(()=>{if(alive)setFailure('The conversation could not be opened. Reopen the request.')});
+    }).catch(error=>{
+      if(!alive||active.current!==currentKey)return;
+      setLoadFailed(true);
+      if(error instanceof ApiError&&[401,403,404].includes(error.status))onError(error);
+    });
     return ()=>{alive=false};
-  },[currentKey,visible]);
+  },[currentKey,visible,attempt]);
   const items=session?.turns??[],latest=items.at(-1);
   const versions=items.filter(i=>i.sha256&&i.filename).reverse();
   const ready=versions.length>0;
@@ -332,7 +363,7 @@ function TenantReportFlow({record,csrfToken,actorRole,goal,initialInformation,vi
   const retrying=latest?.action==='generate'&&(latest.status==='failed'||latest.status==='missing');
   const review=retrying?[...items].reverse().find(t=>t.action==='review'):latest;
   const reviewed=review?.action==='review'&&review.status==='saved'&&review.context===session?.context;
-  const blocked=waiting||pending||!!unsavedGoal||!session?.editable||!session?.connected||latest?.status==='pending';
+  const blocked=!visible||!hasData||session?.context!==record.semantic_context_version||waiting||pending||!!unsavedGoal||!session?.editable||!session?.connected||latest?.status==='pending';
   const changeStage=(next:Step)=>{setStage(next);setNotice('');setFailure('')};
   async function act(action:ReportTurn['action']|'recover',selected?:string){
     if(!session||lock.current||waiting||action!=='restore'&&action!=='recover'&&blocked)return;
@@ -386,11 +417,14 @@ function TenantReportFlow({record,csrfToken,actorRole,goal,initialInformation,vi
           onClick={()=>changeStage(key)}><span className="step-number" aria-hidden="true">{i+1}</span><strong>{label}</strong></button></li>)}</ol></nav>
     <div className="wizard-step-heading"><span className="eyebrow">Step {currentStep+1} of {steps.length}</span>
       <h2 ref={heading} tabIndex={-1}>{steps[currentStep][1]}</h2></div>
+    {!session&&(loadFailed
+      ? <p role="alert">We couldn’t open the conversation. <button type="button" onClick={()=>retrySession(n=>n+1)}>Retry loading conversation</button></p>
+      : <p role="status">Loading your conversation…</p>)}
     {unsavedGoal&&<p role="status">Save the changed goal before requesting a review.</p>}
     {notice&&<p role="status" className="state-callout info">{notice}</p>}
     {failure&&<p role="alert" className="state-callout danger">{failure}</p>}
     <div hidden={stage!=='goal'}>{goal}</div>
-    <div hidden={stage!=='information'}><DurableConversation record={record} csrfToken={csrfToken} actorRole={actorRole} visibleStep="information" businessInformationOnly onInformationPendingChange={setPending} onContextChanged={onContextChanged} onError={onError}/></div>
+    <div hidden={stage!=='information'}><DurableConversation record={record} csrfToken={csrfToken} actorRole={actorRole} visibleStep="information" businessInformationOnly tenantCsvOnly onDataChange={setHasData} onInformationPendingChange={setPending} onContextChanged={onContextChanged} onError={onError}/></div>
     {stage!=='report'&&session&&!session.connected&&<p className="state-callout warning">To request AI review, check the connection in Administration → Tenant settings → AI agent.</p>}
     {latest?.status==='pending'&&!waiting&&<p role="status">{session?.recoverable?<><span>This attempt exceeded the connection time limit. You can close it without sending another request.</span> <button type="button" onClick={()=>void act('recover')}>Close interrupted attempt</button></>:'This request is already being processed. Reopen it to check the result.'}</p>}
     {stage==='understanding'&&<section aria-label="AI understanding">
