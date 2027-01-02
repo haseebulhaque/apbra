@@ -1,6 +1,8 @@
 # MVP acceptance checks
 
-**Open milestone** — Generate a fresh editable Power BI project in a signed-in APBRA session and download the original from APBRA. These are product tests. They do not make report accuracy a condition for user downloads.
+**Current evidence.** The [local integration](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/6422580) passed generation and original download for both examples, including repeat downloads after signing back in. The integration merged in [PR 238](https://github.com/haseebulhaque/apbra/pull/238) for configured development and test use. Use the existing configured environment for MVP testing. Verify Windows editing on the exact APBRA downloads. Users judge accuracy.
+
+**Input regression checks.** Delay opening the request and confirm the picker only appears when ready. Select two files and interrupt the second upload. Confirm the saved first file stays visible and only the failed file needs retrying. Save an extra requirement, reopen the request, and verify it reaches review and generation exactly once. These cases exposed failures on the merged build. Verify that ordinary business labels survive the journey without introducing a scenario-specific rule.
 
 Use the ordinary **Create report** journey for both examples. The organisation’s configured Foundry agent performs the analysis, generation and compilation. Keep example data and expected results in test material only.
 

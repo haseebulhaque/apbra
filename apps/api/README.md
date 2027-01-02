@@ -2,20 +2,22 @@
 
 The API authenticates users, resolves their organisation and checks private request access. It coordinates the conversation with the agent selected under **Administration → Tenant settings → AI agent**. Foundry and its authorised tools generate and compile the editable project.
 
-Read the [report contract](../../REQUIREMENTS.md) and [implementation status](../../docs/decisions/implementation-baseline.md) before changing the service. A fresh signed-in download still needs live acceptance.
+Read the [report contract](../../REQUIREMENTS.md) and [implementation status](../../docs/decisions/implementation-baseline.md) before changing the service. The signed-in browser retrieved both live originals and downloaded identical copies after signing back in. [PR 238](https://github.com/haseebulhaque/apbra/pull/238) merged the integration for configured development and test environments. See the [delivery record](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/6422580) for the tested revision.
 
 ## Request handling
 
 - Derive internal user and organisation IDs from the current session and membership. Check request rights before disclosure, saving a result and serving a download.
 - Keep one request ID, the complete user-facing conversation and versioned input references. Send the full permitted conversation, confirmed requirements, authorised source data and internal identifiers. Create a separate session and generation ID for each attempt, including retries.
 - Resolve the tenant connection on the server. Match the returned file to this response and attempt. Fetch it immediately. Protect the original bytes, length, digest and version. A failed transfer preserves previous versions.
-- A user may download the original independently of business-quality or publication decisions. Sharing with an active colleague in the same organisation grants equal rights to this request only.
+- A user may download the original independently of business-quality or publication decisions. The current interface offers View and Edit. Equal co-ownership of explicitly shared requests remains an MVP requirement.
 
 ## Tenant connection
 
 Tenant settings and version history expose non-secret configuration. The credential operation returns masked status. Keep the deployment keyring and provider secrets outside source control, browser responses and logs. Deployment defaults can seed a new development tenant. Subsequent ordinary operations use its saved settings.
 
 ## Local setup
+
+These instructions start the base API. The existing report demo uses an explicitly configured service and a separate database. The clean migration through 20261108_18 did not create the report history table. Clean installation, migration and operational recovery are [post-MVP work](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063868). Preserve the existing demo and its data.
 
 Follow the [isolated local setup](../../README.md#run-the-local-application) in a fresh shell. Keep its unique Compose project name and environment for the commands below. The health endpoint checks database reachability. Use separate disposable data for automated tests. Do not reset developer or stakeholder volumes.
 

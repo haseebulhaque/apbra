@@ -1,16 +1,16 @@
 # APBRA web application
 
-The web application gives business users one place to request, refine and download an editable Power BI report. The first live download from an ordinary signed-in request remains an [open acceptance test](../../MVP-ACCEPTANCE-CRITERIA.md).
+Use **Create report** to describe a business goal, review the agent’s understanding and download the editable project. The local integration passed the signed-in browser journey with live Foundry responses. See the [delivery checkpoint](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/6422580) for the scope of that test and the [acceptance checklist](../../MVP-ACCEPTANCE-CRITERIA.md) for outstanding checks.
 
 ## User journey
 
 1. Sign in and select the organisation. Start a private request from **Create report**.
-2. Save the goal and attach the data the agent may use. Reopen the request to check that the inputs are present.
+2. Include all initial requirements in the goal. Wait until the request has finished loading before attaching UTF-8 CSV files. Export each workbook sheet you need as a separate CSV. Save files individually and check each filename before review. If a file fails, check what has already been saved before selecting the missing file again. Use **Request changes** for corrections. Notes under **Add more requirements** may be missing from the agent’s request.
 3. Ask the organisation’s Foundry agent for its understanding. Review questions and answers in the conversation. Correct the interpretation and explicitly confirm the request.
 4. Generate and download the original project from APBRA. When needed, show a short first-open instruction to refresh the data in Power BI Desktop.
 5. Request changes in the same conversation and return to earlier versions for download or restore.
 
-Sharing makes an active colleague in the same organisation an equal co-owner of the request. Make the extent of access clear before sharing, including source data, the complete conversation and report versions.
+The current interface offers View and Edit. Before introducing equal co-ownership, explain that sharing will give the colleague access to the complete conversation, source data, versions, modifications, downloads, restore and sharing controls.
 
 The server resolves **Administration → Tenant settings → AI agent**. Users need no Foundry account or provider credentials. A user who cannot administer the connection needs a useful next step when the agent is unavailable. An authorised administrator should be able to find the affected setting.
 
@@ -48,4 +48,4 @@ npm --prefix apps/web run test:e2e
 
 The URL must use a loopback host, an explicit port and the isolated database name, without query options. Do not set environment variables that redirect PostgreSQL connections. Keep traces, test files and outputs outside the repository. See the [browser configuration](playwright.config.ts) and [CI workflow](../../.github/workflows/bootstrap.yml) for the exact environment.
 
-Local tests exercise browser behaviour and access controls. The [live acceptance run](../../MVP-ACCEPTANCE-CRITERIA.md) additionally needs a real response, matching original bytes and a browser download.
+Use the [browser acceptance checklist](../../MVP-ACCEPTANCE-CRITERIA.md) for a live run. A simulated reply can exercise access checks and error recovery. Only the configured agent can demonstrate live generation.

@@ -2,7 +2,13 @@
 
 APBRA is a workspace for asking for an editable Power BI report, discussing the request and keeping each version available for download. The organisation selects its Foundry agent under **Administration → Tenant settings → AI agent**. That agent and its authorised tools create the complete report.
 
-**First delivery goal** — A signed-in user can download a fresh, editable project through **Create report**. Live acceptance of this journey is pending. See the [implementation baseline](docs/decisions/implementation-baseline.md) for what the current release supports.
+**What works today**
+
+[PR 238](https://github.com/haseebulhaque/apbra/pull/238) merged support for an explicitly configured tenant report service. A signed-in user in the isolated local integration generated and downloaded two original editable projects through Foundry. Both downloads matched after signing back in. The default installation leaves this service off. See [what has been verified](docs/decisions/implementation-baseline.md) and [the browser checks](MVP-ACCEPTANCE-CRITERIA.md).
+
+**While testing the current build**
+
+Put all initial instructions in the goal. Wait for the report screen to finish loading before selecting a UTF-8 CSV. Add one at a time and check each saved name. Use **Request changes** for later corrections. The separate **Add more requirements** field saves notes that can be absent from the agent’s input.
 
 ## How a report request works
 
@@ -12,13 +18,15 @@ APBRA is a workspace for asking for an editable Power BI report, discussing the 
 4. Download the original Power BI project from APBRA. Open it in Power BI Desktop and refresh the data on first open when needed.
 5. Ask for changes in the same conversation. Each revision gets its own version. Previous versions remain available for download and restore.
 
-Sharing a request with a colleague in the same organisation gives that person the same request rights as the creator, including access to the conversation, inputs and report versions. Organisation membership alone gives no access to private requests.
+Requests start private. The MVP requires equal co-ownership when you explicitly share with a colleague in your organisation. The current interface offers View and Edit. Neither grants full co-ownership.
 
 ## How we test report delivery
 
 Use the same signed-in browser journey for every request. Start with maintenance and then test sales. Never build a shortcut for a test case into APBRA or the agent. Direct API calls and prepared files cannot demonstrate [browser acceptance](MVP-ACCEPTANCE-CRITERIA.md).
 
 ## Run the local application
+
+These steps start the base application. Live generation needs the configured test environment. Clean installation of the report service, database upgrades and full recovery are [post-MVP work](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063868).
 
 Use synthetic data in a fresh local environment with Docker Compose, Node.js 24 and OpenSSL. Check that ports 54321, 8000 and 5173 are available. Preserve existing preview environments, passwords and volumes.
 
