@@ -1039,6 +1039,21 @@ INPUT_REVIEWED = {
 }
 
 
+# The PR242 merge fixes the starting tree. Only this registration and its
+# single application successor can select the corrected pair of API files.
+FIELD_BASE = "43afe179ee3308fe213823218f43e578df765181"
+FIELD_TREE = "855efcfc7147b316236a1907a3bf43bd13857872"
+FIELD_ISSUER = "agent/APBRA-DEVOPS/APBRA-160-report-field-registration"
+FIELD_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-protected-report-fields"
+FIELD_REVIEWED = {
+    **INPUT_REVIEWED,
+    "apps/api/src/apbra_api/tenant_report_session.py":
+        "8c15ee353247748d58842cf5bdc4bbded72ca8113080826672dbde7a8c70c197",
+    "apps/api/tests/test_tenant_report_session.py":
+        "e9a1b1114833b5a77e1814c8e018c005534241bcf4e1abf18dc9f2f4d037ecac",
+}
+
+
 def upload_present(root):
     return any(os.path.lexists(root / name) for name in UPLOAD_PINS)
 
@@ -1078,9 +1093,15 @@ def upload_checkout(root, meta, active, releases):
                 raise ValueError("Report input registration requires the original PR241 merge")
             if len(releases) == 8 and active != INPUT_ISSUER:
                 raise ValueError("Report input registration is missing")
-        if len(releases) >= 9 and meta["changed"](root, releases[8], "HEAD") & UPLOAD_PACKET:
-            raise ValueError("Protected report input registration changed")
-        expected = INPUT_REVIEWED if active == INPUT_BRANCH or len(releases) == 10 else UPLOAD_ORIGINAL
+        if len(releases) >= 9:
+            if (releases[8] != FIELD_BASE
+                    or meta["ref"](root, FIELD_BASE + "^{tree}") != FIELD_TREE):
+                raise ValueError("Report field registration requires the original PR242 merge")
+            if len(releases) == 9 and active != FIELD_ISSUER:
+                raise ValueError("Report field registration is missing")
+        if len(releases) >= 10 and meta["changed"](root, releases[9], "HEAD") & UPLOAD_PACKET:
+            raise ValueError("Protected report field registration changed")
+        expected = FIELD_REVIEWED if active == FIELD_BRANCH or len(releases) == 11 else UPLOAD_ORIGINAL
         if expected.keys() != UPLOAD_FILES or not author_exact_files(root, expected):
             raise ValueError("Report upload differs from the reviewed seven files")
     elif len(releases) >= 7 and meta["changed"](root, releases[6], "HEAD") & UPLOAD_PACKET:
@@ -1101,7 +1122,7 @@ def session_static(root, catalog, schema_errors, task_errors, identity, branch, 
         # complete, immutable set here. Never select a task from a static copy.
         if (not author_exact_files(root, UPLOAD_PINS)
                 or not any(pins.keys() == UPLOAD_FILES and author_exact_files(root, pins)
-                           for pins in (UPLOAD_ORIGINAL, UPLOAD_FROZEN, INPUT_REVIEWED))):
+                           for pins in (UPLOAD_ORIGINAL, UPLOAD_FROZEN, INPUT_REVIEWED, FIELD_REVIEWED))):
             raise ValueError("Incomplete or mixed report upload inventory")
     elif not author_exact_files(root, {name: SESSION_PRODUCT[name] for name in SESSION_ADDITIONS}):
         raise ValueError("Incomplete or changed report session inventory")
@@ -1162,7 +1183,7 @@ def issued_v7_branch(branch):
     return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH,
                       SESSION_ISSUER, SESSION_CORRECTION, SESSION_BRANCH,
                       UPLOAD_ISSUER, UPLOAD_BRANCH, UPLOAD_CORRECTION, UPLOAD_REISSUE,
-                      INPUT_ISSUER, INPUT_BRANCH) or _guide_prior_branch(branch)
+                      INPUT_ISSUER, INPUT_BRANCH, FIELD_ISSUER, FIELD_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -1232,7 +1253,9 @@ def guide_checkout(root):
         if releases[6:7] == [UPLOAD_REGISTRATION]:
             steps += ((UPLOAD_CORRECTION, UPLOAD_REPAIR),)
             if releases[7:8] == [INPUT_REGISTRATION]:
-                steps += ((INPUT_ISSUER, UPLOAD_REPAIR), (INPUT_BRANCH, UPLOAD_FILES))
+                steps += ((INPUT_ISSUER, UPLOAD_REPAIR),)
+                if releases[8:9] == [FIELD_BASE]:
+                    steps += ((FIELD_ISSUER, UPLOAD_REPAIR), (FIELD_BRANCH, UPLOAD_FILES))
         else:
             # The original registration tests reconstruct their own issuer.
             steps += ((UPLOAD_BRANCH, UPLOAD_FILES),)
@@ -1402,7 +1425,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                    SESSION_BRANCH: SESSION_FILES, UPLOAD_ISSUER: UPLOAD_PACKET,
                    UPLOAD_BRANCH: UPLOAD_FILES, UPLOAD_CORRECTION: UPLOAD_REPAIR,
                    UPLOAD_REISSUE: UPLOAD_FILES, INPUT_ISSUER: UPLOAD_REPAIR,
-                   INPUT_BRANCH: UPLOAD_FILES})
+                   INPUT_BRANCH: UPLOAD_FILES, FIELD_ISSUER: UPLOAD_REPAIR,
+                   FIELD_BRANCH: UPLOAD_FILES})
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
@@ -1419,7 +1443,7 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         if guide_readback_only(active, releases):
             raise ValueError("Reconstructed history cannot authorise the documentation successor")
         if identity == SESSION_INVENTORY or (
-                branch not in (SESSION_BRANCH, UPLOAD_BRANCH, INPUT_BRANCH)
+                branch not in (SESSION_BRANCH, UPLOAD_BRANCH, FIELD_BRANCH)
                 and paths and paths & SESSION_ADDITIONS):
             raise ValueError("Report session inventory cannot authorise changes")
         if selected:
@@ -1472,9 +1496,18 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                         restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"],
                     )
                     return authorities + (session_inventory(session), (registration, UPLOAD_REPAIR)), []
-                if selected and active == INPUT_BRANCH:
-                    reissue = dict(upload, execution_id=upload["execution_id"] + "-PROTECTED",
-                                   branch=active, base_commit=releases[8])
+                if selected and active == FIELD_ISSUER:
+                    registration = dict(
+                        upload, execution_id="APBRA-160-20270102-REPORT-FIELD-REGISTRATION",
+                        branch=active, base_commit=FIELD_BASE,
+                        allowed_paths=sorted(UPLOAD_REPAIR),
+                        objective="Register the protected field checks with the frozen upload interface.",
+                        restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"],
+                    )
+                    return authorities + (session_inventory(session), (registration, UPLOAD_REPAIR)), []
+                if selected and active == FIELD_BRANCH:
+                    reissue = dict(upload, execution_id=upload["execution_id"] + "-FIELDS",
+                                   branch=active, base_commit=releases[9])
                     return authorities + ((reissue, UPLOAD_FILES),), []
                 if selected and active == UPLOAD_BRANCH:
                     return authorities + ((dict(upload, base_commit=releases[6]), UPLOAD_FILES),), []
