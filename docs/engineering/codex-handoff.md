@@ -1,8 +1,8 @@
 # Engineering handoff
 
-## Current goal
+## Current status
 
-Demonstrate one live maintenance report from **Create report** through browser download. The agent selected in the organisation’s **Tenant settings** clarifies the requirement and compiles the complete editable Power BI project. APBRA handles permissions, conversation history, storage and delivery. Follow the [engineering contract](../../AGENTS.md) before changing any files.
+The local integration delivered two original editable projects through **Create report**. The agent selected under **Tenant settings** interpreted each request and compiled the project. APBRA managed access, conversation history, storage and download. Check the [engineering contract](../../AGENTS.md) before changing files.
 
 Run both acceptance examples through the signed-in browser. Start each request in the UI and use the file picker, conversation, confirmation, generation and download controls. No test-specific logic, seeded state or direct backend calls may substitute for this journey. Keep automated checks and Power BI Desktop results separate.
 
@@ -17,9 +17,11 @@ Run both acceptance examples through the signed-in browser. Start each request i
 
 Read the live sources and record their versions. Verify protected main, ordered merge parents and the reviewed tree. A previous implementation task describes the scope of that change. Obtain current path authority for new work.
 
-## Next engineering work after documentation
+Keep deployment work in the [post-MVP backlog](https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063868). Continue MVP checks in the configured environment, including restore from a selected report version and equal co-owner access.
 
-1. **Check the gap.** Tenant routing and response metadata support have merged. Trace the remaining retrieval and protected save checks against the current report contract. Do not mark the browser download complete from the merge alone.
+## Next engineering checks
+
+1. **Check the current base.** [PR 238](https://github.com/haseebulhaque/apbra/pull/238) merged the development and test integration. [PR 243](https://github.com/haseebulhaque/apbra/pull/243) registered a proposed input fix. Check the actual application revision for missing instructions, lost selections and failed upload retries. Keep authentication secrets separate from the report context. A column label alone does not establish that business data is a credential.
 2. **Keep one flow.** Resolve the organisation’s selected agent on the server. Send internal IDs and the complete permitted request history. Use a new generation ID and separate session for each attempt. Link the returned response and file to that attempt. Preserve the exact original in APBRA.
 3. **Protect users.** Recheck current access at dispatch, storage and download. Test isolation, withdrawal, an unrelated response, a failed transfer and recovery of the prior version. Leave content accuracy to the user.
 4. **Exercise the real application.** Use the [acceptance steps](../../MVP-ACCEPTANCE-CRITERIA.md) with approved synthetic inputs and an authorised connection. Download the maintenance original, verify the saved bytes, sign in again and check repeat download. Record the Desktop outcome separately. Only then use the sales example through the same workflow.
