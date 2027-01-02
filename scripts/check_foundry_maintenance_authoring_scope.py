@@ -991,7 +991,7 @@ UPLOAD_FILES = SESSION_ADDITIONS | {
 
 
 # PR239 issued the original branch. Only its actual merge may enter the
-# inventory correction and then reissue the frozen seven-file application.
+# inventory correction. The original reissue name remains reserved.
 UPLOAD_REGISTRATION = "dfb22eb6bec7b7e83123cc3032a596205753b251"
 UPLOAD_CORRECTION = "agent/APBRA-DEVOPS/APBRA-160-upload-inventory-correction"
 UPLOAD_REISSUE = "agent/APBRA-DEVOPS/APBRA-160-report-upload-ux-reissue"
@@ -1021,6 +1021,21 @@ UPLOAD_FROZEN = {
         "71b23247e1a5aa04592b49b04983ad25586d046312ec70dbb9c6f893077c5085",
     "apps/web/src/durableConversation.tsx":
         "6a998deb69f85330e58d3b5ed93dfb5cbe0c621075290d42dca1767bccc2b488",
+}
+
+
+# Only the actual PR241 merge can issue the new pair of API files. The five
+# web entries stay frozen. Earlier complete sets are inventory, never substitutes.
+INPUT_REGISTRATION = "21e05a0b40f13d58b480f32fb9cdd1df5f45c787"
+INPUT_TREE = "8e3f8cc16c004b7baa7c595f6c39260b902acf15"
+INPUT_ISSUER = "agent/APBRA-DEVOPS/APBRA-160-report-input-registration"
+INPUT_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-report-input-protection"
+INPUT_REVIEWED = {
+    **UPLOAD_FROZEN,
+    "apps/api/src/apbra_api/tenant_report_session.py":
+        "52673d581f62448e5a4064503bf12baa19c34ec0e57a3f1642291dd582158f27",
+    "apps/api/tests/test_tenant_report_session.py":
+        "68e61a6a2d32dee812cafb6038cb3e7f2c8d393f6b4d664588e77cd7ecd1b91c",
 }
 
 
@@ -1057,11 +1072,15 @@ def upload_checkout(root, meta, active, releases):
     if releases[6:7] == [UPLOAD_REGISTRATION]:
         if len(releases) == 7 and active != UPLOAD_CORRECTION:
             raise ValueError("Report upload requires the inventory correction")
-        # The checked merge sequence permits only the two helpers in the
-        # correction. No later change may rewrite any registration entry.
-        if len(releases) >= 8 and meta["changed"](root, releases[7], "HEAD") & UPLOAD_PACKET:
-            raise ValueError("Corrected report upload registration changed")
-        expected = UPLOAD_FROZEN if active == UPLOAD_REISSUE or len(releases) == 9 else UPLOAD_ORIGINAL
+        if len(releases) >= 8:
+            if (releases[7] != INPUT_REGISTRATION
+                    or meta["ref"](root, INPUT_REGISTRATION + "^{tree}") != INPUT_TREE):
+                raise ValueError("Report input registration requires the original PR241 merge")
+            if len(releases) == 8 and active != INPUT_ISSUER:
+                raise ValueError("Report input registration is missing")
+        if len(releases) >= 9 and meta["changed"](root, releases[8], "HEAD") & UPLOAD_PACKET:
+            raise ValueError("Protected report input registration changed")
+        expected = INPUT_REVIEWED if active == INPUT_BRANCH or len(releases) == 10 else UPLOAD_ORIGINAL
         if expected.keys() != UPLOAD_FILES or not author_exact_files(root, expected):
             raise ValueError("Report upload differs from the reviewed seven files")
     elif len(releases) >= 7 and meta["changed"](root, releases[6], "HEAD") & UPLOAD_PACKET:
@@ -1082,7 +1101,7 @@ def session_static(root, catalog, schema_errors, task_errors, identity, branch, 
         # complete, immutable set here. Never select a task from a static copy.
         if (not author_exact_files(root, UPLOAD_PINS)
                 or not any(pins.keys() == UPLOAD_FILES and author_exact_files(root, pins)
-                           for pins in (UPLOAD_ORIGINAL, UPLOAD_FROZEN))):
+                           for pins in (UPLOAD_ORIGINAL, UPLOAD_FROZEN, INPUT_REVIEWED))):
             raise ValueError("Incomplete or mixed report upload inventory")
     elif not author_exact_files(root, {name: SESSION_PRODUCT[name] for name in SESSION_ADDITIONS}):
         raise ValueError("Incomplete or changed report session inventory")
@@ -1142,7 +1161,8 @@ def session_checkout(root, meta, active, releases):
 def issued_v7_branch(branch):
     return branch in (GUIDE_ISSUER, GUIDE_CORRECTION, GUIDE_BRANCH,
                       SESSION_ISSUER, SESSION_CORRECTION, SESSION_BRANCH,
-                      UPLOAD_ISSUER, UPLOAD_BRANCH, UPLOAD_CORRECTION, UPLOAD_REISSUE) or _guide_prior_branch(branch)
+                      UPLOAD_ISSUER, UPLOAD_BRANCH, UPLOAD_CORRECTION, UPLOAD_REISSUE,
+                      INPUT_ISSUER, INPUT_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -1210,7 +1230,9 @@ def guide_checkout(root):
             raise ValueError("Report upload cannot precede PR238")
         steps += ((UPLOAD_ISSUER, UPLOAD_PACKET),)
         if releases[6:7] == [UPLOAD_REGISTRATION]:
-            steps += ((UPLOAD_CORRECTION, UPLOAD_REPAIR), (UPLOAD_REISSUE, UPLOAD_FILES))
+            steps += ((UPLOAD_CORRECTION, UPLOAD_REPAIR),)
+            if releases[7:8] == [INPUT_REGISTRATION]:
+                steps += ((INPUT_ISSUER, UPLOAD_REPAIR), (INPUT_BRANCH, UPLOAD_FILES))
         else:
             # The original registration tests reconstruct their own issuer.
             steps += ((UPLOAD_BRANCH, UPLOAD_FILES),)
@@ -1379,7 +1401,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
     stages.update({SESSION_ISSUER: SESSION_PACKET, SESSION_CORRECTION: SESSION_REPAIR,
                    SESSION_BRANCH: SESSION_FILES, UPLOAD_ISSUER: UPLOAD_PACKET,
                    UPLOAD_BRANCH: UPLOAD_FILES, UPLOAD_CORRECTION: UPLOAD_REPAIR,
-                   UPLOAD_REISSUE: UPLOAD_FILES})
+                   UPLOAD_REISSUE: UPLOAD_FILES, INPUT_ISSUER: UPLOAD_REPAIR,
+                   INPUT_BRANCH: UPLOAD_FILES})
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
@@ -1396,7 +1419,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
         if guide_readback_only(active, releases):
             raise ValueError("Reconstructed history cannot authorise the documentation successor")
         if identity == SESSION_INVENTORY or (
-                branch not in (SESSION_BRANCH, UPLOAD_BRANCH, UPLOAD_REISSUE) and paths and paths & SESSION_ADDITIONS):
+                branch not in (SESSION_BRANCH, UPLOAD_BRANCH, INPUT_BRANCH)
+                and paths and paths & SESSION_ADDITIONS):
             raise ValueError("Report session inventory cannot authorise changes")
         if selected:
             if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
@@ -1439,9 +1463,18 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                                   objective="Preserve non-authorising historical report upload inventory.",
                                   restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"])
                     return authorities + (session_inventory(session), (repair, UPLOAD_REPAIR)), []
-                if selected and active == UPLOAD_REISSUE:
-                    reissue = dict(upload, execution_id=upload["execution_id"] + "-REISSUE",
-                                   branch=active, base_commit=releases[7])
+                if selected and active == INPUT_ISSUER:
+                    registration = dict(
+                        upload, execution_id="APBRA-160-20270102-REPORT-INPUT-REGISTRATION",
+                        branch=active, base_commit=INPUT_REGISTRATION,
+                        allowed_paths=sorted(UPLOAD_REPAIR),
+                        objective="Bind protected report inputs to the unchanged upload interface.",
+                        restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"],
+                    )
+                    return authorities + (session_inventory(session), (registration, UPLOAD_REPAIR)), []
+                if selected and active == INPUT_BRANCH:
+                    reissue = dict(upload, execution_id=upload["execution_id"] + "-PROTECTED",
+                                   branch=active, base_commit=releases[8])
                     return authorities + ((reissue, UPLOAD_FILES),), []
                 if selected and active == UPLOAD_BRANCH:
                     return authorities + ((dict(upload, base_commit=releases[6]), UPLOAD_FILES),), []
