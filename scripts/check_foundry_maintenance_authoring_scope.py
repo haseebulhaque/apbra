@@ -1085,6 +1085,132 @@ REFRESH_TEXT = {
 REFRESH_FILES = frozenset(REFRESH_TEXT)
 
 
+# PR245 closed the guide-only sequence. Only this actual base may issue
+# the successor. Its registration and application are separate ordinary merges.
+DESKTOP_BASE = "a924a42ec051b505a776907ff7873f2dbb463e56"
+DESKTOP_TREE = "399f3d1a9699038b1dfb414d8d4de8e342464bb0"
+DESKTOP_ISSUER = "agent/APBRA-DEVOPS/APBRA-160-report-desktop-inputs-registration"
+DESKTOP_BRANCH = "agent/APBRA-DEVOPS/APBRA-160-report-desktop-inputs"
+DESKTOP_TASK = "tasks/APBRA-160-report-desktop-inputs-20270102.json"
+DESKTOP_PINS = {
+    "tasks/APBRA-160-report-desktop-inputs-20270102.json":
+        "9334b228f3e32578c15953059b06fd9403159e0d168cc3d6913acbaa484554fd",
+    "tests/bootstrap/test_report_desktop_inputs_scope.py":
+        "4cf087ff8fe5b890056d014cd7f0d7e64e7f8caa8c1172980bfcc75c34ade998",
+}
+DESKTOP_PACKET = frozenset(DESKTOP_PINS) | {WRAPPER, AUTHOR_HELPER}
+DESKTOP_MIGRATION = "apps/api/alembic/versions/20270102_19_report_reference_documents.py"
+DESKTOP_FILES = UPLOAD_FILES | {
+    DESKTOP_MIGRATION,
+    "apps/api/src/apbra_api/api.py",
+    "apps/api/src/apbra_api/evidence.py",
+    "apps/api/src/apbra_api/native_case_files.py",
+    "apps/api/src/apbra_api/persistence.py",
+    "apps/api/src/apbra_api/reference_material.py",
+    "apps/api/src/apbra_api/tenant_settings.py",
+    "apps/api/tests/test_config.py",
+    "apps/api/tests/test_evidence.py",
+    "apps/api/tests/test_migrations.py",
+    "apps/api/tests/test_native_case_files.py",
+    "apps/api/tests/test_native_organisation.py",
+    "apps/api/tests/test_reference_material.py",
+    "apps/api/tests/test_tenant_settings.py",
+    "apps/web/src/api.ts",
+}
+
+
+def desktop_contract(root, catalog, schema_errors, task_errors):
+    if not author_exact_files(root, DESKTOP_PINS):
+        raise ValueError("Report input registration differs")
+    task = json.loads((root / DESKTOP_TASK).read_bytes())
+    schema = json.loads((root / "contracts/engineering/task-contract.schema.json").read_bytes())
+    source = json.loads((root / V10_SOURCE).read_bytes())
+    if (schema_errors(schema, task) or task_errors(task, catalog, source) or not ready(task)
+            or (task["task_id"], task["branch"], task["base_commit"], task["allowed_paths"])
+            != (REPORT_DOCS_ISSUE, DESKTOP_BRANCH, DESKTOP_BASE, sorted(DESKTOP_FILES))):
+        raise ValueError("Report input contract differs")
+    return task
+
+
+def desktop_product(active, releases):
+    return releases[11:12] == [DESKTOP_BASE] and (active == DESKTOP_BRANCH or len(releases) == 14)
+
+
+def desktop_checkout(root, meta, active, releases):
+    if (meta["ref"](root, DESKTOP_BASE + "^{tree}") != DESKTOP_TREE
+            or not author_exact_files(root, DESKTOP_PINS)
+            or not author_exact_entries(root, meta["git"], DESKTOP_BASE, SESSION_PRODUCT)):
+        raise ValueError("Wrong report input base or registration")
+    if desktop_product(active, releases):
+        # The full diff, Git blob bytes and regular modes are checked by
+        # guide_checkout. A deleted path can also appear in that diff.
+        entries = meta["git"](root, "ls-tree", "-z", "--name-only", "HEAD", "--", *sorted(DESKTOP_FILES))
+        if (set(entries.decode().split("\0")[:-1]) != DESKTOP_FILES
+                or any(not safe(root, name) or not (root / name).read_bytes().strip()
+                       for name in DESKTOP_FILES)):
+            raise ValueError("Missing or empty report input file")
+    elif os.path.lexists(root / DESKTOP_MIGRATION):
+        raise ValueError("Premature report input migration")
+
+
+def desktop_snapshot(root, source):
+    """Compare a non-authorising fixture to the actual product tree under test.
+
+    The historical checker may be executing in a PR227 fixture with no later
+    history. Use only pinned readers from this checker. The suite's checkout
+    supplies Git objects, never executable code or a new task authority.
+    """
+    reader, meta = author_readers(Path(__file__).resolve().parents[1])
+    reader["require_checkout"](source, meta)
+    git, ref = meta["git"], meta["ref"]
+    main, head = ref(source, meta["MAIN"]), ref(source, "HEAD")
+    parents = reader["parents"](source, git, head)
+    if not parents or ref(source, DESKTOP_BASE + "^{tree}") != DESKTOP_TREE:
+        raise ValueError("Missing report input snapshot base")
+    issued = parents[0]
+    if (reader["parents"](source, git, issued)[:1] != [DESKTOP_BASE]
+            or not meta["owner_merge"](source, issued, DESKTOP_ISSUER, DESKTOP_PACKET)
+            or not author_exact_entries(source, git, issued, DESKTOP_PINS)
+            or not author_exact_entries(source, git, issued, {AUTHOR_HELPER: _author_pin})):
+        raise ValueError("Wrong report input snapshot registration")
+    # The original static test clears the outer CI environment. Compare the
+    # parent and child trees directly, without using the copy to issue work.
+    if main == head:
+        valid = meta["owner_merge"](source, head, DESKTOP_BRANCH, DESKTOP_FILES)
+    elif main == issued:
+        branch = git(source, "branch", "--show-current").decode().strip()
+        valid = (branch == DESKTOP_BRANCH and parents == [issued]) or (
+            not branch and len(parents) == 2
+            and reader["parents"](source, git, parents[1]) == [issued]
+            and ref(source, head + "^{tree}") == ref(source, parents[1] + "^{tree}"))
+    else:
+        valid = False
+    if not valid or meta["changed"](source, issued, head) != DESKTOP_FILES:
+        raise ValueError("Wrong report input snapshot history")
+    expected = DESKTOP_PACKET | DESKTOP_FILES
+    entries = git(source, "ls-tree", "-rz", head, "--", *sorted(expected))
+    seen = set()
+    for line in entries.split(b"\0")[:-1]:
+        info, path = line.split(b"\t", 1)
+        mode, kind, oid = info.split()
+        name = path.decode()
+        if (mode != b"100644" or kind != b"blob" or name not in expected
+                or not safe(root, name) or (root / name).stat().st_mode & 0o111):
+            raise ValueError("Unsafe report input snapshot")
+        content = (root / name).read_bytes()
+        if not content.strip() or hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest().encode() != oid:
+            raise ValueError("Report input snapshot differs from Git")
+        seen.add(name)
+    if seen != expected:
+        raise ValueError("Incomplete report input snapshot")
+
+
+def desktop_inventory(task):
+    # Inventory only the one new path after release, never grant an edit.
+    paths = frozenset({DESKTOP_MIGRATION})
+    return dict(task, task_id="report-input-inventory", branch="", allowed_paths=sorted(paths)), paths
+
+
 def refresh_contract(root, catalog, schema_errors, task_errors):
     if not author_exact_files(root, REFRESH_PINS):
         raise ValueError("Guide refresh registration differs")
@@ -1150,6 +1276,11 @@ def upload_checkout(root, meta, active, releases):
                     or not author_exact_files(root, REFRESH_PINS)
                     or not author_exact_entries(root, git, REFRESH_BASE, UPLOAD_ORIGINAL)):
                 raise ValueError("Wrong guide refresh base or registration")
+            if desktop_product(active, releases):
+                # The old seven files remain hash-bound at their actual release.
+                if not author_exact_entries(root, git, DESKTOP_BASE, UPLOAD_ORIGINAL):
+                    raise ValueError("Prior seven report inputs differ")
+                return
             expected = UPLOAD_ORIGINAL
         else:
             if len(releases) >= 10 and meta["changed"](root, releases[9], "HEAD") & UPLOAD_PACKET:
@@ -1163,13 +1294,22 @@ def upload_checkout(root, meta, active, releases):
 
 def session_static(root, catalog, schema_errors, task_errors, identity, branch, paths):
     """Inventory two new files in historical copies without issuing a branch."""
-    if identity == SESSION_INVENTORY or (paths and paths & SESSION_ADDITIONS):
+    if identity in (SESSION_INVENTORY, "report-input-inventory") or (
+            paths and paths & (SESSION_ADDITIONS | {DESKTOP_MIGRATION})):
         raise ValueError("Static report session inventory grants no task authority")
     previous, faults = guide_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
     if faults or (not upload_present(root)
                   and not any(os.path.lexists(root / name) for name in SESSION_ADDITIONS)):
         return previous, faults
     task = session_contract(root, catalog, schema_errors, task_errors)
+    if os.path.lexists(root / DESKTOP_MIGRATION):
+        # Preserve the historical query already checked by guide_static.
+        # No selector or newly introduced path is available to static copies.
+        if not author_exact_files(root, UPLOAD_PINS):
+            raise ValueError("A report input snapshot cannot issue work")
+        desktop = desktop_contract(root, catalog, schema_errors, task_errors)
+        desktop_snapshot(root, Path.cwd())
+        return previous + (session_inventory(task), desktop_inventory(desktop)), []
     if upload_present(root):
         # The historical PR227 fixture cannot read later commits. Match one
         # complete, immutable set here. Never select a task from a static copy.
@@ -1222,7 +1362,8 @@ def session_checkout(root, meta, active, releases):
         if not author_exact_files(root, SESSION_PRODUCT):
             raise ValueError("The nine report session files differ from the reviewed candidate")
     elif len(releases) > 6:
-        unchanged = {p: digest for p, digest in SESSION_PRODUCT.items() if p not in UPLOAD_FILES}
+        editable = DESKTOP_FILES if desktop_product(active, releases) else UPLOAD_FILES
+        unchanged = {p: digest for p, digest in SESSION_PRODUCT.items() if p not in editable}
         if not author_exact_files(root, unchanged):
             raise ValueError("Report session changes outside upload scope")
     elif not author_exact_files(root, LABEL_WEB):
@@ -1237,7 +1378,7 @@ def issued_v7_branch(branch):
                       SESSION_ISSUER, SESSION_CORRECTION, SESSION_BRANCH,
                       UPLOAD_ISSUER, UPLOAD_BRANCH, UPLOAD_CORRECTION, UPLOAD_REISSUE,
                       INPUT_ISSUER, INPUT_BRANCH, FIELD_ISSUER, FIELD_BRANCH,
-                      REFRESH_ISSUER, REFRESH_BRANCH) or _guide_prior_branch(branch)
+                      REFRESH_ISSUER, REFRESH_BRANCH, DESKTOP_ISSUER, DESKTOP_BRANCH) or _guide_prior_branch(branch)
 
 
 def guide_contract(root, catalog, schema_errors, task_errors):
@@ -1413,6 +1554,9 @@ def guide_checkout(root):
         else:
             # The original registration tests reconstruct their own issuer.
             steps += ((UPLOAD_BRANCH, UPLOAD_FILES),)
+    desktop = releases[11:12] == [DESKTOP_BASE]
+    if desktop:
+        steps += ((DESKTOP_ISSUER, DESKTOP_PACKET), (DESKTOP_BRANCH, DESKTOP_FILES))
     if len(releases) > len(steps):
         raise ValueError("Unexpected release after the documentation successor")
     for revision, (branch, paths) in zip(releases, steps):
@@ -1469,7 +1613,9 @@ def guide_checkout(root):
         session_checkout(root, meta, active, releases)
     if upload:
         upload_checkout(root, meta, active, releases)
-    if releases[9:10] == [REFRESH_BASE] and (active == REFRESH_BRANCH or len(releases) == 12):
+    if desktop and (active or len(releases) > 12):
+        desktop_checkout(root, meta, active, releases)
+    if releases[9:10] == [REFRESH_BASE] and (active == REFRESH_BRANCH or len(releases) >= 12):
         # Check the complete old inventory at its immutable release. Only the
         # six registered paths may differ in the current checkout.
         previous = {k: v for k, v in GUIDE_REVISED.items() if k != GUIDE_REMOVED}
@@ -1553,7 +1699,18 @@ def qualified_paths(root, checker, identity, branch, paths, overlap, candidate):
         context = checker["delivery_context"](prior)
         # The predecessor supplies only its original qualification. The actual
         # report session, if present, was checked independently by guide_checkout.
-        return module["qualified_paths"](prior, checker, *context, overlap, candidate)
+        qualified = module["qualified_paths"](prior, checker, *context, overlap, candidate)
+    if not qualified or not desktop_product(active, releases):
+        return qualified
+    # Only the report input child may supersede the tenant settings source.
+    # Retain the historical settings snapshot and the bootstrap validator.
+    expected = (REPORT_DOCS_ISSUE, DESKTOP_BRANCH, DESKTOP_FILES) if active else (None, "main", set())
+    settings = "apps/api/src/apbra_api/tenant_settings.py"
+    original = {settings: "df030db277f434a9d9103a8a34ed85a90c21e06dc9885af251ca73386c6021af"}
+    if ((identity, branch, paths) != expected
+            or not author_exact_entries(root, meta["git"], DESKTOP_BASE, original)):
+        return set()
+    return qualified | {settings}
 
 
 def guide_static(root, catalog, schema_errors, task_errors, identity, branch, paths):
@@ -1599,7 +1756,8 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                    UPLOAD_REISSUE: UPLOAD_FILES, INPUT_ISSUER: UPLOAD_REPAIR,
                    INPUT_BRANCH: UPLOAD_FILES, FIELD_ISSUER: UPLOAD_REPAIR,
                    FIELD_BRANCH: UPLOAD_FILES, REFRESH_ISSUER: REFRESH_PACKET,
-                   REFRESH_BRANCH: REFRESH_FILES})
+                   REFRESH_BRANCH: REFRESH_FILES, DESKTOP_ISSUER: DESKTOP_PACKET,
+                   DESKTOP_BRANCH: DESKTOP_FILES})
     selected = branch in stages
     present = any(os.path.lexists(root / name) for name in GUIDE_PINS)
     if not present:
@@ -1609,20 +1767,23 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
     try:
         task = guide_contract(root, catalog, schema_errors, task_errors)
         if not os.path.lexists(root / ".git"):
-            if selected or paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys() | REFRESH_PINS.keys()):
+            if selected or paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys() | REFRESH_PINS.keys() | DESKTOP_PINS.keys()):
                 raise ValueError("Static inventory cannot issue documentation")
             return session_static(root, catalog, schema_errors, task_errors, identity, branch, paths)
         active, releases, reader, meta = guide_checkout(root)
         if guide_readback_only(active, releases):
             raise ValueError("Reconstructed history cannot authorise the documentation successor")
+        if (identity == "report-input-inventory"
+                or branch != DESKTOP_BRANCH and paths and DESKTOP_MIGRATION in paths):
+            raise ValueError("Report input inventory cannot authorise changes")
         if identity == SESSION_INVENTORY or (
-                branch not in (SESSION_BRANCH, UPLOAD_BRANCH, FIELD_BRANCH)
+                branch not in (SESSION_BRANCH, UPLOAD_BRANCH, FIELD_BRANCH, DESKTOP_BRANCH)
                 and paths and paths & SESSION_ADDITIONS):
             raise ValueError("Report session inventory cannot authorise changes")
         if selected:
             if branch != active or identity != REPORT_DOCS_ISSUE or paths != stages[branch]:
                 raise ValueError("Documentation task, checkout and changed paths disagree")
-        elif paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys() | REFRESH_PINS.keys()):
+        elif paths and paths & (GUIDE_PINS.keys() | SESSION_PINS.keys() | UPLOAD_PINS.keys() | REFRESH_PINS.keys() | DESKTOP_PINS.keys()):
             raise ValueError("Only the registration may select its contract or test")
         # Historical task queries retain their original identity, branch, paths
         # and rejection rules. They never acquire either new branch's authority.
@@ -1678,6 +1839,21 @@ def stage_authorities(root, catalog, schema_errors, task_errors, identity, branc
                         restricted_paths=["apps/**", "docs/**", ".github/**", "tasks/**", "tests/**", "infra/**"],
                     )
                     return authorities + (session_inventory(session), (registration, UPLOAD_REPAIR)), []
+                if releases[11:12] == [DESKTOP_BASE] and (active or len(releases) > 12):
+                    desktop = desktop_contract(root, catalog, schema_errors, task_errors)
+                    if selected and active == DESKTOP_ISSUER:
+                        registration = dict(
+                            desktop, execution_id="APBRA-160-20270102-REPORT-DESKTOP-INPUTS-REGISTRATION",
+                            branch=active, allowed_paths=sorted(DESKTOP_PACKET),
+                            objective="Register the scoped report inputs and Desktop corrections.",
+                            restricted_paths=["apps/**", "docs/**", ".github/**", "infra/**"],
+                        )
+                        return authorities + (session_inventory(session), (registration, DESKTOP_PACKET)), []
+                    if selected and active == DESKTOP_BRANCH:
+                        product = dict(desktop, base_commit=releases[12])
+                        return authorities + ((product, DESKTOP_FILES),), []
+                    if desktop_product(active, releases):
+                        return authorities + (session_inventory(session), desktop_inventory(desktop)), []
                 if selected and active in (REFRESH_ISSUER, REFRESH_BRANCH):
                     refresh = refresh_contract(root, catalog, schema_errors, task_errors)
                     history = authorities + (session_inventory(session),)
