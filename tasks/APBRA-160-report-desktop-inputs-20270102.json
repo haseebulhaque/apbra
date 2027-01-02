@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "task_id": "APBRA-160",
+  "work_item_system": "jira",
+  "execution_id": "APBRA-160-20270102-REPORT-DESKTOP-INPUTS",
+  "human_owner": "Haseeb Ul Haque",
+  "assigned_agent": "APBRA-DEVOPS",
+  "agent_card_version": "0.1",
+  "risk_class": "R4",
+  "objective": "Restore the signed-in report journey from mixed attachments and saved instructions through Foundry authoring, corrections and version-specific editable Power BI downloads.",
+  "requirements": [
+    "Use the existing tenant-selected agent for every business scenario. Forward all authorised attachments and the complete permitted conversation, including each saved requirement once and in order. Bind the confirmed inputs, user, organisation, request, request version and generation to the same attempt. Keep credentials and unrelated material out.",
+    "Foundry and its tools generate, compile and inspect the final ZIP on each revision. Require correct TMDL quoting and escaping, native visual identifiers and field roles, complete linked project paths and preservation of confirmed breakdowns. APBRA handles access, transfer and retention. No local authoring, business-quality gate or scenario-specific logic.",
+    "Support CSV, Excel XLSX, Word DOCX, PowerPoint PPTX, PDF and PNG/JPG/JPEG individually and together. Resolve valid internal package-rooted Excel relationships consistently and reject unsafe references. Deliver the full authorised inputs in review and generation. Do not silently drop files, replace them with samples or add remote storage.",
+    "Use a forward reference-media schema change on disposable databases, preserving earlier migration assertions, historical settings, tenant restrictions and originals. Fail safely on incompatible rollback. Keep the bootstrap upload validator unchanged. Use a separate typed report document policy at the tenant boundary, preserving explicit restrictions and previous settings.",
+    "Keep Browse, keyboard and drop consistent. Explain pending actions by Review, retain successful saves, failed items and unsaved notes on the same request, allow local retry and clear resolved notices. Prevent stale or repeated submissions. Keep permission failures distinct.",
+    "Use version-labelled downloads and distinguish filenames. Explain full extraction before opening. Keep prior originals available after failure, protect access at dispatch, save and download, and preserve original bytes, digest, history, explicit confirmation and budget controls."
+  ],
+  "adrs": [
+    "docs/decisions/implementation-baseline.md",
+    "docs/decisions/solo-owner-process.md"
+  ],
+  "architecture_refs": [
+    "APBRA-160 owner selection after PR245, PLAN 11360 and refinement 11361 and GitHub #193. Supersedes the unmerged CSV-only selection for this successor. Source IDs retain predecessor lineage. Current versions below.",
+    "03.08 v32 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/9404417",
+    "03.07 v121 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/8519682",
+    "01.10 v97 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063307",
+    "03.02 v9 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932402",
+    "14.03 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965562",
+    "15.06 v5 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3965642",
+    "22.05 v12 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4391060",
+    "20.05 v124 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/6422580",
+    "02.01 v15 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932362",
+    "02.06 v23 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/3932382",
+    "16.05 v10 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4063868",
+    "14.07 v3 https://arkitektz.atlassian.net/wiki/spaces/APBRA/pages/4751362"
+  ],
+  "allowed_paths": [
+    "apps/api/alembic/versions/20270102_19_report_reference_documents.py",
+    "apps/api/src/apbra_api/api.py",
+    "apps/api/src/apbra_api/evidence.py",
+    "apps/api/src/apbra_api/native_case_files.py",
+    "apps/api/src/apbra_api/persistence.py",
+    "apps/api/src/apbra_api/reference_material.py",
+    "apps/api/src/apbra_api/tenant_report_session.py",
+    "apps/api/src/apbra_api/tenant_settings.py",
+    "apps/api/tests/test_config.py",
+    "apps/api/tests/test_evidence.py",
+    "apps/api/tests/test_migrations.py",
+    "apps/api/tests/test_native_case_files.py",
+    "apps/api/tests/test_native_organisation.py",
+    "apps/api/tests/test_reference_material.py",
+    "apps/api/tests/test_tenant_report_session.py",
+    "apps/api/tests/test_tenant_settings.py",
+    "apps/web/e2e/private-case.spec.ts",
+    "apps/web/src/BusinessReportJourney.test.tsx",
+    "apps/web/src/BusinessReportJourney.tsx",
+    "apps/web/src/api.ts",
+    "apps/web/src/durableConversation.test.tsx",
+    "apps/web/src/durableConversation.tsx"
+  ],
+  "restricted_paths": [
+    ".github/**",
+    "apps/web/knowledge/**",
+    "apps/foundry_maintenance_author/**",
+    "tests/**",
+    "scripts/**",
+    "tasks/**",
+    "docs/**",
+    "infra/**",
+    "workers/**",
+    "packages/**",
+    ".env*",
+    "local-data/**"
+  ],
+  "acceptance_criteria": [
+    "Exercise delayed loads, pending notes, partial failures, replacement, retry, duplicate sends, saved instructions across reopen and revision, revoked or wrong-tenant access, and truthful recovery. Cover malicious or incomplete archives, changed input and role checks, version naming and preservation of earlier downloads.",
+    "Exercise the ordinary signed-in browser with Browse, keyboard and drop, individual and mixed attachments with a distinct fact in each. Verify Understanding uses every source, explicit confirmation, generation, download and a revision. Compare original stored and downloaded bytes separately for each version. Keep the first maintenance example before sales.",
+    "Open each extracted original in Windows Power BI Desktop before Refresh, refresh and check native visuals and breakdowns, edit, save and reopen. Separate engineering fixtures, live signed-in evidence and Windows acceptance. A corrected test copy cannot establish a pass."
+  ],
+  "verification_required": [
+    "Require separate exact registration and application branches on the verified ordinary merges. Reject mixed, missing, substituted registration files, unsafe modes, replay, stale bases and incomplete history. Rehearse direct, detached and ordinary shapes and preserve historical tests.",
+    "Run CI policy, bootstrap, full governance, pinned Linux scan, fresh independent security and release reviews and all required hosted checks for each exact candidate. Haseeb merges manually. Run database, API, web and browser tests for the application. Record live acceptance only when separately exercised."
+  ],
+  "out_of_scope": [
+    "No product changes in registration. No changes to shared v7, the running demo, permissions, agent configuration, CI, dependencies or deployments. No production or demo migration, new paid service, new remote file lifetime, paid invocation or automatic retry under this contract. Defer tenant extension controls."
+  ],
+  "escalate_when": [
+    "Scope, sources, budget, provider capability, storage or permissions differ, a further path is required or mandatory verification fails. Preserve evidence."
+  ],
+  "task_mode": "IMPLEMENTATION",
+  "readiness": "READY_FOR_IMPLEMENTATION",
+  "actual_authenticated_actor": "Codex through authenticated GitHub haseebulhaque. APBRA-DEVOPS 0.1 for bounded registration and integration.",
+  "human_initiator": "Haseeb Ul Haque",
+  "base_commit": "a924a42ec051b505a776907ff7873f2dbb463e56",
+  "branch": "agent/APBRA-DEVOPS/APBRA-160-report-desktop-inputs",
+  "source_ids": [
+    "apbra-160-v10-contract-9404417",
+    "apbra-160-v10-direction-8519682",
+    "apbra-160-v10-scope-4063307",
+    "apbra-160-v10-governance-4391060"
+  ],
+  "owner_acceptance": "RECORDED",
+  "effective_release": "Only the ordinary manual registration merge on PR245 issues the separate product change. Rebind to that merge and renew PLAN, reviews and CI before the owner merge.",
+  "dependencies": [
+    "PR245 a924a42ec051b505a776907ff7873f2dbb463e56 and tree 399f3d1a9699038b1dfb414d8d4de8e342464bb0.",
+    "Verify the selected agent can use the actual input types and address any missing provider capability before claiming support. Preserve every previous release."
+  ]
+}
